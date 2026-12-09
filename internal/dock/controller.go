@@ -53,8 +53,12 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	}
 	steps := Plan(cmd, now)
 	if slices.ContainsFunc(steps, closes) {
-		if err := c.refuseLastPane(k, st.PaneID); err != nil {
+		last, err := c.lastPaneOfTab(k, st.PaneID)
+		if err != nil {
 			return err
+		}
+		if last {
+			return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
 		}
 	}
 	if callerPane == "" && slices.ContainsFunc(steps, needsCaller) {
@@ -240,15 +244,12 @@ const (
 func closes(step Step) bool { return step == CloseMemo || step == CloseLeftover }
 
 // Herdr closes a tab with its last pane, and the memo of a closed tab is forgotten.
-func (c Controller) refuseLastPane(k memo.Key, paneID string) error {
+func (c Controller) lastPaneOfTab(k memo.Key, paneID string) (bool, error) {
 	panes, err := c.Client.Panes(k.WorkspaceID)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if !slices.ContainsFunc(panes, func(p herdr.Pane) bool { return p.TabID == k.TabID && p.PaneID != paneID }) {
-		return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
-	}
-	return nil
+	return !slices.ContainsFunc(panes, func(p herdr.Pane) bool { return p.TabID == k.TabID && p.PaneID != paneID }), nil
 }
 
 func needsCaller(step Step) bool {
