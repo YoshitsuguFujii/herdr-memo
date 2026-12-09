@@ -44,7 +44,8 @@ func tabWith(t *testing.T, width int, b before) (*herdrtest.Server, Controller, 
 		argv = [][]string{{"/bin/bash"}}
 	}
 	srv.AddPane(herdrtest.Pane{ID: oldMemo, Tab: tab, Label: PaneTitle, Argv: argv, Rect: herdr.Rect{X: width - 38, Width: 38, Height: 40}})
-	if err := c.Store.UpdateState(k, func(st *memo.TabState) { st.Visible, st.PaneID = true, oldMemo }); err != nil {
+	// As after an edit: Esc in the memo pane would go back to the user's pane.
+	if err := c.Store.UpdateState(k, func(st *memo.TabState) { st.Visible, st.PaneID, st.ReturnPane = true, oldMemo, userPane }); err != nil {
 		t.Fatal(err)
 	}
 	return srv, c, k
@@ -97,7 +98,7 @@ func TestEachCommandLeavesTheTabWithTheMemoShownAsAsked(t *testing.T) {
 		{Toggle, memoOpen, after{}},
 		{Toggle, leftoverShell, after{memoPanes: 1}},
 		{Show, noMemo, after{memoPanes: 1}},
-		{Show, memoOpen, after{memoPanes: 1}},
+		{Show, memoOpen, after{memoPanes: 1, returnsToUser: true}},
 		{Show, leftoverShell, after{memoPanes: 1}},
 		{Hide, noMemo, after{}},
 		{Hide, memoOpen, after{}},
@@ -106,8 +107,8 @@ func TestEachCommandLeavesTheTabWithTheMemoShownAsAsked(t *testing.T) {
 		{Edit, memoOpen, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
 		{Edit, leftoverShell, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
 		{Popup, noMemo, after{popups: 1}},
-		{Popup, memoOpen, after{memoPanes: 1, popups: 1}},
-		{Popup, leftoverShell, after{leftovers: 1, popups: 1}},
+		{Popup, memoOpen, after{memoPanes: 1, popups: 1, returnsToUser: true}},
+		{Popup, leftoverShell, after{leftovers: 1, popups: 1, returnsToUser: true}},
 	}
 	names := []string{"no memo", "memo open", "leftover shell"}
 	for _, c := range cases {
@@ -132,6 +133,32 @@ func TestATabTooNarrowForThePaneShowsThePopupInstead(t *testing.T) {
 		}
 		if got := observe(t, srv, ctl, k); got != want {
 			t.Errorf("width %d: got %+v, want %+v", width, got, want)
+		}
+	}
+}
+
+// A key pressed while the memo pane, or its leftover after a restart, has the keyboard runs the
+// command with that pane as the caller.
+func TestACommandRunFromTheMemoPaneTreatsTheUsersPaneAsTheCaller(t *testing.T) {
+	cases := []struct {
+		cmd    Command
+		before before
+		want   after
+	}{
+		{Edit, memoOpen, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
+		{Toggle, leftoverShell, after{memoPanes: 1}},
+		{Edit, leftoverShell, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
+		{Show, leftoverShell, after{memoPanes: 1}},
+	}
+	for _, c := range cases {
+		srv, ctl, k := tabWith(t, 120, c.before)
+		srv.Focus(oldMemo)
+		if err := ctl.Run(c.cmd, k, oldMemo); err != nil {
+			t.Errorf("%s: %v", c.cmd, err)
+			continue
+		}
+		if got := observe(t, srv, ctl, k); got != c.want {
+			t.Errorf("%s: got %+v, want %+v", c.cmd, got, c.want)
 		}
 	}
 }

@@ -29,7 +29,9 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	if err != nil {
 		return err
 	}
-	if callerPane == "" {
+	// The memo pane, or its leftover, has the keyboard when a key runs the command from there. It is
+	// neither where Esc should return to nor, once closed, a pane to open beside.
+	if callerPane == "" || callerPane == st.PaneID {
 		if callerPane, err = c.anyPaneOf(k); err != nil {
 			return err
 		}
@@ -38,10 +40,10 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 		switch step {
 		case CloseLeftover:
 			err = c.Client.ClosePane(st.PaneID)
-			st.PaneID, st.Visible = "", false
+			st.PaneID, st.Visible, st.ReturnPane = "", false, ""
 		case CloseMemo:
 			err = c.Client.ClosePluginPane(st.PaneID)
-			st.PaneID, st.Visible = "", false
+			st.PaneID, st.Visible, st.ReturnPane = "", false, ""
 		case OpenMemo, OpenMemoFocused:
 			err = c.open(&st, callerPane, step == OpenMemoFocused, false)
 		case ReopenMemo:
