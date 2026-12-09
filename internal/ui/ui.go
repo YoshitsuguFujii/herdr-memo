@@ -325,8 +325,17 @@ func (s *Screen) finishEditing() {
 		return
 	}
 	if err := dock.ReturnFocus(s.Client, s.PaneID, s.Store.LoadState(s.Key).ReturnPane); err != nil {
-		s.notice = "Could not leave the memo: " + err.Error()
+		s.notice = cause(err) + "; could not leave the memo"
 	}
+}
+
+// cause is the innermost error: the outer ones only name the request, and would push the reason past
+// the edge of a narrow memo pane.
+func cause(err error) string {
+	for inner := errors.Unwrap(err); inner != nil; inner = errors.Unwrap(err) {
+		err = inner
+	}
+	return err.Error()
 }
 
 func (s *Screen) fitWidth(remembered int) {

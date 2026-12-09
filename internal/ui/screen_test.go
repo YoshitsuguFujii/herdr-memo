@@ -5,11 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
 
+	"herdr-memo/internal/dock"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/memo"
 )
@@ -133,14 +135,15 @@ func TestAFailedSaveIsShownUntilASaveSucceeds(t *testing.T) {
 	}
 }
 
-func TestEscInTheMemoPaneSaysSoWhenTheKeyboardCannotGoBack(t *testing.T) {
+func TestEscInTheMemoPaneShowsWhyTheKeyboardCannotGoBackAtTheDefaultWidth(t *testing.T) {
 	store, k := savedMemo(t, "memo")
-	s, sim := openScreen(t, store, k, 80, 10)
+	s, sim := openScreen(t, store, k, dock.DefaultCols, 10)
 	s.Placement, s.PaneID = Docked, "w1:p2"
-	s.Client = herdr.Client{SocketPath: filepath.Join(t.TempDir(), "absent.sock")}
+	// A short path: one longer than a socket address holds fails with another reason.
+	s.Client = herdr.Client{SocketPath: "/absent-herdr.sock"}
 	press(s, tcell.KeyEscape)
-	if got := lastRow(s, sim); !strings.HasPrefix(got, "Could not leave the memo") {
-		t.Fatalf("bottom row = %q", got)
+	if got := lastRow(s, sim); !strings.HasPrefix(got, syscall.ENOENT.Error()) {
+		t.Fatalf("bottom row = %q, want it to start with why Herdr could not be reached", got)
 	}
 }
 
