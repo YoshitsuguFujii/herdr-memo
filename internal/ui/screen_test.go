@@ -386,3 +386,17 @@ func TestAPopupThatCannotSaveRefusesToCloseAgainAfterMoreTyping(t *testing.T) {
 		t.Fatal("the popup closed without telling that the new text is not saved either")
 	}
 }
+
+// The screen ends on a hangup or a terminal error, possibly in the middle of a paste.
+func TestAPasteWhoseEndNeverArrivedIsSavedWhenTheScreenEnds(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openScreen(t, store, k, 40, 10)
+	s.handle(tcell.NewEventPaste(true))
+	typeInto(s, "pasted ")
+	if err := s.saveBeforeExit(); err != nil {
+		t.Fatal(err)
+	}
+	if got := onDisk(t, store, k); got != "pasted memo" {
+		t.Fatalf("memo = %q", got)
+	}
+}
