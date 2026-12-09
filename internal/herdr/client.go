@@ -35,12 +35,6 @@ func (c Client) call(method string, params any, result any) error {
 	if timeout == 0 {
 		timeout = 3 * time.Second
 	}
-	conn, err := net.DialTimeout("unix", c.SocketPath, timeout)
-	if err != nil {
-		return fmt.Errorf("%s: %w", method, err)
-	}
-	defer conn.Close()
-	_ = conn.SetDeadline(time.Now().Add(timeout))
 	if params == nil {
 		params = struct{}{}
 	}
@@ -48,6 +42,14 @@ func (c Client) call(method string, params any, result any) error {
 	if err != nil {
 		return err
 	}
+	// Write right after connecting: Herdr waits 100ms before reading again when the request
+	// has not arrived at its first read.
+	conn, err := net.DialTimeout("unix", c.SocketPath, timeout)
+	if err != nil {
+		return fmt.Errorf("%s: %w", method, err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(timeout))
 	if _, err := conn.Write(append(req, '\n')); err != nil {
 		return fmt.Errorf("%s: %w", method, err)
 	}
@@ -99,4 +101,113 @@ func (c Client) Pane(paneID string) (pane Pane, found bool, err error) {
 		return Pane{}, false, nil
 	}
 	return r.Pane, err == nil, err
+}
+
+// Rect is a cell rectangle; widths include pane borders.
+type Rect struct {
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+// Layout is one tab's tiling: its area, its panes and the splits between them.
+type Layout struct {
+	Area  Rect `json:"area"`
+	Panes []struct {
+		PaneID string `json:"pane_id"`
+		Rect   Rect   `json:"rect"`
+	} `json:"panes"`
+	Splits []Split `json:"splits"`
+}
+
+// Split is one node of the split tree. Its ratio is the share of the first (left or top) child.
+type Split struct {
+	ID        string  `json:"id"`
+	Direction string  `json:"direction"`
+	Ratio     float64 `json:"ratio"`
+	Rect      Rect    `json:"rect"`
+}
+
+// Layout returns the layout of the tab that holds the pane.
+func (c Client) Layout(paneID string) (Layout, error) {
+	var r struct {
+		Layout Layout `json:"layout"`
+	}
+	err := c.call("pane.layout", map[string]string{"pane_id": paneID}, &r)
+	return r.Layout, err
+}
+
+// SetSplitRatio sets the ratio of the split at path in the tab that holds the pane.
+func (c Client) SetSplitRatio(paneID string, path []bool, ratio float64) error {
+	return c.call("layout.set_split_ratio", map[string]any{"pane_id": paneID, "path": path, "ratio": ratio}, nil)
+}
+
+// ForegroundArgv returns the argv of each foreground process of the pane.
+func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
+	var r struct {
+		ProcessInfo struct {
+			Foreground []struct {
+				Argv []string `json:"argv"`
+			} `json:"foreground_processes"`
+		} `json:"process_info"`
+	}
+	if err := c.call("pane.process_info", map[string]string{"pane_id": paneID}, &r); err != nil {
+		return nil, err
+	}
+	argvs := make([][]string, len(r.ProcessInfo.Foreground))
+	for i, p := range r.ProcessInfo.Foreground {
+		argvs[i] = p.Argv
+	}
+	return argvs, nil
+}
+
+// PaneOpen describes a plugin pane to open: a split next to TargetPane, or a popup.
+type PaneOpen struct {
+	PluginID   string `json:"plugin_id"`
+	Entrypoint string `json:"entrypoint"`
+	Placement  string `json:"placement"`
+	TargetPane string `json:"target_pane_id,omitempty"`
+	Direction  string `json:"direction,omitempty"`
+	Width      any    `json:"width,omitempty"`
+	Height     any    `json:"height,omitempty"`
+	Focus      bool   `json:"focus"`
+}
+
+// OpenPluginPane opens the pane and returns its id; popups have no pane id.
+func (c Client) OpenPluginPane(p PaneOpen) (string, error) {
+	var r struct {
+		PluginPane struct {
+			Pane struct {
+				PaneID string `json:"pane_id"`
+			} `json:"pane"`
+		} `json:"plugin_pane"`
+	}
+	err := c.call("plugin.pane.open", p, &r)
+	return r.PluginPane.Pane.PaneID, err
+}
+
+func (c Client) ClosePluginPane(paneID string) error {
+	return c.call("plugin.pane.close", map[string]string{"pane_id": paneID}, nil)
+}
+
+func (c Client) ClosePane(paneID string) error {
+	return c.call("pane.close", map[string]string{"pane_id": paneID}, nil)
+}
+
+func (c Client) FocusPluginPane(paneID string) error {
+	return c.call("plugin.pane.focus", map[string]string{"pane_id": paneID}, nil)
+}
+
+func (c Client) FocusPane(paneID string) error {
+	return c.call("pane.focus", map[string]string{"pane_id": paneID}, nil)
+}
+
+// Panes lists the panes of one workspace.
+func (c Client) Panes(workspaceID string) ([]Pane, error) {
+	var r struct {
+		Panes []Pane `json:"panes"`
+	}
+	err := c.call("pane.list", map[string]string{"workspace_id": workspaceID}, &r)
+	return r.Panes, err
 }

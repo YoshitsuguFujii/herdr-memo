@@ -8,13 +8,18 @@ import (
 	"os"
 	"strings"
 
+	"herdr-memo/internal/dock"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/memo"
+	"herdr-memo/internal/ui"
 )
 
 const usage = `usage: herdr-memo <command> [--tab <tab_id>] [arguments]
 
 commands:
+  toggle          open or close this tab's memo pane
+  show            open this tab's memo pane
+  hide            close this tab's memo pane
   append <text>   add text as a new line at the end of this tab's memo
   clear           empty this tab's memo
   list            list the memos of this Herdr session
@@ -129,6 +134,14 @@ func (a *app) dispatch(command string, inv invocation) error {
 			return err
 		}
 		return a.store.Save(k, "")
+	case "toggle", "show", "hide":
+		k, err := a.key(inv.tab)
+		if err != nil {
+			return err
+		}
+		return a.controller().Run(dock.Command(command), k, a.callerPane(inv.tab))
+	case "ui":
+		return a.runScreen(inv.positional)
 	case "list":
 		return a.list()
 	case "purge":
@@ -156,6 +169,39 @@ func (a *app) key(tab string) (memo.Key, error) {
 		return memo.Key{}, errors.New("not running inside a Herdr tab; pass --tab <tab_id>")
 	}
 	return memo.KeyFor(a.env.Instance(), tab)
+}
+
+func (a *app) controller() dock.Controller {
+	return dock.Controller{Client: a.client, Store: a.store}
+}
+
+// callerPane is the pane the user acts from: the focused pane Herdr passed to the action,
+// or the pane this command runs in. With --tab, the memo opens beside a pane of that tab instead.
+func (a *app) callerPane(tab string) string {
+	switch {
+	case tab != "":
+		return ""
+	case a.env.Context.FocusedPaneID != "":
+		return a.env.Context.FocusedPaneID
+	}
+	return a.env.PaneID
+}
+
+// runScreen is the program inside the memo pane ("ui dock") or the popup ("ui popup").
+func (a *app) runScreen(args []string) error {
+	if len(args) != 1 || args[0] != "dock" && args[0] != "popup" {
+		return usageError("ui needs dock or popup")
+	}
+	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID}
+	if args[0] == "popup" {
+		s.Placement, s.PaneID = ui.Popup, ""
+	}
+	k, err := a.key("")
+	if err != nil {
+		return err
+	}
+	s.Key = k
+	return s.Run()
 }
 
 func (a *app) list() error {

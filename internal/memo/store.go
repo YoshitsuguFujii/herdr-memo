@@ -291,7 +291,9 @@ func writeAtomic(path string, data []byte) error {
 		tmp.Close()
 		return err
 	}
-	if err := tmp.Sync(); err != nil {
+	// Plain fsync, not File.Sync: on macOS File.Sync is F_FULLFSYNC, which flushes the drive cache and
+	// makes every toggle noticeably slow. A process crash cannot tear the file either way.
+	if err := syscall.Fsync(int(tmp.Fd())); err != nil {
 		tmp.Close()
 		return err
 	}
