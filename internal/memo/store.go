@@ -68,7 +68,7 @@ func keyFromStem(instance, stem string) (Key, bool) {
 }
 
 type TabState struct {
-	// Cols is the remembered inner width of the memo pane; 0 means the default.
+	// 0 means the default.
 	Cols int `json:"cols,omitempty"`
 	// PaneID is the memo pane last opened in this tab. After a restart it may point at a leftover shell.
 	PaneID     string `json:"pane_id,omitempty"`
@@ -103,9 +103,8 @@ func (s Store) Save(k Key, body string) error {
 	return s.Update(k, func(string, bool) (string, error) { return body, nil })
 }
 
-// Update replaces the memo with what change makes of it, under the store lock, so no other write
-// lands between reading the memo and writing it. exists is false when there is no memo file; it stays
-// missing when change returns "". An error from change leaves the memo as it is and is returned.
+// exists is false when there is no memo file; it stays missing when change returns "". An error from
+// change leaves the memo as it is and is returned.
 func (s Store) Update(k Key, change func(cur string, exists bool) (string, error)) error {
 	return s.withLock(k, func() error {
 		data, err := os.ReadFile(s.MemoPath(k))
@@ -133,7 +132,6 @@ func (s Store) Append(k Key, text string) error {
 	})
 }
 
-// Rescue writes text that could not be saved as the memo to a new file beside it and returns its path.
 // The name starts with a dot, so the file is never taken for a tab's memo.
 func (s Store) Rescue(k Key, text string) (string, error) {
 	dir := filepath.Dir(s.MemoPath(k))

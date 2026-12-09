@@ -26,7 +26,6 @@ const (
 	leftoverShell
 )
 
-// tabWith builds a tab whose user pane is width columns wide, with the memo pane in the given state.
 func tabWith(t *testing.T, width int, b before) (*herdrtest.Server, Controller, memo.Key) {
 	t.Helper()
 	srv := herdrtest.Start(t)
@@ -139,9 +138,9 @@ func TestATabTooNarrowForThePaneShowsThePopupInstead(t *testing.T) {
 	}
 }
 
-// A key pressed while the memo pane, or its leftover after a restart, has the keyboard runs the
-// command with that pane as the caller.
-func TestACommandRunFromTheMemoPaneTreatsTheUsersPaneAsTheCaller(t *testing.T) {
+// A key pressed while the memo pane's leftover after a restart has the keyboard runs the command with
+// the leftover as the caller.
+func TestACommandRunFromTheLeftoverOfTheMemoPaneTreatsTheUsersPaneAsTheCaller(t *testing.T) {
 	cases := []struct {
 		cmd    Command
 		before before
@@ -307,7 +306,6 @@ func tabWithPanes(t *testing.T, users []herdrtest.Pane, returnPane string) (*her
 	return srv, c, k
 }
 
-// Two user panes stacked on the left of where the memo opens: w1:p1 above, w1:p3 below.
 var stacked = []herdrtest.Pane{
 	{ID: userPane, Tab: tab, Rect: herdr.Rect{Width: 120, Height: 20}},
 	{ID: "w1:p3", Tab: tab, Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}},
@@ -329,10 +327,8 @@ func TestTheMemoClosesAndThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
 	}
 }
 
-// Pressed in the memo pane, the edit key acts as Esc does: the memo pane stays and the keyboard goes
-// back to the pane the memo was opened from, w1:p3 below the user's pane here, or with none recorded,
-// to the memo's left neighbor.
-func TestEditFromTheMemoPaneTakesTheKeyboardBackToThePaneItCameFrom(t *testing.T) {
+// Pressed in the memo pane, the edit key acts as Esc does and leaves the memo pane open.
+func TestEditFromTheMemoPaneTakesTheKeyboardBackToThePaneItCameFromOrElseToItsLeftNeighbor(t *testing.T) {
 	for returnTo, want := range map[string]string{"w1:p3": "w1:p3", "": userPane} {
 		srv, ctl, k := tabWith(t, 120, memoOpen)
 		srv.Move(userPane, herdr.Rect{Width: 82, Height: 40})
@@ -398,10 +394,14 @@ func TestWithoutACallingPaneEditRecordsTheFocusedPaneAsTheReturnPane(t *testing.
 	}
 }
 
-// A command run with --tab opens the popup for the tab it names, not for the tab the user is in.
-func TestThePopupOpensTheMemoOfTheTabTheCommandIsFor(t *testing.T) {
+// A command run with --tab opens the popup for the tab it names, not for the tab the user is in. The
+// named tab is too narrow for the memo pane, so each command shows the memo as a popup.
+func TestThePopupOpensTheMemoOfTheTabTheCommandIsForNotOfTheTabTheUserIsIn(t *testing.T) {
 	for _, cmd := range []Command{Popup, Toggle, Show, Edit} {
 		srv, ctl, k := tabWith(t, 77, noMemo)
+		srv.SetTabs(tab, "w1:t2")
+		srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2", Rect: herdr.Rect{Width: 77, Height: 40}})
+		srv.Focus("w1:p3")
 		if err := ctl.Run(cmd, k, ""); err != nil {
 			t.Errorf("%s: %v", cmd, err)
 			continue
@@ -548,11 +548,10 @@ func TestTheMemoIsNotShownAgainWhenHerdrAnswersWithoutThePaneList(t *testing.T) 
 	}
 }
 
-// Before a client attaches, the tab may look too narrow for the memo pane, and a popup would cover a
-// session nobody sees yet.
+// Before a client attaches, the layout may have no pane reaching the right edge to open the memo
+// beside, and a popup would cover a session nobody sees yet.
 func TestAMemoPaneComingBackAfterARestartNeverOpensAsAPopup(t *testing.T) {
 	srv, ctl, k := tabWith(t, 120, leftoverShell)
-	// No pane reaches the right edge, so there is no pane to open the memo beside.
 	srv.Answer("pane.layout", `{"type":"pane_layout","layout":{"area":{"x":0,"y":0,"width":120,"height":40},`+
 		`"panes":[{"pane_id":"w1:p1","rect":{"x":0,"y":0,"width":60,"height":40}}],"splits":[]}}`)
 	if err := ctl.Startup("default"); err == nil {
