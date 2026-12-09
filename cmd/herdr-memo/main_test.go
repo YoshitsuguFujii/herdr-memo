@@ -63,6 +63,38 @@ func TestAppendedTextAppearsInTheTabsMemoFileAndList(t *testing.T) {
 	}
 }
 
+// A copy left by a memo that could not be saved shows in list on a line of its own, under the tab it
+// belongs to, with the path to open it; also for a tab that has no memo left.
+func TestListShowsEachUnsavedCopyWithItsTabAndPath(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "saved text")
+	copies := map[string]string{}
+	for _, tab := range []string{"w1:t1", "w1:t2"} {
+		k, err := memo.KeyFor("default", tab)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if copies[tab], err = h.app.store.Rescue(k, "unsaved text of "+tab); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.run(t, "list")
+	lines := strings.Split(strings.TrimSpace(h.stdout.String()), "\n")
+	want := map[string]bool{}
+	for tab, path := range copies {
+		want[tab+" unsaved copy "+path] = true
+	}
+	found := 0
+	for _, line := range lines {
+		if want[strings.Join(strings.Fields(line), " ")] {
+			found++
+		}
+	}
+	if found != len(copies) || len(lines) != 3 {
+		t.Fatalf("list = %q, want the memo of w1:t1 and a line per copy: %v", lines, copies)
+	}
+}
+
 func TestClearEmptiesTheMemo(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "text")
@@ -130,8 +162,9 @@ func TestPurgeDeletesEverySessionsMemosOnlyAfterConfirmation(t *testing.T) {
 				h.run(t, "list")
 				remaining += strings.Count(h.stdout.String(), "\n")
 			}
-			if c.wantDeleted && remaining != 0 || !c.wantDeleted && remaining != 2 {
-				t.Fatalf("memos left = %d", remaining)
+			// Kept: the two memos and the unsaved copy, a line each.
+			if c.wantDeleted && remaining != 0 || !c.wantDeleted && remaining != 3 {
+				t.Fatalf("list lines left = %d", remaining)
 			}
 			if copies, _ := filepath.Glob(filepath.Join(state, "memos", "*", ".*unsaved*")); c.wantDeleted && len(copies) != 0 || !c.wantDeleted && len(copies) != 1 {
 				t.Fatalf("unsaved copies left: %v", copies)

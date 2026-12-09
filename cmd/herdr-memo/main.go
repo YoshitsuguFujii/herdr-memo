@@ -25,7 +25,7 @@ commands:
   popup           show this tab's memo in a popup over the session (Esc closes it)
   append <text>   add text as a new line at the end of this tab's memo (after --, text may start with -)
   clear           empty this tab's memo
-  list            list the memos of this Herdr session
+  list            list the memos of this Herdr session, and the copies of memos that could not be saved
   path            print the file path of this tab's memo
   purge [--yes]   delete every memo of every session (asks first unless --yes)
   help            show this help
@@ -251,11 +251,16 @@ func (a *app) list() error {
 			errs = append(errs, fmt.Errorf("%s: %w", k.TabID, err))
 			continue
 		}
-		modified := a.store.ModTime(k)
-		if modified.IsZero() {
-			continue
+		if modified := a.store.ModTime(k); !modified.IsZero() {
+			fmt.Fprintf(a.stdout, "%-10s %s  %s\n", k.TabID, modified.Format("2006-01-02 15:04"), firstLine(body))
 		}
-		fmt.Fprintf(a.stdout, "%-10s %s  %s\n", k.TabID, modified.Format("2006-01-02 15:04"), firstLine(body))
+		copies, err := a.store.UnsavedCopies(k)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", k.TabID, err))
+		}
+		for _, path := range copies {
+			fmt.Fprintf(a.stdout, "%-10s unsaved copy      %s\n", k.TabID, path)
+		}
 	}
 	return errors.Join(errs...)
 }

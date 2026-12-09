@@ -92,7 +92,8 @@ any other change is added below a `## Changed outside herdr-memo` heading, with 
 bottom row until your next key. If the memo was cleared from outside while you typed, your text is kept, and the bottom row
 says so. If a save fails, the bottom row says so and the memo keeps trying every second. While the
 memo cannot be saved, a popup stays open on `Esc`; closing it again keeps your text in a copy beside
-the memo. A memo pane closed by Herdr in that state leaves the same copy.
+the memo. A memo pane closed by Herdr in that state leaves the same copy. `list` shows where each
+copy is.
 
 Text from an input method is inserted at the terminal cursor, which sits where you type.
 
@@ -119,7 +120,7 @@ pane's tab, or pass `--tab <tab_id>`.
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
 | `append <text>` | Add a line at the end of the memo, for example from an agent hook. Text after `--` is taken as written |
 | `clear` | Empty the memo |
-| `list` | List the memos of this Herdr session: tab, last change, first line |
+| `list` | List the memos of this Herdr session: tab, last change, first line. Each copy of a memo that could not be saved gets a line of its own: tab, `unsaved copy`, file path |
 | `path` | Print the memo's file path, to open it in another editor |
 | `purge` | Delete every memo of every session, with the copies of unsaved text; asks first, `--yes` skips the question |
 
