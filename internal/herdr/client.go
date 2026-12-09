@@ -24,6 +24,13 @@ type APIError struct {
 
 func (e *APIError) Error() string { return fmt.Sprintf("%s: %s (%s)", e.Method, e.Message, e.Code) }
 
+// Refused reports whether Herdr answered with an error. A request without an answer may have been
+// carried out.
+func Refused(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr)
+}
+
 func IsCode(err error, code string) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.Code == code

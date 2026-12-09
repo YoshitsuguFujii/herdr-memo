@@ -116,3 +116,32 @@ func TestAWidthChangeAfterTheTabsStateWasDeletedDoesNotBringItBack(t *testing.T)
 		t.Fatalf("state written back for %v", keys)
 	}
 }
+
+// Esc returns to the pane the memo was opened from, the pane w1:p3 below the user's pane here; when that
+// pane is gone, to the memo's left neighbor.
+func TestEscReturnsToThePaneTheMemoWasOpenedFrom(t *testing.T) {
+	cases := map[string]struct {
+		returnTo, want string
+		silence        bool
+	}{
+		"focused without an answer": {"w1:p3", "w1:p3", true},
+		"gone":                      {"w1:p9", userPane, false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			s, _, srv := dockedScreen(t)
+			srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 40, Width: 120, Height: 10}})
+			if err := s.Store.UpdateState(s.Key, func(st *memo.TabState) { st.ReturnPane = c.returnTo }); err != nil {
+				t.Fatal(err)
+			}
+			srv.Focus(memoPane)
+			if c.silence {
+				srv.Silence("pane.focus")
+			}
+			s.handle(tcell.NewEventKey(tcell.KeyEscape, 0, 0))
+			if got := srv.Focused(); got != c.want {
+				t.Fatalf("focus on %q, want %q", got, c.want)
+			}
+		})
+	}
+}

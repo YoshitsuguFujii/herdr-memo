@@ -58,3 +58,20 @@ func TestWhenHerdrCannotSetTheRatioThePaneIsResizedThroughTheCLI(t *testing.T) {
 		})
 	}
 }
+
+// Herdr may have set the ratio already; a relative CLI resize on top would move the pane twice.
+func TestWhenHerdrDoesNotAnswerTheRatioThePaneIsNotResizedAgain(t *testing.T) {
+	srv := herdrtest.Start(t)
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40},
+		herdr.Split{ID: "split_1_root", Direction: "right", Rect: herdr.Rect{Width: 120, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1", Rect: herdr.Rect{Width: 60, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Rect: herdr.Rect{X: 60, Width: 60, Height: 40}})
+	srv.Silence("layout.set_split_ratio")
+	bin, log := fakeHerdrBin(t)
+	if _, err := SizePane(srv.Client(), bin, "w1:p2", 38); err == nil {
+		t.Fatal("the unanswered request was not reported")
+	}
+	if args, _ := os.ReadFile(log); len(args) != 0 {
+		t.Fatalf("herdr %s", args)
+	}
+}

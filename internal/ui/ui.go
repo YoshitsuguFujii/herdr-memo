@@ -307,7 +307,9 @@ func (s *Screen) finishEditing() {
 		s.quitting = true
 		return
 	}
-	if back := s.Store.LoadState(s.Key).ReturnPane; back != "" && s.Client.FocusPane(back) == nil {
+	// Only a pane Herdr refused falls back to the left neighbor: a focus without an answer may have
+	// moved the keyboard already, to a pane other than that neighbor.
+	if back := s.Store.LoadState(s.Key).ReturnPane; back != "" && !herdr.Refused(s.Client.FocusPane(back)) {
 		return
 	}
 	_ = s.Client.FocusDirection(s.PaneID, "left")

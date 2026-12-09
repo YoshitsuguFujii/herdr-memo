@@ -40,6 +40,7 @@ type Server struct {
 	popups     []herdr.PaneOpen
 	ratios     []float64
 	fail       map[string]string
+	silent     map[string]bool
 	next       int
 	afterRatio func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)
 }
@@ -51,7 +52,7 @@ func Start(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	s := &Server{Socket: filepath.Join(dir, "herdr.sock"), fail: map[string]string{}, next: 100}
+	s := &Server{Socket: filepath.Join(dir, "herdr.sock"), fail: map[string]string{}, silent: map[string]bool{}, next: 100}
 	ln, err := net.Listen("unix", s.Socket)
 	if err != nil {
 		t.Fatal(err)
@@ -112,6 +113,14 @@ func (s *Server) Fail(method, code string) {
 	s.fail[method] = code
 }
 
+// Silence makes every later call of method carry out the request and close the connection without
+// an answer, as a reply lost or late would look to the caller.
+func (s *Server) Silence(method string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.silent[method] = true
+}
+
 func (s *Server) OnRatio(after func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -157,6 +166,12 @@ func (s *Server) serve(conn net.Conn) {
 		return
 	}
 	result, code := s.answer(req.Method, req.Params)
+	s.mu.Lock()
+	silent := s.silent[req.Method]
+	s.mu.Unlock()
+	if silent {
+		return
+	}
 	resp := map[string]any{"id": req.ID}
 	if code != "" {
 		resp["error"] = map[string]string{"code": code, "message": req.Method + " failed"}
@@ -250,6 +265,12 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 		s.focused = p.PaneID
 		return map[string]any{"type": "ok"}, ""
 	case "pane.focus_direction":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		if left := s.leftOf(s.panes[i]); left != "" {
+			s.focused = left
+		}
 		return map[string]any{"type": "ok"}, ""
 	case "tab.list":
 		var tabs []map[string]string
@@ -298,6 +319,16 @@ func (s *Server) layout(tab string) herdr.Layout {
 
 func (s *Server) info(p Pane) map[string]any {
 	return map[string]any{"pane_id": p.ID, "tab_id": p.Tab, "workspace_id": workspaceOf(p.Tab), "label": p.Label, "focused": p.ID == s.focused}
+}
+
+// leftOf is the pane that pane.focus_direction left moves to: one ending where p starts, beside its rows.
+func (s *Server) leftOf(p Pane) string {
+	for _, q := range s.panes {
+		if q.Tab == p.Tab && q.Rect.X+q.Rect.Width == p.Rect.X && q.Rect.Y < p.Rect.Y+p.Rect.Height && p.Rect.Y < q.Rect.Y+q.Rect.Height {
+			return q.ID
+		}
+	}
+	return ""
 }
 
 func (s *Server) find(id string) int {

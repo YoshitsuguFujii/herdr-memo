@@ -23,12 +23,15 @@ func SizePane(c herdr.Client, herdrBin, paneID string, rectWidth int) (herdr.Lay
 	if !found || !ok || split.Rect.Width <= 0 {
 		return lay, fmt.Errorf("pane %s has no left neighbor to share width with", paneID)
 	}
-	// Any failure falls back to the CLI: Herdr has retired API methods before, answering
-	// unknown_method or invalid_request.
-	if err := c.SetSplitRatio(paneID, path, RatioFor(split.Rect.Width, rectWidth)); err != nil {
-		if err := resizeWithCLI(herdrBin, paneID, rect.Width, split.Rect.Width, rectWidth); err != nil {
-			return lay, err
-		}
+	// Any error answer falls back to the CLI: Herdr has retired API methods before, answering
+	// unknown_method or invalid_request. A missing answer does not: Herdr may have set the ratio, and
+	// the CLI's relative resize would then move the pane a second time.
+	err = c.SetSplitRatio(paneID, path, RatioFor(split.Rect.Width, rectWidth))
+	if herdr.Refused(err) {
+		err = resizeWithCLI(herdrBin, paneID, rect.Width, split.Rect.Width, rectWidth)
+	}
+	if err != nil {
+		return lay, err
 	}
 	return c.Layout(paneID)
 }
