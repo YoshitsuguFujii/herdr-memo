@@ -75,7 +75,7 @@ func TestClosingTheNeighborDoesNotChangeTheRememberedWidth(t *testing.T) {
 }
 
 func TestAWidthThatLeavesTheNeighborTooNarrowIsNotRemembered(t *testing.T) {
-	// In the 120-column tab, 78 columns inside is the widest memo that leaves the neighbor its minimum.
+	// The first width is the widest memo that leaves the neighbor its minimum.
 	for cols, want := range map[int]int{78: 78, 79: 0} {
 		s, sim, srv := dockedScreen(t)
 		srv.Move(userPane, herdr.Rect{Width: 120 - cols - 2, Height: 40})
