@@ -75,13 +75,18 @@ func (s *Screen) Run() error {
 }
 
 // show edits the memo on the terminal until the screen ends, and saves what was typed.
+// The save comes before the terminal is restored, which can fail or hang once the terminal is gone.
 func (s *Screen) show(screen tcell.Screen) (err error) {
 	go s.saver.run()
-	defer func() { err = errors.Join(err, s.saveBeforeExit()) }()
+	defer func() {
+		err = errors.Join(err, s.saveBeforeExit())
+		if s.screen != nil {
+			s.screen.Fini()
+		}
+	}()
 	if err := s.attach(screen); err != nil {
 		return err
 	}
-	defer s.screen.Fini()
 	return s.loop()
 }
 

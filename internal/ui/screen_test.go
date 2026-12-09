@@ -298,6 +298,56 @@ func TestTheScreenEndsWhenTheTerminalFails(t *testing.T) {
 	}
 }
 
+// teardownWatch is a terminal that receives the given input once set up, and reads the memo file
+// when its teardown starts.
+type teardownWatch struct {
+	tcell.SimulationScreen
+	input []tcell.Event
+	read  func() string
+	// atTeardown is the memo on disk when Fini was called.
+	atTeardown string
+}
+
+func (w *teardownWatch) Init() error {
+	if err := w.SimulationScreen.Init(); err != nil {
+		return err
+	}
+	for _, ev := range w.input {
+		if err := w.PostEvent(ev); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *teardownWatch) Fini() {
+	w.atTeardown = w.read()
+	w.SimulationScreen.Fini()
+}
+
+// Restoring the terminal can fail or hang when the terminal is gone, so the last input, here a paste
+// whose end never arrived, is saved before the teardown starts.
+func TestTheLastInputIsSavedBeforeTheTerminalIsTornDown(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s := &Screen{Placement: Popup, Key: k, Store: store}
+	if err := s.load(); err != nil {
+		t.Fatal(err)
+	}
+	input := []tcell.Event{tcell.NewEventPaste(true)}
+	for _, r := range "pasted " {
+		input = append(input, tcell.NewEventKey(tcell.KeyRune, r, 0))
+	}
+	input = append(input, tcell.NewEventError(errors.New("read /dev/tty: input/output error")))
+	term := &teardownWatch{SimulationScreen: tcell.NewSimulationScreen("UTF-8"), input: input,
+		read: func() string { return onDisk(t, store, k) }}
+	if err := s.show(term); err != nil {
+		t.Fatal(err)
+	}
+	if term.atTeardown != "pasted memo" {
+		t.Fatalf("memo on disk when the teardown started = %q", term.atTeardown)
+	}
+}
+
 // popupWithKeys opens the memo in a popup that knows Herdr's bindings of prefix+m to toggle and
 // prefix+s to show.
 func popupWithKeys(t *testing.T, body string) (*Screen, memo.Store, memo.Key) {
