@@ -201,7 +201,7 @@ func (s *Screen) tick(now time.Time) {
 func (s *Screen) endPaste() {
 	s.pasting = false
 	if s.pasted.Len() > 0 {
-		s.buf.Insert(s.pasted.String())
+		s.buf.Insert(strings.ReplaceAll(strings.ReplaceAll(s.pasted.String(), "\r\n", "\n"), "\r", "\n"))
 		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
@@ -212,7 +212,9 @@ func (s *Screen) collect(ev *tcell.EventKey) {
 	switch ev.Key() {
 	case tcell.KeyRune:
 		s.pasted.WriteRune(ev.Rune())
-	case tcell.KeyEnter, tcell.KeyLF:
+	case tcell.KeyEnter:
+		s.pasted.WriteByte('\r')
+	case tcell.KeyLF:
 		s.pasted.WriteByte('\n')
 	case tcell.KeyTab:
 		s.pasted.WriteByte('\t')

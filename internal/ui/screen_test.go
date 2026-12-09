@@ -400,3 +400,28 @@ func TestAPasteWhoseEndNeverArrivedIsSavedWhenTheScreenEnds(t *testing.T) {
 		t.Fatalf("memo = %q", got)
 	}
 }
+
+func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
+	cases := map[string][]tcell.Key{
+		"CR LF": {tcell.KeyEnter, tcell.KeyLF},
+		"CR":    {tcell.KeyEnter},
+		"LF":    {tcell.KeyLF},
+	}
+	for name, lineBreak := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, k := savedMemo(t, "")
+			s, _ := openScreen(t, store, k, 40, 10)
+			s.handle(tcell.NewEventPaste(true))
+			typeInto(s, "a")
+			press(s, lineBreak...)
+			typeInto(s, "b")
+			press(s, lineBreak...)
+			press(s, lineBreak...)
+			s.handle(tcell.NewEventPaste(false))
+			settle(s)
+			if got := onDisk(t, store, k); got != "a\nb\n\n" {
+				t.Fatalf("memo = %q", got)
+			}
+		})
+	}
+}
