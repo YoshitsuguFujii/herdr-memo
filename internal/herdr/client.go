@@ -250,12 +250,24 @@ func (c Client) FocusPane(paneID string) error {
 	return c.call("pane.focus", map[string]string{"pane_id": paneID}, nil)
 }
 
+// An answer without the list, or with a pane without its id or tab id, is an error: a caller that misses
+// the memo pane in the list opens a second one.
 func (c Client) Panes(workspaceID string) ([]Pane, error) {
 	var r struct {
-		Panes []Pane `json:"panes"`
+		Panes *[]Pane `json:"panes"`
 	}
-	err := c.call("pane.list", map[string]string{"workspace_id": workspaceID}, &r)
-	return r.Panes, err
+	if err := c.call("pane.list", map[string]string{"workspace_id": workspaceID}, &r); err != nil {
+		return nil, err
+	}
+	if r.Panes == nil {
+		return nil, errors.New("pane.list answered without a pane list")
+	}
+	for _, p := range *r.Panes {
+		if p.PaneID == "" || p.TabID == "" {
+			return nil, errors.New("pane.list answered a pane without its id or tab id")
+		}
+	}
+	return *r.Panes, nil
 }
 
 func (c Client) FocusDirection(paneID, direction string) error {

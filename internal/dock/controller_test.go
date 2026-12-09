@@ -477,3 +477,28 @@ func TestTheMemoPaneOfAnotherTabIsNotTakenForThisTabs(t *testing.T) {
 		t.Errorf("state names the memo pane of %s", other.Tab)
 	}
 }
+
+// A pane list Herdr did not give in full could leave out the memo pane, and the command would show the
+// memo a second time.
+func TestTheMemoIsNotShownAgainWhenHerdrAnswersWithoutThePaneList(t *testing.T) {
+	answers := map[string]string{
+		"no pane list":       `{"type":"pane_list"}`,
+		"null pane list":     `{"type":"pane_list","panes":null}`,
+		"pane without a tab": `{"type":"pane_list","panes":[{"pane_id":"w1:p100","workspace_id":"w1","label":"herdr-memo"}]}`,
+		"pane without an id": `{"type":"pane_list","panes":[{"tab_id":"w1:t1","workspace_id":"w1","label":"herdr-memo"}]}`,
+	}
+	for answer, result := range answers {
+		t.Run(answer, func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, noMemo)
+			srv.Silence("plugin.pane.open")
+			_ = ctl.Run(Toggle, k, userPane)
+			srv.Answer("pane.list", result)
+			if err := ctl.Run(Toggle, k, userPane); err == nil {
+				t.Error("reported success without knowing the tab's panes")
+			}
+			if memoPanes, popups := len(srv.Panes())-1, len(srv.Popups()); memoPanes != 1 || popups != 0 {
+				t.Errorf("%d memo panes, %d popups", memoPanes, popups)
+			}
+		})
+	}
+}

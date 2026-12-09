@@ -220,7 +220,7 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 		}
 		return map[string]any{"pane": s.info(s.panes[i])}, ""
 	case "pane.list":
-		var out []map[string]any
+		out := []map[string]any{}
 		for _, pane := range s.panes {
 			if workspaceOf(pane.Tab) == p.WorkspaceID {
 				out = append(out, s.info(pane))
