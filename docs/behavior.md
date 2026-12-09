@@ -50,7 +50,8 @@ When your other panes have closed and the memo pane is the last pane of its tab,
 nothing: Herdr would close the tab with it, and the memo with the tab. The reason goes to the plugin's
 log (`herdr plugin log`). When that last pane is the plain shell a memo pane leaves after a restart, it
 stays open and becomes one of your panes. Show, toggle and edit open a new memo pane beside it, hide does
-nothing, and the restore after the restart opens the memo pane beside it.
+nothing, and the restore after the restart opens the memo pane beside it. The popup key opens the
+popup, as in any other tab.
 
 ## Restart
 
