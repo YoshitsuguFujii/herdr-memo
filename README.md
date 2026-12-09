@@ -69,8 +69,9 @@ are drawn as symbols such as `␛`; everything else is shown as written.
 
 `Esc` ends editing: the memo pane stays and the keyboard goes back to the pane you came from. A popup
 closes on `Esc` or on any key you bound to `herdr-memo.toggle`, `herdr-memo.popup`,
-`herdr-memo.hide` or `herdr-memo.edit`. Herdr gives a popup every key, so the popup reads your
-`config.toml` to recognize those keys.
+`herdr-memo.hide` or `herdr-memo.edit`; a key bound to `herdr-memo.show` does nothing there. Herdr
+gives a popup every key, so the popup reads your `config.toml` to recognize those keys. A prefix
+key followed by a key bound to none of them goes to the memo as typed.
 
 Each change is written to the file a moment after you make it, in the background. When the memo
 changes from outside while it is open, for example with `append`, the screen shows the new text.

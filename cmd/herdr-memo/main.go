@@ -11,7 +11,6 @@ import (
 	"herdr-memo/internal/dock"
 	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
-	"herdr-memo/internal/keys"
 	"herdr-memo/internal/memo"
 	"herdr-memo/internal/ui"
 )
@@ -215,8 +214,7 @@ func (a *app) runScreen(args []string) error {
 	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID}
 	if args[0] == "popup" {
 		s.Placement, s.PaneID = ui.Popup, ""
-		s.CloseKeys = keys.NewMatcher(keys.Bindings(a.env.ConfigPath,
-			dock.ActionID(dock.Toggle), dock.ActionID(dock.Popup), dock.ActionID(dock.Hide), dock.ActionID(dock.Edit)))
+		s.PopupKeys = ui.NewPopupKeys(a.env.ConfigPath)
 	}
 	k, err := a.key("")
 	if err != nil {

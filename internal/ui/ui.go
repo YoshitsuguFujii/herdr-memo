@@ -34,8 +34,8 @@ type Screen struct {
 	HerdrBin  string
 	// PaneID is the memo pane's own id; popups have none.
 	PaneID string
-	// CloseKeys recognizes the keys that close the popup; Herdr passes them to the popup instead of acting on them.
-	CloseKeys *keys.Matcher
+	// PopupKeys recognizes the keys bound to herdr-memo; Herdr passes them to the popup instead of acting on them.
+	PopupKeys *keys.Matcher
 
 	buf     *editor.Buffer
 	saver   *saver
@@ -48,7 +48,9 @@ type Screen struct {
 	areaW     int
 	rectW     int
 	// beside is the split between the memo and its left neighbor when the width was last read.
-	beside   herdr.Split
+	beside herdr.Split
+	// held are keys held back as the start of a binding.
+	held     []*tcell.EventKey
 	quitting bool
 	// notice is shown on the bottom row until the next key.
 	notice string
@@ -147,23 +149,45 @@ func (s *Screen) handle(ev tcell.Event) {
 			s.collect(ev)
 			return
 		}
-		if s.CloseKeys != nil {
-			switch s.CloseKeys.Feed(keys.FromEvent(ev)) {
-			case keys.Matched:
-				s.finishEditing(closeAgain)
-				return
+		if s.PopupKeys != nil {
+			m := s.PopupKeys.Feed(keys.FromEvent(ev))
+			if m.Release {
+				for _, held := range s.held {
+					s.editKey(held, closeAgain)
+				}
+				s.held = nil
+			}
+			switch m.Result {
 			case keys.Partial:
+				s.held = append(s.held, ev)
+				return
+			case keys.Matched:
+				s.held = nil
+				// The memo is shown already.
+				if m.Action != dock.ActionID(dock.Show) {
+					s.finishEditing(closeAgain)
+				}
 				return
 			}
 		}
-		if ev.Key() == tcell.KeyEscape {
-			s.finishEditing(closeAgain)
-			return
-		}
-		if s.edit(ev) {
-			s.saver.Save(s.buf.String())
-		}
+		s.editKey(ev, closeAgain)
 	}
+}
+
+func (s *Screen) editKey(ev *tcell.EventKey, closeAgain bool) {
+	if ev.Key() == tcell.KeyEscape {
+		s.finishEditing(closeAgain)
+		return
+	}
+	if s.edit(ev) {
+		s.saver.Save(s.buf.String())
+	}
+}
+
+// NewPopupKeys reads the keys bound to herdr-memo from Herdr's config.
+func NewPopupKeys(configPath string) *keys.Matcher {
+	return keys.NewMatcher(keys.Bindings(configPath, dock.ActionID(dock.Toggle), dock.ActionID(dock.Popup),
+		dock.ActionID(dock.Hide), dock.ActionID(dock.Edit), dock.ActionID(dock.Show)))
 }
 
 // tick runs every second. A paste whose end never arrived ends a second after its last input, so the

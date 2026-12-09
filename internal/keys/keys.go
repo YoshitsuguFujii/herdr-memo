@@ -18,8 +18,13 @@ type Key struct {
 	Name             string
 }
 
-// Sequence is a binding: one key, or the prefix key followed by one key.
+// Sequence is one key, or the prefix key followed by one key.
 type Sequence []Key
+
+type Binding struct {
+	Action string
+	Keys   Sequence
+}
 
 type config struct {
 	Keys struct {
@@ -49,7 +54,7 @@ func (l *keyList) UnmarshalTOML(v any) error {
 	return nil
 }
 
-func Bindings(configPath string, actions ...string) []Sequence {
+func Bindings(configPath string, actions ...string) []Binding {
 	var cfg config
 	if _, err := toml.DecodeFile(configPath, &cfg); err != nil {
 		return nil
@@ -63,13 +68,15 @@ func Bindings(configPath string, actions ...string) []Sequence {
 	if len(prefixes) == 0 {
 		prefixes = []Key{{Ctrl: true, Name: "b"}}
 	}
-	var out []Sequence
+	var out []Binding
 	for _, c := range cfg.Keys.Command {
 		if c.Type != "plugin_action" || !slices.Contains(actions, c.Command) {
 			continue
 		}
 		for _, spec := range c.Key {
-			out = append(out, parseBinding(spec, prefixes)...)
+			for _, seq := range parseBinding(spec, prefixes) {
+				out = append(out, Binding{Action: c.Command, Keys: seq})
+			}
 		}
 	}
 	return out
@@ -190,47 +197,56 @@ func FromEvent(ev *tcell.EventKey) Key {
 }
 
 type Matcher struct {
-	bindings []Sequence
+	bindings []Binding
 	typed    Sequence
 }
 
-func NewMatcher(bindings []Sequence) *Matcher { return &Matcher{bindings: bindings} }
+func NewMatcher(bindings []Binding) *Matcher { return &Matcher{bindings: bindings} }
 
 type Result int
 
 const (
-	// Keys held back as a possible prefix are dropped.
 	NoMatch Result = iota
+	// Partial holds the key back as the start of a binding.
 	Partial
 	Matched
 )
 
-// A key that breaks off a sequence is tried again on its own, as the start of another binding.
-func (m *Matcher) Feed(k Key) Result {
-	broken := len(m.typed) > 0
-	m.typed = append(m.typed, k)
-	if r := m.match(); r != NoMatch || !broken {
-		return r
-	}
-	m.typed = Sequence{k}
-	return m.match()
+type Match struct {
+	Result Result
+	// Action is the action of the binding matched.
+	Action string
+	// Release is set when the keys held back before this one start no binding after all.
+	Release bool
 }
 
-func (m *Matcher) match() Result {
+// A key that breaks off a sequence is tried again on its own, as the start of another binding.
+func (m *Matcher) Feed(k Key) Match {
+	broken := len(m.typed) > 0
+	m.typed = append(m.typed, k)
+	if r, action := m.match(); r != NoMatch || !broken {
+		return Match{Result: r, Action: action}
+	}
+	m.typed = Sequence{k}
+	r, action := m.match()
+	return Match{Result: r, Action: action, Release: true}
+}
+
+func (m *Matcher) match() (Result, string) {
 	partial := false
 	for _, b := range m.bindings {
-		if len(b) < len(m.typed) || !slices.Equal(b[:len(m.typed)], m.typed) {
+		if len(b.Keys) < len(m.typed) || !slices.Equal(b.Keys[:len(m.typed)], m.typed) {
 			continue
 		}
-		if len(b) == len(m.typed) {
+		if len(b.Keys) == len(m.typed) {
 			m.typed = nil
-			return Matched
+			return Matched, b.Action
 		}
 		partial = true
 	}
 	if partial {
-		return Partial
+		return Partial, ""
 	}
 	m.typed = nil
-	return NoMatch
+	return NoMatch, ""
 }

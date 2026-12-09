@@ -300,3 +300,60 @@ func TestTheScreenEndsWhenTheTerminalFails(t *testing.T) {
 		t.Fatal("the screen kept running without its terminal")
 	}
 }
+
+// popupWithKeys opens the memo in a popup that knows Herdr's bindings of prefix+m to toggle and
+// prefix+s to show.
+func popupWithKeys(t *testing.T, body string) (*Screen, memo.Store, memo.Key) {
+	t.Helper()
+	store, k := savedMemo(t, body)
+	s, _ := openScreen(t, store, k, 40, 10)
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	bindings := `
+[[keys.command]]
+key = "prefix+m"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+
+[[keys.command]]
+key = "prefix+s"
+type = "plugin_action"
+command = "herdr-memo.show"
+`
+	if err := os.WriteFile(cfg, []byte(bindings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.PopupKeys = NewPopupKeys(cfg)
+	return s, store, k
+}
+
+var ctrlB = tcell.NewEventKey(tcell.KeyCtrlB, 0, tcell.ModCtrl)
+
+func TestTheShowKeyInsideThePopupNeitherClosesItNorTypes(t *testing.T) {
+	s, store, k := popupWithKeys(t, "memo")
+	s.handle(ctrlB)
+	typeInto(s, "s")
+	settle(s)
+	if s.quitting {
+		t.Fatal("the show key closed the popup")
+	}
+	if got := onDisk(t, store, k); got != "memo" {
+		t.Fatalf("memo = %q", got)
+	}
+	s.handle(ctrlB)
+	typeInto(s, "m")
+	if !s.quitting {
+		t.Fatal("the toggle key did not close the popup")
+	}
+}
+
+// ctrl+b moves the cursor left in the editor; held as a possible prefix, it still does when no binding follows.
+func TestKeysHeldAsAPrefixGoToTheEditorWhenNoBindingFollows(t *testing.T) {
+	s, store, k := popupWithKeys(t, "ab")
+	press(s, tcell.KeyEnd)
+	s.handle(ctrlB)
+	typeInto(s, "x")
+	settle(s)
+	if got := onDisk(t, store, k); got != "axb" {
+		t.Fatalf("memo = %q", got)
+	}
+}

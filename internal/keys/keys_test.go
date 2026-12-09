@@ -20,7 +20,7 @@ func writeConfig(t *testing.T, text string) string {
 func feedAll(m *Matcher, evs ...*tcell.EventKey) Result {
 	var r Result
 	for _, ev := range evs {
-		r = m.Feed(FromEvent(ev))
+		r = m.Feed(FromEvent(ev)).Result
 	}
 	return r
 }
@@ -208,5 +208,30 @@ command = "herdr-memo.toggle"
 	}
 	if r := feedAll(matcher, ctrlB, tcell.NewEventKey(tcell.KeyEnter, 0, 0)); r != Matched {
 		t.Fatalf("prefix then enter: %v", r)
+	}
+}
+
+func TestAKeyThatBreaksOffAPrefixReleasesThePrefixAndAMatchNamesItsAction(t *testing.T) {
+	cfg := writeConfig(t, `
+[[keys.command]]
+key = "prefix+m"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+
+[[keys.command]]
+key = "prefix+s"
+type = "plugin_action"
+command = "herdr-memo.show"
+`)
+	matcher := NewMatcher(Bindings(cfg, "herdr-memo.toggle", "herdr-memo.show"))
+	if got := matcher.Feed(FromEvent(ctrlB)); got != (Match{Result: Partial}) {
+		t.Fatalf("prefix: %+v", got)
+	}
+	if got := matcher.Feed(FromEvent(tcell.NewEventKey(tcell.KeyRune, 'x', 0))); got != (Match{Result: NoMatch, Release: true}) {
+		t.Fatalf("prefix then x: %+v", got)
+	}
+	matcher.Feed(FromEvent(ctrlB))
+	if got := matcher.Feed(FromEvent(tcell.NewEventKey(tcell.KeyRune, 's', 0))); got != (Match{Result: Matched, Action: "herdr-memo.show"}) {
+		t.Fatalf("prefix then s: %+v", got)
 	}
 }
