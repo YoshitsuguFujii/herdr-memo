@@ -23,31 +23,40 @@ type Event struct {
 	} `json:"data"`
 }
 
-// HandleEvent forgets the memo of a closed tab or workspace. For a created tab or workspace it forgets
-// memos left under the same id before this server started: Herdr reuses the ids of closed tabs after
-// a restart, and a memo of a closed tab whose close went unnoticed must not appear in the new tab.
-// Memos written after the start belong to the new tab already (the hook runs a moment after creation).
+// A created tab or workspace forgets memos left under its id before this server started: Herdr reuses
+// the ids of closed tabs after a restart, and a memo of a closed tab whose close went unnoticed must not
+// appear in the new tab. Memos written after the start belong to the new tab already (the hook runs a
+// moment after creation).
 func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 	var ev Event
 	if err := json.Unmarshal([]byte(eventJSON), &ev); err != nil {
 		return fmt.Errorf("%s: unreadable event: %w", name, err)
 	}
-	// Inside the lock commands run in, so a command's last state write cannot bring back what this deletes.
-	return c.Store.OneAtATime(instance, func() error { return c.handle(instance, name, ev) })
-}
-
-func (c Controller) handle(instance, name string, ev Event) error {
+	var id string
+	var byTab, created bool
 	switch name {
 	case "tab.closed":
-		return c.forget(instance, func(k memo.Key) bool { return k.TabID == ev.Data.TabID })
+		id, byTab = ev.Data.TabID, true
 	case "workspace.closed":
-		return c.forget(instance, func(k memo.Key) bool { return k.WorkspaceID == ev.Data.WorkspaceID })
+		id = ev.Data.WorkspaceID
 	case "tab.created":
-		return c.forgetStale(instance, func(k memo.Key) bool { return k.TabID == ev.Data.Tab.TabID })
+		id, byTab, created = ev.Data.Tab.TabID, true, true
 	case "workspace.created":
-		return c.forgetStale(instance, func(k memo.Key) bool { return k.WorkspaceID == ev.Data.Workspace.WorkspaceID })
+		id, created = ev.Data.Workspace.WorkspaceID, true
+	default:
+		return fmt.Errorf("unknown event %q", name)
 	}
-	return fmt.Errorf("unknown event %q", name)
+	if id == "" {
+		return fmt.Errorf("%s: event without an id", name)
+	}
+	match := func(k memo.Key) bool { return byTab && k.TabID == id || !byTab && k.WorkspaceID == id }
+	// Inside the lock commands run in, so a command's last state write cannot bring back what this deletes.
+	return c.Store.OneAtATime(instance, func() error {
+		if created {
+			return c.forgetStale(instance, match)
+		}
+		return c.forget(instance, match)
+	})
 }
 
 func (c Controller) forget(instance string, match func(memo.Key) bool) error {

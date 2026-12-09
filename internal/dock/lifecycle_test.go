@@ -215,3 +215,18 @@ func TestAHookWaitsForTheRunningCommand(t *testing.T) {
 		t.Fatalf("remaining %v", got)
 	}
 }
+
+func TestAnEventWithoutItsIDIsAnErrorAndDeletesNothing(t *testing.T) {
+	for _, name := range []string{"tab.closed", "workspace.closed", "tab.created", "workspace.created"} {
+		c := controllerWithMemos(t, "", "w1:t1")
+		if err := c.Store.MarkServerStart("default", time.Now().Add(time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.HandleEvent("default", name, `{"event":"x","data":{"tab_id":"","workspace_id":""}}`); err == nil {
+			t.Errorf("%s without an id reported success", name)
+		}
+		if got := remaining(t, c); len(got) != 1 {
+			t.Errorf("%s: remaining %v", name, got)
+		}
+	}
+}
