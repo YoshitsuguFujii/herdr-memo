@@ -67,7 +67,6 @@ type invocation struct {
 	positional []string
 }
 
-// takes is what a command accepts after its name.
 type takes struct {
 	tab, yes bool
 	// args is the number of positional arguments; anyText is one or more words of text.

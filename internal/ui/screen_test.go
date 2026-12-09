@@ -317,9 +317,8 @@ func TestTheScreenEndsWhenTheTerminalFails(t *testing.T) {
 // when its teardown starts.
 type teardownWatch struct {
 	tcell.SimulationScreen
-	input []tcell.Event
-	read  func() string
-	// atTeardown is the memo on disk when Fini was called.
+	input      []tcell.Event
+	read       func() string
 	atTeardown string
 }
 

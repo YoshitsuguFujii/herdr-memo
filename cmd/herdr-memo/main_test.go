@@ -309,7 +309,6 @@ func TestAppendAndClearRefuseWhenHerdrAnswersWithoutThePanesTab(t *testing.T) {
 	}
 }
 
-// unreadable makes the tab's memo impossible to read.
 func unreadable(t *testing.T, h harness, tab string) {
 	t.Helper()
 	if os.Geteuid() == 0 {
