@@ -2,24 +2,24 @@
 
 [日本語はこちら](README_jp.md)
 
-A sticky note for each [Herdr](https://herdr.dev) tab. One key shows a narrow memo pane on the right,
-the same key hides it. Keep what you are doing and what comes next beside your coding agents without
+A sticky note for each [Herdr](https://herdr.dev) tab. A shortcut key shows a narrow memo pane on the
+right, the same key hides it. Keep what you are doing and what comes next beside your coding agents without
 getting in their way.
 
 ![Showing and hiding the memo pane with prefix+m](docs/images/toggle.gif)
 
-herdr-memo is an unofficial, community-made plugin. The Herdr project neither makes nor endorses it.
+herdr-memo is an unofficial plugin made by an individual, not affiliated with the Herdr project.
 
 ## Features
 
 - One memo per tab, stored as a plain Markdown file
-- Show and hide it with one key; hiding gives the tab its layout back
+- Show and hide it with a shortcut key; hiding gives the tab its layout back
 - Opens without taking focus from your pane
 - Saves as you type, and comes back after Herdr restarts
 - Remembers the width you resize it to, per tab
-- Opens as a popup when the tab is too narrow, or whenever you ask
+- Popup view too, switched to automatically when the screen is too narrow
 - `append` adds lines from the command line, for example from an agent hook
-- No background process: it runs only while a key, a hook or the memo pane needs it
+- No background process: it starts only when needed
 
 ## Install
 
@@ -94,8 +94,8 @@ see [docs/behavior.md](docs/behavior.md).
 
 ### Width
 
-- The memo pane is 36 columns wide until you resize it with Herdr's resize keys. The tab then keeps
-  that width for the next time
+- The memo pane starts 36 columns wide. Resize it with Herdr's resize keys and the tab keeps that
+  width for the next time
 - It opens to the right of the rightmost pane on the rows you are on. If that would leave the neighbor
   fewer than 40 columns, the memo opens as a popup instead
 - A popup is 60% of the screen wide and 70% high, but never narrower than the memo pane
@@ -104,6 +104,15 @@ see [docs/behavior.md](docs/behavior.md).
 
 The binary is `bin/herdr-memo` in the plugin folder. Run it from a Herdr pane, where it acts on that
 pane's tab, or pass `--tab <tab_id>`.
+
+`herdr plugin list --json` shows the plugin folder. An alias lets you run it from anywhere:
+
+```sh
+alias herdr-memo="$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo"
+herdr-memo append "waiting for review"
+herdr-memo list
+herdr-memo clear
+```
 
 | Command | What it does |
 |---|---|
