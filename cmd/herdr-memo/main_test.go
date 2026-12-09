@@ -309,14 +309,23 @@ func TestAppendAndClearRefuseWhenHerdrAnswersWithoutThePanesTab(t *testing.T) {
 	}
 }
 
+// unreadable makes the tab's memo impossible to read.
+func unreadable(t *testing.T, h harness, tab string) {
+	t.Helper()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file without read permission")
+	}
+	h.run(t, "path", "--tab", tab)
+	if err := os.Chmod(strings.TrimSpace(h.stdout.String()), 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAMemoThatCannotBeReadDoesNotHideTheOthersFromList(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "unreadable")
 	h.run(t, "append", "--tab", "w1:t2", "readable")
-	h.run(t, "path", "--tab", "w1:t1")
-	if err := os.Chmod(strings.TrimSpace(h.stdout.String()), 0); err != nil {
-		t.Fatal(err)
-	}
+	unreadable(t, h, "w1:t1")
 	code := h.run(t, "list")
 	if out := h.stdout.String(); !strings.Contains(out, "readable") || strings.Contains(out, "unreadable") {
 		t.Errorf("list = %q", out)
