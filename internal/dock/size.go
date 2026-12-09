@@ -43,7 +43,7 @@ func resizeWithCLI(herdrBin, paneID string, current, splitWidth, rectWidth int) 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, herdrBin, "pane", "resize", "--pane="+paneID, "--direction", direction,
+	out, err := exec.CommandContext(ctx, herdrBin, "pane", "resize", "--pane", paneID, "--direction", direction,
 		"--amount", strconv.FormatFloat(math.Abs(amount), 'f', 4, 64)).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("pane resize: %v: %s", err, out)
