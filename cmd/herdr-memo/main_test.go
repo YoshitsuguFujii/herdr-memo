@@ -139,3 +139,35 @@ func TestListShowsControlCharactersAsVisibleSymbols(t *testing.T) {
 		t.Fatalf("list = %q", out)
 	}
 }
+
+func TestTextAfterADoubleDashIsAppendedAsWritten(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	if code := h.run(t, "append", "--tab", "w1:t1", "--", "--yes", "-y", "--tab", "x"); code != 0 {
+		t.Fatalf("exit %d: %s", code, h.stderr)
+	}
+	h.run(t, "path", "--tab", "w1:t1")
+	raw, _ := os.ReadFile(strings.TrimSpace(h.stdout.String()))
+	if string(raw) != "--yes -y --tab x\n" {
+		t.Fatalf("memo = %q", raw)
+	}
+}
+
+func TestArgumentsACommandDoesNotTakeAreRefused(t *testing.T) {
+	for _, args := range [][]string{
+		{"toggle", "--tab", "w1:t1", "extra"},
+		{"clear", "--tab", "w1:t1", "everything"},
+		{"path", "--tab", "w1:t1", "--yes"},
+		{"list", "extra"},
+		{"purge", "--yes", "extra"},
+	} {
+		h := newHarness(t, t.TempDir(), "", "", false)
+		h.run(t, "append", "--tab", "w1:t1", "kept")
+		if code := h.run(t, args...); code != 2 {
+			t.Errorf("%v: exit %d, stderr %q", args, code, h.stderr)
+		}
+		h.run(t, "list")
+		if !strings.Contains(h.stdout.String(), "kept") {
+			t.Errorf("%v changed the memo: %q", args, h.stdout)
+		}
+	}
+}

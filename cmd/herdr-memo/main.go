@@ -17,7 +17,7 @@ import (
 	"herdr-memo/internal/ui"
 )
 
-const usage = `usage: herdr-memo <command> [--tab <tab_id>] [arguments]
+const usage = `usage: herdr-memo <command> [--tab <tab_id>] [--] [arguments]
 
 commands:
   toggle          open or close this tab's memo pane
@@ -25,7 +25,7 @@ commands:
   hide            close this tab's memo pane
   edit            open this tab's memo pane and type into it (Esc returns to your pane)
   popup           show this tab's memo in a popup over the session (Esc closes it)
-  append <text>   add text as a new line at the end of this tab's memo
+  append <text>   add text as a new line at the end of this tab's memo (after --, text may start with -)
   clear           empty this tab's memo
   list            list the memos of this Herdr session
   path            print the file path of this tab's memo
@@ -69,21 +69,50 @@ type invocation struct {
 	positional []string
 }
 
-func parseArgs(args []string) (invocation, error) {
+// takes is what a command accepts after its name.
+type takes struct {
+	tab, yes bool
+	// args is the number of positional arguments; anyText is one or more words of text.
+	args int
+}
+
+const anyText = -1
+
+var commands = map[string]takes{
+	"toggle": {tab: true}, "show": {tab: true}, "hide": {tab: true}, "edit": {tab: true}, "popup": {tab: true},
+	"append": {tab: true, args: anyText}, "clear": {tab: true}, "path": {tab: true},
+	"list": {}, "purge": {yes: true}, "ui": {args: 1}, "hook": {args: 1},
+}
+
+// An option the command does not take is a positional argument: append adds "- [ ] task" as text.
+func parseArgs(command string, args []string) (invocation, error) {
 	var inv invocation
+	t, known := commands[command]
+	if !known {
+		return inv, usageError(fmt.Sprintf("unknown command %q", command))
+	}
 	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--tab":
+		switch a := args[i]; {
+		case a == "--":
+			inv.positional = append(inv.positional, args[i+1:]...)
+			i = len(args)
+		case a == "--tab" && t.tab:
 			if i+1 >= len(args) {
-				return inv, errors.New("--tab needs a tab id")
+				return inv, usageError("--tab needs a tab id")
 			}
 			i++
 			inv.tab = args[i]
-		case "--yes", "-y":
+		case (a == "--yes" || a == "-y") && t.yes:
 			inv.yes = true
 		default:
-			inv.positional = append(inv.positional, args[i])
+			inv.positional = append(inv.positional, a)
 		}
+	}
+	switch n := len(inv.positional); {
+	case t.args == anyText && n == 0:
+		return inv, usageError(command + " needs the text to add")
+	case t.args != anyText && n != t.args:
+		return inv, usageError(fmt.Sprintf("%s takes %d argument(s), got %q", command, t.args, inv.positional))
 	}
 	return inv, nil
 }
@@ -93,7 +122,7 @@ func (a *app) run(args []string) int {
 		fmt.Fprint(a.stdout, usage)
 		return 0
 	}
-	inv, err := parseArgs(args[1:])
+	inv, err := parseArgs(args[0], args[1:])
 	if err == nil {
 		err = a.dispatch(args[0], inv)
 	}
@@ -124,9 +153,6 @@ func (a *app) dispatch(command string, inv invocation) error {
 		fmt.Fprintln(a.stdout, a.store.MemoPath(k))
 		return nil
 	case "append":
-		if len(inv.positional) == 0 {
-			return usageError("append needs the text to add")
-		}
 		k, err := a.key(inv.tab)
 		if err != nil {
 			return err
@@ -191,7 +217,7 @@ func (a *app) callerPane(tab string) string {
 }
 
 func (a *app) runScreen(args []string) error {
-	if len(args) != 1 || args[0] != "dock" && args[0] != "popup" {
+	if args[0] != "dock" && args[0] != "popup" {
 		return usageError("ui needs dock or popup")
 	}
 	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID}
@@ -209,9 +235,6 @@ func (a *app) runScreen(args []string) error {
 }
 
 func (a *app) hook(args []string) error {
-	if len(args) != 1 {
-		return usageError("hook needs the event name")
-	}
 	if args[0] == "startup" {
 		return a.controller().Startup(a.env.Instance(), time.Now())
 	}
