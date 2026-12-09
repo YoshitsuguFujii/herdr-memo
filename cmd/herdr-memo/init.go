@@ -36,22 +36,35 @@ func (a *app) addKeyBindings() error {
 	if len(added) == 0 {
 		fmt.Fprintf(a.stdout, "Nothing added to %s.\n", path)
 		printList(a, "Skipped:", skipped)
-		return nil
-	}
-	backup, err := appendToConfig(path, block)
-	if err != nil {
-		return err
-	}
-	printList(a, "Added to "+path+":", added)
-	printList(a, "Skipped:", skipped)
-	if backup != "" {
-		fmt.Fprintf(a.stdout, "Backup: %s\n", backup)
+		// The keys may be there from a run whose reload failed.
+		if !hasOwnKeys(bound) {
+			return nil
+		}
+	} else {
+		backup, err := appendToConfig(path, block)
+		if err != nil {
+			return err
+		}
+		printList(a, "Added to "+path+":", added)
+		printList(a, "Skipped:", skipped)
+		if backup != "" {
+			fmt.Fprintf(a.stdout, "Backup: %s\n", backup)
+		}
 	}
 	if err := a.reloadConfig(); err != nil {
 		return fmt.Errorf("%w; the keys are in %s already: run herdr server reload-config to use them", err, path)
 	}
 	fmt.Fprintf(a.stdout, "To change a key, edit %s and run herdr server reload-config.\n", path)
 	return nil
+}
+
+func hasOwnKeys(bound keys.Bound) bool {
+	for _, kb := range keyBindings {
+		if _, ok := bound.KeyOf(kb.action); ok {
+			return true
+		}
+	}
+	return false
 }
 
 func bindingsToAdd(bound keys.Bound) (block string, added, skipped []string) {
@@ -147,14 +160,17 @@ func (a *app) reloadConfig() error {
 	case answer.Error.Code == "server_not_running":
 		fmt.Fprintln(a.stdout, "Herdr is not running; the keys work the next time it starts.")
 		return nil
-	case runErr == nil && answer.Result.Status != "failed":
+	case runErr == nil && answer.Result.Status == "applied":
 		fmt.Fprintln(a.stdout, "Herdr reloaded its config.")
 		printList(a, "Herdr reported:", answer.Result.Diagnostics)
 		return nil
 	}
 	output := strings.TrimSpace(stderr.String() + stdout.String())
-	if runErr != nil {
+	switch {
+	case runErr != nil:
 		return fmt.Errorf("herdr server reload-config: %v: %s", runErr, output)
+	case answer.Result.Status == "":
+		return fmt.Errorf("could not confirm that herdr server reload-config reloaded the config: %q", output)
 	}
 	return fmt.Errorf("herdr server reload-config: %s", output)
 }
