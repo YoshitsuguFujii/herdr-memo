@@ -420,6 +420,17 @@ func TestAPopupOpenedForAnotherTabShowsThatTabsMemo(t *testing.T) {
 	}
 }
 
+// The memo pane and the popup are always opened naming their tab; one started without it, from a tab
+// the user is in or was started in, must not show that tab's memo as if it were its own.
+func TestTheMemoScreenStartedWithoutItsTabRefusesToOpenAnyMemo(t *testing.T) {
+	for _, placement := range []string{"dock", "popup"} {
+		h := inTab(t, "", map[string]string{"HERDR_TAB_ID": "w1:t1", "HERDR_PLUGIN_CONTEXT_JSON": `{"tab_id":"w1:t1"}`})
+		if s, err := h.app.screen(placement); err == nil {
+			t.Errorf("%s opened the memo of %s", placement, s.Key.TabID)
+		}
+	}
+}
+
 // inTab builds the CLI as Herdr runs it, with the given variables besides the socket and state folder.
 func inTab(t *testing.T, socket string, vars map[string]string) harness {
 	t.Helper()

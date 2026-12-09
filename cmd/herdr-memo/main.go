@@ -225,7 +225,10 @@ func (a *app) screen(placement string) (*ui.Screen, error) {
 		s.Placement, s.PaneID = ui.Popup, ""
 		s.PopupKeys = ui.NewPopupKeys(a.env.ConfigPath)
 	}
-	k, err := a.key(a.env.MemoTab)
+	if a.env.MemoTab == "" {
+		return nil, fmt.Errorf("%s is not set; open the memo with herdr-memo show or popup", herdr.MemoTabVar)
+	}
+	k, err := memo.KeyFor(a.env.Instance(), a.env.MemoTab)
 	if err != nil {
 		return nil, err
 	}
