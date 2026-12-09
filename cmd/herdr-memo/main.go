@@ -20,6 +20,7 @@ commands:
   toggle          open or close this tab's memo pane
   show            open this tab's memo pane
   hide            close this tab's memo pane
+  edit            open this tab's memo pane and type into it (Esc returns to your pane)
   append <text>   add text as a new line at the end of this tab's memo
   clear           empty this tab's memo
   list            list the memos of this Herdr session
@@ -134,7 +135,7 @@ func (a *app) dispatch(command string, inv invocation) error {
 			return err
 		}
 		return a.store.Save(k, "")
-	case "toggle", "show", "hide":
+	case "toggle", "show", "hide", "edit":
 		k, err := a.key(inv.tab)
 		if err != nil {
 			return err

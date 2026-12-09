@@ -211,3 +211,8 @@ func (c Client) Panes(workspaceID string) ([]Pane, error) {
 	err := c.call("pane.list", map[string]string{"workspace_id": workspaceID}, &r)
 	return r.Panes, err
 }
+
+// FocusDirection moves the keyboard from the pane to its neighbor in the direction.
+func (c Client) FocusDirection(paneID, direction string) error {
+	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
+}

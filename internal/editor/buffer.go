@@ -32,6 +32,9 @@ func clusters(s string) []Cluster {
 // Buffer is the memo text. Positions are (line, cluster index), never byte offsets.
 type Buffer struct {
 	lines [][]Cluster
+	cur   Cursor
+	// goalX is the screen column Up and Down aim for; -1 until the first vertical move.
+	goalX int
 }
 
 func NewBuffer(text string) *Buffer {
@@ -46,6 +49,7 @@ func (b *Buffer) SetText(text string) {
 	for i, p := range parts {
 		b.lines[i] = clusters(p)
 	}
+	b.clampCursor()
 }
 
 func (b *Buffer) String() string {
