@@ -145,6 +145,7 @@ func (v *Vim) toNormal(b *Buffer) {
 
 // Paste inserts pasted text; in normal mode it is a step of its own for u.
 func (v *Vim) Paste(b *Buffer, text string) {
+	v.pending = ""
 	if v.mode == Insert {
 		b.Insert(text)
 		return
@@ -158,6 +159,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 // Forget drops the steps u could take back, for text replaced from outside: taking them back would
 // throw away the change made elsewhere.
 func (v *Vim) Forget(b *Buffer) {
+	v.pending = ""
 	v.history = nil
 	if v.change != nil {
 		v.change = &snapshot{b.String(), b.cur}
@@ -165,6 +167,13 @@ func (v *Vim) Forget(b *Buffer) {
 	if v.mode == Normal {
 		v.Settle(b)
 	}
+}
+
+// Moved follows a key in normal mode that is no vim command, such as an arrow: as in vim, it ends a
+// command half typed.
+func (v *Vim) Moved(b *Buffer) {
+	v.pending = ""
+	v.Settle(b)
 }
 
 // Settle keeps a normal mode cursor on a character, as vim does: never past the end of a line that has one.

@@ -239,7 +239,7 @@ func (s *Screen) typeKey(ev *tcell.EventKey) bool {
 		return s.Vim.Normal(s.buf, ev.Rune(), w)
 	}
 	s.move(ev)
-	s.Vim.Settle(s.buf)
+	s.Vim.Moved(s.buf)
 	return false
 }
 

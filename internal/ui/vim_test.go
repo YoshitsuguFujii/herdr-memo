@@ -260,3 +260,37 @@ func TestWithoutVimKeysAKeyWithAltIsTyped(t *testing.T) {
 		t.Fatalf("memo = %q, closed = %v", got, s.quitting)
 	}
 }
+
+func TestAHalfTypedCommandEndsWithAKeyThatIsNoCommandAPasteOrAChangeFromOutside(t *testing.T) {
+	cases := map[string]struct {
+		between func(t *testing.T, s *Screen, store memo.Store, k memo.Key)
+		want    string
+	}{
+		"an arrow": {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) { press(s, tcell.KeyDown) }, "a\nb\nc"},
+		"Ctrl+N":   {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) { press(s, tcell.KeyCtrlN) }, "a\nb\nc"},
+		"a paste": {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) {
+			s.handle(tcell.NewEventPaste(true))
+			typeInto(s, "X")
+			s.handle(tcell.NewEventPaste(false))
+		}, "Xa\nb\nc"},
+		"a change from outside": {func(t *testing.T, s *Screen, store memo.Store, k memo.Key) {
+			if err := store.Append(k, "d"); err != nil {
+				t.Fatal(err)
+			}
+			settle(s)
+		}, "a\nb\nc\nd\n"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, k := savedMemo(t, "a\nb\nc")
+			s, _ := openVimScreen(t, store, k, 40, 10)
+			typeInto(s, "d")
+			c.between(t, s, store, k)
+			typeInto(s, "d")
+			settle(s)
+			if got := onDisk(t, store, k); got != c.want {
+				t.Fatalf("memo = %q, want the second d to start a new command", got)
+			}
+		})
+	}
+}
