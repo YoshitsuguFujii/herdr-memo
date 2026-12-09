@@ -28,6 +28,10 @@ func dockedScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Ser
 		Rect: herdr.Rect{X: 82, Width: 38, Height: 40}})
 	k, _ := memo.KeyFor("default", "w1:t1")
 	s := &Screen{Placement: Docked, Key: k, Store: memo.Store{Root: t.TempDir()}, Client: srv.Client(), PaneID: memoPane}
+	// As the command that opened the pane leaves it.
+	if err := s.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID = memoPane }); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.load(); err != nil {
 		t.Fatal(err)
 	}
@@ -97,5 +101,18 @@ func TestAWindowResizeKeepsTheRememberedWidth(t *testing.T) {
 	// Herdr gives the left side round(width × ratio); the memo keeps 50 columns inside, 52 with borders.
 	if left := math.Round(200 * ratios[len(ratios)-1]); 200-left != 52 {
 		t.Fatalf("the memo pane gets %v columns", 200-left)
+	}
+}
+
+// Closing a tab deletes its state while the memo pane is going away; a late resize must not write it back.
+func TestAWidthChangeAfterTheTabsStateWasDeletedDoesNotBringItBack(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	if err := s.Store.Delete(s.Key); err != nil {
+		t.Fatal(err)
+	}
+	srv.Move(userPane, herdr.Rect{Width: 65, Height: 40})
+	resized(s, sim, srv, herdr.Rect{X: 65, Width: 55, Height: 40}, 53)
+	if keys, _ := s.Store.Keys("default"); len(keys) != 0 {
+		t.Fatalf("state written back for %v", keys)
 	}
 }

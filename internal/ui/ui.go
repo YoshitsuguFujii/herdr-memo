@@ -279,7 +279,7 @@ func (s *Screen) followResize() {
 		s.note(lay)
 		cols, _ := s.screen.Size()
 		if before.ID != "" && s.beside.ID == before.ID && s.beside.Rect == before.Rect && dock.Fits(s.beside.Rect.Width, cols) {
-			_ = s.Store.UpdateState(s.Key, func(st *memo.TabState) { st.Cols = cols })
+			_ = s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.Cols = cols })
 		}
 	}
 }

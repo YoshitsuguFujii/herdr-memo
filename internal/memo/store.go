@@ -205,7 +205,20 @@ func (s Store) LoadState(k Key) TabState {
 // UpdateState changes the tab state under the store lock, so the memo pane and an action
 // changing different fields at the same moment do not undo each other.
 func (s Store) UpdateState(k Key, change func(*TabState)) error {
+	return s.updateState(k, true, change)
+}
+
+// UpdateExistingState is UpdateState for a tab whose state was written already; a deleted state
+// stays deleted.
+func (s Store) UpdateExistingState(k Key, change func(*TabState)) error {
+	return s.updateState(k, false, change)
+}
+
+func (s Store) updateState(k Key, create bool, change func(*TabState)) error {
 	return s.withLock(k, func() error {
+		if _, err := os.Stat(s.statePath(k)); !create && errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		st := s.LoadState(k)
 		change(&st)
 		data, err := json.Marshal(st)
