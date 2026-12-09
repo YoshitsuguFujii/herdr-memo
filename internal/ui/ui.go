@@ -318,7 +318,9 @@ func (s *Screen) finishEditing() {
 		s.quitting = true
 		return
 	}
-	_ = dock.ReturnFocus(s.Client, s.PaneID, s.Store.LoadState(s.Key).ReturnPane)
+	if err := dock.ReturnFocus(s.Client, s.PaneID, s.Store.LoadState(s.Key).ReturnPane); err != nil {
+		s.notice = "Could not leave the memo: " + err.Error()
+	}
 }
 
 func (s *Screen) fitWidth(remembered int) {

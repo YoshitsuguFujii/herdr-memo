@@ -10,6 +10,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/memo"
 )
 
@@ -129,6 +130,17 @@ func TestAFailedSaveIsShownUntilASaveSucceeds(t *testing.T) {
 	}
 	if got := onDisk(t, store, k); got != "typed" {
 		t.Fatalf("memo = %q", got)
+	}
+}
+
+func TestEscInTheMemoPaneSaysSoWhenTheKeyboardCannotGoBack(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, sim := openScreen(t, store, k, 80, 10)
+	s.Placement, s.PaneID = Docked, "w1:p2"
+	s.Client = herdr.Client{SocketPath: filepath.Join(t.TempDir(), "absent.sock")}
+	press(s, tcell.KeyEscape)
+	if got := lastRow(s, sim); !strings.HasPrefix(got, "Could not leave the memo") {
+		t.Fatalf("bottom row = %q", got)
 	}
 }
 
