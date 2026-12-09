@@ -6,7 +6,7 @@ coding agents without getting in their way.
 
 - One memo per tab, stored as a plain Markdown file
 - Opens without taking the keyboard from your pane
-- Type straight into it; it saves as you type; `Esc` returns you to your pane
+- Type straight into it; it saves as you type; `Esc` or the edit key again returns you to your pane
 - Remembers, per tab, how wide you made it; a memo pane open when Herdr quits is open again after
   Herdr restores the tab
 - When the tab is too narrow, it opens as a popup instead, and the same key closes it
@@ -45,18 +45,29 @@ command = "herdr-memo.toggle"
 description = "toggle memo"
 
 [[keys.command]]
-key = "prefix+shift+m"
+key = "prefix+e"
 type = "plugin_action"
 command = "herdr-memo.edit"
 description = "edit memo"
+
+[[keys.command]]
+key = "prefix+o"
+type = "plugin_action"
+command = "herdr-memo.popup"
+description = "memo popup"
 ```
 
-Then run `herdr server reload-config`. Neither key is bound by default in Herdr 0.9.5.
+Then run `herdr server reload-config`. `prefix+e` and `prefix+o` are Herdr's default keys for
+`edit_scrollback` and `open_notification_target`; these bindings take their place. If you use those
+actions, bind them to other keys in `[keys]`, or choose other keys here.
+
+`prefix+e` moves the keyboard into the memo pane, opening it if it is closed. Pressed again in the
+memo pane, it moves the keyboard back to the pane you came from, so one key goes back and forth.
 
 | Action | What it does |
 |---|---|
 | `herdr-memo.toggle` | Show or hide the memo pane of the current tab |
-| `herdr-memo.edit` | Show the memo pane and move the keyboard into it |
+| `herdr-memo.edit` | Show the memo pane and move the keyboard into it; in the memo pane, move it back to your pane |
 | `herdr-memo.show` / `herdr-memo.hide` | Show / hide only |
 | `herdr-memo.popup` | Show the memo in a popup, whatever the width |
 
@@ -67,7 +78,8 @@ Typing inserts text. `Enter`, `Backspace`, `Delete`, arrow keys, `Home` / `End` 
 breaks and tabs go in as they are; other control keys in a paste are dropped. Headings are drawn bold and checked items (`- [x]`) dim; control characters
 are drawn as symbols such as `␛`; everything else is shown as written.
 
-`Esc` ends editing: the memo pane stays and the keyboard goes back to the pane you came from. A popup
+`Esc`, or the key bound to `herdr-memo.edit`, ends editing: the memo pane stays and the keyboard goes
+back to the pane you came from. A popup
 closes on `Esc` or on any key you bound to `herdr-memo.toggle`, `herdr-memo.popup`,
 `herdr-memo.hide` or `herdr-memo.edit`; a key bound to `herdr-memo.show` does nothing there. Herdr
 gives a popup every key, so the popup reads your `config.toml` to recognize those keys. A prefix
