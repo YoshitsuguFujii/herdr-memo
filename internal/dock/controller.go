@@ -38,7 +38,9 @@ func (c Controller) Run(cmd Command, k memo.Key, callerPane string) error {
 			err = c.Client.ClosePluginPane(st.PaneID)
 			st.PaneID, st.Visible = "", false
 		case OpenMemo, OpenMemoFocused:
-			err = c.open(&st, callerPane, step == OpenMemoFocused)
+			err = c.open(&st, callerPane, step == OpenMemoFocused, false)
+		case ReopenMemo:
+			err = c.open(&st, callerPane, false, true)
 		case OpenPopup:
 			err = c.openPopup(st.Cols)
 		case FocusMemo:
@@ -72,7 +74,7 @@ func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 	return Classify(found, pane.TabID, k.TabID, pane.Label, foreground), nil
 }
 
-func (c Controller) open(st *memo.TabState, callerPane string, focus bool) error {
+func (c Controller) open(st *memo.TabState, callerPane string, focus, splitOnly bool) error {
 	cols := st.Cols
 	if cols <= 0 {
 		cols = DefaultCols
@@ -81,7 +83,7 @@ func (c Controller) open(st *memo.TabState, callerPane string, focus bool) error
 	if err != nil {
 		return err
 	}
-	if target, width, ok := Target(lay, callerPane); ok && Fits(width, cols) {
+	if target, width, ok := Target(lay, callerPane); ok && (splitOnly || Fits(width, cols)) {
 		id, err := c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "dock", Placement: "split",
 			TargetPane: target, Direction: "right", Focus: focus})
 		if err != nil {

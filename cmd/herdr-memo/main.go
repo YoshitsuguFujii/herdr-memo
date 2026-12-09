@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"herdr-memo/internal/dock"
 	"herdr-memo/internal/herdr"
@@ -145,6 +146,8 @@ func (a *app) dispatch(command string, inv invocation) error {
 		return a.controller().Run(dock.Command(command), k, a.callerPane(inv.tab))
 	case "ui":
 		return a.runScreen(inv.positional)
+	case "hook":
+		return a.hook(inv.positional)
 	case "list":
 		return a.list()
 	case "purge":
@@ -207,6 +210,17 @@ func (a *app) runScreen(args []string) error {
 	}
 	s.Key = k
 	return s.Run()
+}
+
+// hook runs the manifest's startup and event hooks.
+func (a *app) hook(args []string) error {
+	if len(args) != 1 {
+		return usageError("hook needs the event name")
+	}
+	if args[0] == "startup" {
+		return a.controller().Startup(a.env.Instance(), time.Now())
+	}
+	return a.controller().HandleEvent(a.env.Instance(), args[0], a.env.EventJSON)
 }
 
 func (a *app) list() error {

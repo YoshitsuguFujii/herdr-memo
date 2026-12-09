@@ -1,0 +1,186 @@
+package dock
+
+import (
+	"bufio"
+	"net"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/memo"
+)
+
+// fakeHerdr answers every request on a Unix socket with the given line, or never answers when reply is "".
+func fakeHerdr(t *testing.T, reply string) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "hm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	path := filepath.Join(dir, "herdr.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				_, _ = bufio.NewReader(conn).ReadBytes('\n')
+				if reply == "" {
+					time.Sleep(time.Second)
+					return
+				}
+				_, _ = conn.Write([]byte(reply + "\n"))
+			}()
+		}
+	}()
+	return path
+}
+
+func controllerWithMemos(t *testing.T, socket string, tabs ...string) Controller {
+	t.Helper()
+	c := Controller{Client: herdr.Client{SocketPath: socket, Timeout: 200 * time.Millisecond}, Store: memo.Store{Root: t.TempDir()}}
+	for _, tab := range tabs {
+		k, _ := memo.KeyFor("default", tab)
+		if err := c.Store.Save(k, "memo of "+tab); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return c
+}
+
+func remaining(t *testing.T, c Controller) []string {
+	t.Helper()
+	keys, err := c.Store.Keys("default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tabs []string
+	for _, k := range keys {
+		tabs = append(tabs, k.TabID)
+	}
+	return tabs
+}
+
+func TestStartupForgetsMemosOfTabsThatWereNotRestored(t *testing.T) {
+	socket := fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list","tabs":[{"tab_id":"w1:t1"},{"tab_id":"w3:t2"}]}}`)
+	c := controllerWithMemos(t, socket, "w1:t1", "w2:t1", "w3:t2")
+	if err := c.Startup("default", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 2 || got[0] != "w1:t1" || got[1] != "w3:t2" {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+func TestStartupWithNoTabsRestoredForgetsEveryMemo(t *testing.T) {
+	socket := fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list","tabs":[]}}`)
+	c := controllerWithMemos(t, socket, "w1:t1", "w2:t1")
+	if err := c.Startup("default", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 0 {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+func TestStartupKeepsEveryMemoWhenTheTabListCannotBeRead(t *testing.T) {
+	cases := map[string]string{
+		"no server":       filepath.Join(t.TempDir(), "absent.sock"),
+		"no answer":       fakeHerdr(t, ""),
+		"error answer":    fakeHerdr(t, `{"id":"herdr-memo","error":{"code":"internal","message":"busy"}}`),
+		"garbled answer":  fakeHerdr(t, `{"id":"herdr-memo","result":`),
+		"answer w/o list": fakeHerdr(t, `{"id":"herdr-memo"}`),
+	}
+	for name, socket := range cases {
+		t.Run(name, func(t *testing.T) {
+			c := controllerWithMemos(t, socket, "w1:t1", "w2:t1")
+			if err := c.Startup("default", time.Now()); err == nil {
+				t.Error("startup reported success without a tab list")
+			}
+			if got := remaining(t, c); len(got) != 2 {
+				t.Fatalf("remaining %v", got)
+			}
+		})
+	}
+}
+
+func TestClosingATabForgetsOnlyItsMemo(t *testing.T) {
+	c := controllerWithMemos(t, "", "w1:t1", "w1:t2")
+	if err := c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"type":"tab_closed","tab_id":"w1:t2","workspace_id":"w1"}}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 1 || got[0] != "w1:t1" {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+func TestClosingAWorkspaceForgetsTheMemosOfAllItsTabs(t *testing.T) {
+	c := controllerWithMemos(t, "", "w1:t1", "w1:t2", "w1X:t1")
+	if err := c.HandleEvent("default", "workspace.closed", `{"event":"workspace_closed","data":{"type":"workspace_closed","workspace_id":"w1","workspace":{"workspace_id":"w1"}}}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 1 || got[0] != "w1X:t1" {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+// After a restart Herdr hands out ids of closed tabs again; a memo left under such an id from before
+// the restart must not appear in the new tab.
+func TestANewTabOrWorkspaceStartsWithoutAMemoLeftFromBeforeTheRestart(t *testing.T) {
+	c := controllerWithMemos(t, "", "w1:t1", "w2:t1", "w2:t2", "w3:t1")
+	if err := c.Store.MarkServerStart("default", time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.HandleEvent("default", "workspace.created", `{"event":"workspace_created","data":{"type":"workspace_created","workspace":{"workspace_id":"w2"}}}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 1 || got[0] != "w3:t1" {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+// The created hook runs a moment after the tab appears; a memo the user wrote in that moment is kept.
+func TestAMemoWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated(t *testing.T) {
+	c := controllerWithMemos(t, "")
+	if err := c.Store.MarkServerStart("default", time.Now().Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	k, _ := memo.KeyFor("default", "w4:t1")
+	if err := c.Store.Save(k, "written right after the tab opened"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w4:t1")); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 1 {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+// Without a recorded start (the plugin was linked while Herdr was running) nothing counts as stale.
+func TestWithoutARecordedServerStartACreatedTabKeepsItsMemo(t *testing.T) {
+	c := controllerWithMemos(t, "", "w1:t1")
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 1 {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+func tabCreated(tab string) string {
+	return `{"event":"tab_created","data":{"type":"tab_created","tab":{"tab_id":"` + tab + `"}}}`
+}

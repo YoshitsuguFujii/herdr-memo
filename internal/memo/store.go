@@ -123,21 +123,6 @@ func (s Store) Delete(k Key) error {
 	})
 }
 
-// DeleteWorkspace removes every memo and tab state of one workspace.
-func (s Store) DeleteWorkspace(instance, workspaceID string) error {
-	keys, err := s.Keys(instance)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, k := range keys {
-		if k.WorkspaceID == workspaceID {
-			errs = append(errs, s.Delete(k))
-		}
-	}
-	return errors.Join(errs...)
-}
-
 // Keys lists the tabs of one instance that have a memo or a tab state.
 func (s Store) Keys(instance string) ([]Key, error) {
 	seen := map[Key]bool{}
@@ -217,6 +202,38 @@ func (s Store) UpdateState(k Key, change func(*TabState)) error {
 		}
 		return writeAtomic(s.statePath(k), append(data, '\n'))
 	})
+}
+
+// MarkServerStart records when the Herdr server of an instance started.
+func (s Store) MarkServerStart(instance string, t time.Time) error {
+	k := Key{Instance: instance}
+	return s.withLock(k, func() error {
+		return writeAtomic(s.startPath(instance), []byte(t.Format(time.RFC3339Nano)+"\n"))
+	})
+}
+
+// ServerStart returns the time MarkServerStart recorded; ok is false when there is none.
+func (s Store) ServerStart(instance string) (t time.Time, ok bool) {
+	data, err := os.ReadFile(s.startPath(instance))
+	if err != nil {
+		return time.Time{}, false
+	}
+	t, err = time.Parse(time.RFC3339Nano, strings.TrimSpace(string(data)))
+	return t, err == nil
+}
+
+func (s Store) startPath(instance string) string {
+	return filepath.Join(s.Root, "tabs", instance, ".server-started")
+}
+
+// WrittenBefore reports whether the memo and the tab state of k, where they exist, last changed before t.
+func (s Store) WrittenBefore(k Key, t time.Time) bool {
+	for _, path := range []string{s.MemoPath(k), s.statePath(k)} {
+		if info, err := os.Stat(path); err == nil && !info.ModTime().Before(t) {
+			return false
+		}
+	}
+	return true
 }
 
 // ModTime reports when the memo file last changed; the zero time means there is no memo.

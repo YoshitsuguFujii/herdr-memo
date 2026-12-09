@@ -216,3 +216,20 @@ func (c Client) Panes(workspaceID string) ([]Pane, error) {
 func (c Client) FocusDirection(paneID, direction string) error {
 	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
 }
+
+// TabIDs lists every tab of the server. An error means the list is unknown, not empty.
+func (c Client) TabIDs() ([]string, error) {
+	var r struct {
+		Tabs []struct {
+			TabID string `json:"tab_id"`
+		} `json:"tabs"`
+	}
+	if err := c.call("tab.list", nil, &r); err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(r.Tabs))
+	for i, t := range r.Tabs {
+		ids[i] = t.TabID
+	}
+	return ids, nil
+}

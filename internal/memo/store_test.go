@@ -136,22 +136,6 @@ func TestDeleteRemovesOnlyThatTab(t *testing.T) {
 	}
 }
 
-func TestDeleteWorkspaceRemovesOnlyThatWorkspacesTabs(t *testing.T) {
-	s := newStore(t)
-	for _, tab := range []string{"w1:t1", "w1:t2", "w1X:t1", "w2:t1"} {
-		if err := s.Save(mustKey(t, "default", tab), tab); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := s.DeleteWorkspace("default", "w1"); err != nil {
-		t.Fatal(err)
-	}
-	keys, _ := s.Keys("default")
-	if got := tabIDs(keys); got != "w1X:t1 w2:t1" {
-		t.Fatalf("remaining tabs = %q", got)
-	}
-}
-
 func TestInstancesWithTheSameTabIDKeepSeparateMemos(t *testing.T) {
 	s := newStore(t)
 	work := mustKey(t, "work", "w1:t1")

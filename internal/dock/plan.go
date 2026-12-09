@@ -15,6 +15,8 @@ const (
 	Edit   Command = "edit"
 	// Popup shows the memo over the session without touching the layout.
 	Popup Command = "popup"
+	// Restore reopens a memo pane that was open before Herdr restarted.
+	Restore Command = "restore"
 )
 
 // Observed is the memo pane of a tab as Herdr shows it now.
@@ -41,14 +43,18 @@ const (
 	OpenMemoFocused
 	FocusMemo
 	OpenPopup
+	// ReopenMemo opens the memo pane even when the tab looks too narrow: before a client attaches,
+	// Herdr lays tabs out at a default size, and a popup must not cover a session nobody sees yet.
+	ReopenMemo
 )
 
 var plans = map[Command]map[Observed][]Step{
-	Toggle: {Closed: {OpenMemo}, Open: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}},
-	Show:   {Closed: {OpenMemo}, Open: {}, Leftover: {CloseLeftover, OpenMemo}},
-	Hide:   {Closed: {}, Open: {CloseMemo}, Leftover: {CloseLeftover}},
-	Edit:   {Closed: {OpenMemoFocused}, Open: {FocusMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
-	Popup:  {Closed: {OpenPopup}, Open: {OpenPopup}, Leftover: {OpenPopup}},
+	Toggle:  {Closed: {OpenMemo}, Open: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}},
+	Show:    {Closed: {OpenMemo}, Open: {}, Leftover: {CloseLeftover, OpenMemo}},
+	Hide:    {Closed: {}, Open: {CloseMemo}, Leftover: {CloseLeftover}},
+	Edit:    {Closed: {OpenMemoFocused}, Open: {FocusMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
+	Popup:   {Closed: {OpenPopup}, Open: {OpenPopup}, Leftover: {OpenPopup}},
+	Restore: {Closed: {ReopenMemo}, Open: {}, Leftover: {CloseLeftover, ReopenMemo}},
 }
 
 // Plan lists the steps that take the tab from what Herdr shows to what the user asked for.

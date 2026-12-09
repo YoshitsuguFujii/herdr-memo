@@ -8,6 +8,25 @@ platforms = ["macos", "linux"]
 [[build]]
 command = ["go", "build", "-trimpath", "-o", "bin/herdr-memo", "./cmd/herdr-memo"]
 
+[[startup]]
+command = ["bin/herdr-memo", "hook", "startup"]
+
+[[events]]
+on = "tab.closed"
+command = ["bin/herdr-memo", "hook", "tab.closed"]
+
+[[events]]
+on = "workspace.closed"
+command = ["bin/herdr-memo", "hook", "workspace.closed"]
+
+[[events]]
+on = "tab.created"
+command = ["bin/herdr-memo", "hook", "tab.created"]
+
+[[events]]
+on = "workspace.created"
+command = ["bin/herdr-memo", "hook", "workspace.created"]
+
 [[actions]]
 id = "toggle"
 title = "Toggle memo"
