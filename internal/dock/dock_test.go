@@ -18,10 +18,15 @@ func TestToggleOpensAClosedMemoAndClosesAnOpenOne(t *testing.T) {
 }
 
 func TestALeftoverShellFromARestartIsReplacedNotReused(t *testing.T) {
-	for _, cmd := range []Command{Toggle, Show, Edit} {
-		got := Plan(cmd, Leftover)
-		if len(got) != 2 || got[0] != CloseLeftover || got[1] != OpenMemo && got[1] != OpenMemoFocused {
-			t.Errorf("%s on leftover: %v", cmd, got)
+	cases := map[Command][]Step{
+		Toggle:  {CloseLeftover, OpenMemo},
+		Show:    {CloseLeftover, OpenMemo},
+		Edit:    {CloseLeftover, OpenMemoFocused},
+		Restore: {CloseLeftover, ReopenMemo},
+	}
+	for cmd, want := range cases {
+		if got := Plan(cmd, Leftover); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s on leftover: %v, want %v", cmd, got, want)
 		}
 	}
 	if got := Plan(Hide, Leftover); !reflect.DeepEqual(got, []Step{CloseLeftover}) {
