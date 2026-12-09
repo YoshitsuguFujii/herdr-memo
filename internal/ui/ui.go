@@ -40,8 +40,10 @@ type Screen struct {
 	screen  tcell.Screen
 	top     int
 	pasting bool
-	areaW   int
-	rectW   int
+	// pasted collects a bracketed paste, inserted and saved once when it ends.
+	pasted strings.Builder
+	areaW  int
+	rectW  int
 	// beside is the split between the memo and its left neighbor when the width was last read.
 	beside   herdr.Split
 	quitting bool
@@ -112,7 +114,7 @@ func (s *Screen) loop() error {
 				s.buf.SetText(body)
 			}
 		}
-		if !s.quitting {
+		if !s.quitting && !s.pasting {
 			s.draw()
 		}
 	}
@@ -128,9 +130,18 @@ func (s *Screen) handle(ev tcell.Event) {
 		}
 	case *tcell.EventPaste:
 		s.pasting = ev.Start()
+		if !s.pasting && s.pasted.Len() > 0 {
+			s.buf.Insert(s.pasted.String())
+			s.saver.Save(s.buf.String())
+		}
+		s.pasted.Reset()
 	case *tcell.EventKey:
 		s.notice = ""
-		if s.CloseKeys != nil && !s.pasting {
+		if s.pasting {
+			s.collect(ev)
+			return
+		}
+		if s.CloseKeys != nil {
 			switch s.CloseKeys.Feed(keys.FromEvent(ev)) {
 			case keys.Matched:
 				s.finishEditing()
@@ -139,13 +150,24 @@ func (s *Screen) handle(ev tcell.Event) {
 				return
 			}
 		}
-		if ev.Key() == tcell.KeyEscape && !s.pasting {
+		if ev.Key() == tcell.KeyEscape {
 			s.finishEditing()
 			return
 		}
 		if s.edit(ev) {
 			s.saver.Save(s.buf.String())
 		}
+	}
+}
+
+func (s *Screen) collect(ev *tcell.EventKey) {
+	switch ev.Key() {
+	case tcell.KeyRune:
+		s.pasted.WriteRune(ev.Rune())
+	case tcell.KeyEnter, tcell.KeyLF:
+		s.pasted.WriteByte('\n')
+	case tcell.KeyTab:
+		s.pasted.WriteByte('\t')
 	}
 }
 

@@ -159,3 +159,19 @@ func TestControlCharactersInTheMemoAreDrawnAsVisibleSymbols(t *testing.T) {
 		t.Errorf("memo changed to %q", got)
 	}
 }
+
+func TestPastedTextLandsAtTheCursorWithItsTabsAndLineBreaks(t *testing.T) {
+	store, k := savedMemo(t, "[]")
+	s, _ := openScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyRight)
+	s.handle(tcell.NewEventPaste(true))
+	typeInto(s, "a")
+	press(s, tcell.KeyTab, tcell.KeyEnter)
+	typeInto(s, "b")
+	press(s, tcell.KeyEscape) // part of the pasted text, not a key that ends editing
+	s.handle(tcell.NewEventPaste(false))
+	settle(s)
+	if got := onDisk(t, store, k); got != "[a\t\nb]" {
+		t.Fatalf("memo = %q", got)
+	}
+}
