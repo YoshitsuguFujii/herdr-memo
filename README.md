@@ -110,6 +110,8 @@ It applies the next time the memo pane or popup opens.
 - Keys: `i` `a` `I` `A` `o` `O`, `h` `j` `k` `l` `w` `b` `e` `0` `^` `$` `gg` `G`, `x` `dd` `D` `dw`
   `cw` `cc` `C`, `yy` `p` `P`, `u`
 - Not supported: search, visual mode, `.`, counts (`3dd`) and `:` commands
+- `O`, `^` or `[` typed right after `Esc` can be read as the start of a terminal control code, and
+  then it and the keys typed after it do not arrive. Leave a moment after `Esc`
 
 ### Width
 

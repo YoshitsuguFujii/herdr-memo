@@ -238,6 +238,41 @@ func TestWithVimKeysAKeyTypedRightAfterEscInInsertModeRunsInNormalMode(t *testin
 	}
 }
 
+// typeFast sends bytes as the terminal does for keys typed faster than tcell waits after an Esc.
+func typeFast(s *Screen, bytes string) {
+	events := make(chan tcell.Event, len(bytes))
+	tcell.NewInputProcessor(events).ScanUTF8([]byte(bytes))
+	for len(events) > 0 {
+		s.handle(<-events)
+	}
+}
+
+func TestWithVimKeysAnArrowTypedRightAfterEscInInsertModeMovesInNormalMode(t *testing.T) {
+	store, k := savedMemo(t, "ab\ncd")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "jAX")
+	typeFast(s, "\x1b\x1b[A")
+	typeInto(s, "x")
+	settle(s)
+	if got := onDisk(t, store, k); got != "a\ncdX" {
+		t.Fatalf("memo = %q, want the x to delete the b above the X", got)
+	}
+}
+
+func TestWithVimKeysEnterTypedRightAfterEscInInsertModeTypesNothing(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "iab")
+	typeFast(s, "\x1b\r")
+	settle(s)
+	if got := onDisk(t, store, k); got != "abmemo" {
+		t.Fatalf("memo = %q", got)
+	}
+	if s.Vim.Mode() != editor.Normal {
+		t.Fatal("still in insert mode")
+	}
+}
+
 func TestWithVimKeysAKeyTypedRightAfterTheEscThatLeavesTheMemoIsDropped(t *testing.T) {
 	store, k := savedMemo(t, "memo")
 	s, _ := openVimScreen(t, store, k, 40, 10)

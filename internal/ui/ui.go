@@ -202,13 +202,14 @@ func (s *Screen) handle(ev tcell.Event) {
 }
 
 func (s *Screen) editKey(ev *tcell.EventKey) {
-	// The terminal reports Esc with a key typed right after it as that key with Alt.
+	// The terminal reports Esc with a key typed right after it as that key with Alt; Enter comes as Ctrl+M,
+	// which, like Enter, does nothing in normal mode.
 	// A key after the Esc that leaves the memo has no pane to go to, and is dropped.
-	if s.Vim != nil && ev.Key() == tcell.KeyRune && ev.Modifiers() == tcell.ModAlt {
+	if s.Vim != nil && ev.Modifiers()&tcell.ModAlt != 0 {
 		if s.escape() {
 			return
 		}
-		ev = tcell.NewEventKey(tcell.KeyRune, ev.Rune(), tcell.ModNone)
+		ev = tcell.NewEventKey(ev.Key(), ev.Rune(), ev.Modifiers()&^tcell.ModAlt)
 	}
 	if ev.Key() == tcell.KeyEscape {
 		s.escape()
