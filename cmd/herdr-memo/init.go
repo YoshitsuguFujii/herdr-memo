@@ -33,6 +33,7 @@ func (a *app) addKeyBindings() error {
 		return fmt.Errorf("cannot read %s: %w; fix it, then run herdr-memo init again", path, err)
 	}
 	block, added, skipped := bindingsToAdd(bound)
+	var backup string
 	if len(added) == 0 {
 		fmt.Fprintf(a.stdout, "Nothing added to %s.\n", path)
 		printList(a, "Skipped:", skipped)
@@ -41,8 +42,7 @@ func (a *app) addKeyBindings() error {
 			return nil
 		}
 	} else {
-		backup, err := appendToConfig(path, block)
-		if err != nil {
+		if backup, err = appendToConfig(path, block); err != nil {
 			return err
 		}
 		printList(a, "Added to "+path+":", added)
@@ -52,7 +52,14 @@ func (a *app) addKeyBindings() error {
 		}
 	}
 	if err := a.reloadConfig(); err != nil {
-		return fmt.Errorf("%w; the keys are in %s already: run herdr server reload-config to use them", err, path)
+		if !errors.As(err, new(notApplied)) {
+			return fmt.Errorf("%w; the keys are in %s already: run herdr server reload-config to use them", err, path)
+		}
+		fix := fmt.Sprintf("Fix %s, then run herdr server reload-config.", path)
+		if backup != "" {
+			fix += fmt.Sprintf(" Its content before the keys were added is in %s.", backup)
+		}
+		return fmt.Errorf("%w\n%s", err, fix)
 	}
 	fmt.Fprintf(a.stdout, "To change a key, edit %s and run herdr server reload-config.\n", path)
 	return nil
@@ -140,8 +147,8 @@ func writeNew(path string, data []byte, mode fs.FileMode) error {
 // not, and on either side of lines that are not the answer.
 type reloadAnswer struct {
 	Result struct {
-		Status      string   `json:"status"`
-		Diagnostics []string `json:"diagnostics"`
+		Status      string            `json:"status"`
+		Diagnostics []json.RawMessage `json:"diagnostics"`
 	} `json:"result"`
 	Error struct {
 		Code string `json:"code"`
@@ -162,10 +169,12 @@ func (a *app) reloadConfig() error {
 		return nil
 	case runErr == nil && answer.Result.Status == "applied":
 		fmt.Fprintln(a.stdout, "Herdr reloaded its config.")
-		printList(a, "Herdr reported:", answer.Result.Diagnostics)
+		printList(a, "Herdr reported:", answer.diagnostics())
 		return nil
+	case answer.Result.Status == "failed" || answer.Result.Status == "partial":
+		return notApplied{answer.Result.Status, answer.diagnostics()}
 	}
-	output := strings.TrimSpace(stderr.String() + stdout.String())
+	output := strings.TrimSpace(strings.TrimSpace(stderr.String()) + "\n" + strings.TrimSpace(stdout.String()))
 	switch {
 	case runErr != nil:
 		return fmt.Errorf("herdr server reload-config: %v: %s", runErr, output)
@@ -173,6 +182,33 @@ func (a *app) reloadConfig() error {
 		return fmt.Errorf("could not confirm that herdr server reload-config reloaded the config: %q", output)
 	}
 	return fmt.Errorf("herdr server reload-config: %s", output)
+}
+
+// A diagnostic that is not text is shown as the JSON Herdr gave.
+func (r reloadAnswer) diagnostics() []string {
+	out := make([]string, len(r.Result.Diagnostics))
+	for i, raw := range r.Result.Diagnostics {
+		if json.Unmarshal(raw, &out[i]) != nil {
+			out[i] = string(raw)
+		}
+	}
+	return out
+}
+
+// notApplied is a reload Herdr carried out without taking the whole config. Running it again gives the
+// same answer until the config is fixed.
+type notApplied struct {
+	status      string
+	diagnostics []string
+}
+
+func (e notApplied) Error() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Herdr did not take the whole config (reload status: %s)", e.status)
+	for _, d := range e.diagnostics {
+		b.WriteString("\n  " + strings.ReplaceAll(d, "\n", "\n    "))
+	}
+	return b.String()
 }
 
 func readReloadAnswer(output string) reloadAnswer {

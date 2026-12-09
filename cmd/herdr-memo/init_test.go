@@ -317,8 +317,6 @@ func TestInitFailsWhenReloadConfigFailsForAnotherReasonAndSaysTheConfigIsWritten
 		reason   string
 	}{
 		"an error":           {`{"id":"x","error":{"code":"internal","message":"boom"}}`, 1, "boom"},
-		"a failed reload":    {`{"id":"x","result":{"diagnostics":["config parse error"],"status":"failed"}}`, 0, "config parse error"},
-		"a partial reload":   {`{"id":"x","result":{"diagnostics":["unknown key"],"status":"partial"}}`, 0, "unknown key"},
 		"no answer at all":   {"", 1, "exit status 1"},
 		"applied but failed": {applied, 1, "exit status 1"},
 	}
@@ -338,6 +336,67 @@ func TestInitFailsWhenReloadConfigFailsForAnotherReasonAndSaysTheConfigIsWritten
 				t.Fatalf("commands = %q", got)
 			}
 		})
+	}
+}
+
+// Reloading again cannot help a config Herdr would not take in full: the user has to fix it, and may want
+// it as it was before init added the keys.
+func TestInitShowsWhatHerdrReportedAndWhereTheOldConfigIsWhenHerdrDoesNotTakeTheWholeConfig(t *testing.T) {
+	answers := map[string]struct {
+		answer string
+		shown  []string
+	}{
+		"a failed reload": {
+			`{"id":"cli:server:reload-config","result":{"diagnostics":["config parse error: TOML parse error at line 5, column 6\n  |\n5 | [keys\n  |      ^\ninvalid table header\n; keeping current config"],"status":"failed","type":"config_reload"}}`,
+			[]string{"failed", "config parse error: TOML parse error at line 5, column 6\n", "invalid table header\n"},
+		},
+		"a partial reload": {
+			`{"id":"cli:server:reload-config","result":{"diagnostics":["unknown config key ui.bogus_key; ignoring key","invalid keybinding: keys.prefix; using fallback ctrl+b; kept current keybinds"],"status":"partial","type":"config_reload"}}`,
+			[]string{"partial", "unknown config key ui.bogus_key; ignoring key\n", "invalid keybinding: keys.prefix; using fallback ctrl+b; kept current keybinds\n"},
+		},
+		"a diagnostic that is not text": {
+			`{"id":"x","result":{"diagnostics":[{"key":"ui.bogus_key"}],"status":"partial"}}`,
+			[]string{"partial", `{"key":"ui.bogus_key"}`},
+		},
+	}
+	for name, c := range answers {
+		t.Run(name, func(t *testing.T) {
+			h := newInitHarness(t, c.answer, 0)
+			h.writeConfig(t, "onboarding = false\n")
+			if code := h.run(t, "init"); code != 1 {
+				t.Fatalf("exit %d, stderr %q", code, h.stderr)
+			}
+			backups := h.backups(t)
+			if len(backups) != 1 {
+				t.Fatalf("backups = %q", backups)
+			}
+			stderr := h.stderr.String()
+			for _, part := range append(c.shown, "Fix "+h.config, backups[0]) {
+				if !strings.Contains(stderr, part) {
+					t.Errorf("stderr does not say %q:\n%s", part, stderr)
+				}
+			}
+			for _, part := range []string{`"status"`, "to use them"} {
+				if strings.Contains(stderr, part) {
+					t.Errorf("stderr says %q:\n%s", part, stderr)
+				}
+			}
+		})
+	}
+}
+
+// What herdr printed on each stream stays on its own line in the message, ended by a newline or not.
+func TestInitKeepsWhatHerdrPrintedOnEachStreamApartWhenTheReloadFails(t *testing.T) {
+	h := newInitHarness(t, "", 0)
+	script := "#!/bin/sh\nprintf 'on stdout'\nprintf 'on stderr' >&2\nexit 1\n"
+	if err := os.WriteFile(h.app.env.BinPath, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code := h.run(t, "init"); code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if stderr := h.stderr.String(); !strings.Contains(stderr, "on stderr\non stdout") {
+		t.Fatalf("stderr %q does not keep the two streams on separate lines", stderr)
 	}
 }
 
