@@ -171,3 +171,19 @@ func TestArgumentsACommandDoesNotTakeAreRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestPurgeAsksWithTheNumberOfMemosAndTabStatesItDeletes(t *testing.T) {
+	state := t.TempDir()
+	def := newHarness(t, state, "", "n\n", true)
+	work := newHarness(t, state, "work", "", false)
+	def.run(t, "append", "--tab", "w1:t1", "a")
+	work.run(t, "append", "--tab", "w2:t1", "b")
+	k, _ := memo.KeyFor("default", "w1:t2")
+	if err := def.app.store.UpdateState(k, func(st *memo.TabState) { st.Cols = 50 }); err != nil {
+		t.Fatal(err)
+	}
+	def.run(t, "purge")
+	if out := def.stdout.String(); !strings.Contains(out, "Delete 2 memos and 1 tab state(s) in 2 Herdr session(s)?") {
+		t.Fatalf("prompt = %q", out)
+	}
+}

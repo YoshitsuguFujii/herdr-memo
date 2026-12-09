@@ -167,8 +167,10 @@ func (s Store) Keys(instance string) ([]Key, error) {
 	return keys, nil
 }
 
-func (s Store) Instances() ([]string, error) {
+// AllKeys lists the tabs with a memo or a state in every instance.
+func (s Store) AllKeys() ([]Key, error) {
 	seen := map[string]bool{}
+	var all []Key
 	for _, dir := range []string{"memos", "tabs"} {
 		entries, err := os.ReadDir(filepath.Join(s.Root, dir))
 		if errors.Is(err, fs.ErrNotExist) {
@@ -178,20 +180,18 @@ func (s Store) Instances() ([]string, error) {
 			return nil, err
 		}
 		for _, e := range entries {
-			if !e.IsDir() || !validWord(e.Name(), true) {
+			if !e.IsDir() || !validWord(e.Name(), true) || seen[e.Name()] {
 				continue
 			}
-			if keys, err := s.Keys(e.Name()); err == nil && len(keys) > 0 {
-				seen[e.Name()] = true
+			seen[e.Name()] = true
+			keys, err := s.Keys(e.Name())
+			if err != nil {
+				return nil, err
 			}
+			all = append(all, keys...)
 		}
 	}
-	names := make([]string, 0, len(seen))
-	for n := range seen {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	return names, nil
+	return all, nil
 }
 
 // A missing or unreadable state is the zero state.
@@ -246,6 +246,11 @@ func (s Store) WrittenBefore(k Key, t time.Time) bool {
 		}
 	}
 	return true
+}
+
+func (s Store) HasState(k Key) bool {
+	_, err := os.Stat(s.statePath(k))
+	return err == nil
 }
 
 // The zero time means there is no memo.

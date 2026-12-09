@@ -141,8 +141,8 @@ func TestInstancesWithTheSameTabIDKeepSeparateMemos(t *testing.T) {
 	if got, _ := s.Load(work); got != "work memo" {
 		t.Fatalf("work memo = %q", got)
 	}
-	if names, _ := s.Instances(); strings.Join(names, " ") != "work" {
-		t.Fatalf("instances with memos = %v", names)
+	if all, _ := s.AllKeys(); len(all) != 1 || all[0] != work {
+		t.Fatalf("tabs left = %v", all)
 	}
 }
 

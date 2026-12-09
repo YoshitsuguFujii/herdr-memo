@@ -270,44 +270,41 @@ func firstLine(body string) string {
 }
 
 func (a *app) purge(yes bool) error {
-	instances, err := a.store.Instances()
+	tabs, err := a.store.AllKeys()
 	if err != nil {
 		return err
 	}
-	count := 0
-	for _, inst := range instances {
-		tabs, err := a.store.Keys(inst)
-		if err != nil {
-			return err
+	memos, states, sessions := 0, 0, map[string]bool{}
+	for _, k := range tabs {
+		if !a.store.ModTime(k).IsZero() {
+			memos++
 		}
-		count += len(tabs)
+		if a.store.HasState(k) {
+			states++
+		}
+		sessions[k.Instance] = true
 	}
-	if count == 0 {
+	if len(tabs) == 0 {
 		fmt.Fprintln(a.stdout, "No memos to delete.")
 		return nil
 	}
+	what := fmt.Sprintf("%d memos and %d tab state(s)", memos, states)
 	if !yes {
 		if !a.interactive {
 			return errors.New("purge deletes every memo; pass --yes to confirm without a prompt")
 		}
-		fmt.Fprintf(a.stdout, "Delete all %d memos in %d Herdr session(s)? This cannot be undone. [y/N] ", count, len(instances))
+		fmt.Fprintf(a.stdout, "Delete %s in %d Herdr session(s)? This cannot be undone. [y/N] ", what, len(sessions))
 		answer, _ := bufio.NewReader(a.stdin).ReadString('\n')
 		if reply := strings.ToLower(strings.TrimSpace(answer)); reply != "y" && reply != "yes" {
 			fmt.Fprintln(a.stdout, "Nothing deleted.")
 			return nil
 		}
 	}
-	for _, inst := range instances {
-		tabs, err := a.store.Keys(inst)
-		if err != nil {
+	for _, k := range tabs {
+		if err := a.store.Delete(k); err != nil {
 			return err
 		}
-		for _, k := range tabs {
-			if err := a.store.Delete(k); err != nil {
-				return err
-			}
-		}
 	}
-	fmt.Fprintf(a.stdout, "Deleted %d memos.\n", count)
+	fmt.Fprintf(a.stdout, "Deleted %s.\n", what)
 	return nil
 }
