@@ -316,10 +316,11 @@ func TestInitFailsWhenReloadConfigFailsForAnotherReasonAndSaysTheConfigIsWritten
 		exitCode int
 		reason   string
 	}{
-		"an error":         {`{"id":"x","error":{"code":"internal","message":"boom"}}`, 1, "boom"},
-		"a failed reload":  {`{"id":"x","result":{"diagnostics":["config parse error"],"status":"failed"}}`, 0, "config parse error"},
-		"a partial reload": {`{"id":"x","result":{"diagnostics":["unknown key"],"status":"partial"}}`, 0, "unknown key"},
-		"no answer at all": {"", 1, "exit status 1"},
+		"an error":           {`{"id":"x","error":{"code":"internal","message":"boom"}}`, 1, "boom"},
+		"a failed reload":    {`{"id":"x","result":{"diagnostics":["config parse error"],"status":"failed"}}`, 0, "config parse error"},
+		"a partial reload":   {`{"id":"x","result":{"diagnostics":["unknown key"],"status":"partial"}}`, 0, "unknown key"},
+		"no answer at all":   {"", 1, "exit status 1"},
+		"applied but failed": {applied, 1, "exit status 1"},
 	}
 	for name, c := range answers {
 		t.Run(name, func(t *testing.T) {

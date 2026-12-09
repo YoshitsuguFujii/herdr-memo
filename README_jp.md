@@ -39,7 +39,7 @@ herdr plugin link .
 
 ### キーバインド
 
-`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。書く前に `config.toml` のバックアップを取ります。すでに使われているキーは書かず、どれを飛ばしたかを表示します。
+`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。`config.toml` がすでにあれば、書く前にバックアップを取ります。すでに使われているキーは書かず、どれを飛ばしたかを表示します。
 
 ```sh
 "$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo" init
@@ -97,7 +97,7 @@ description = "memo popup"
 
 Claude Code の vim モードと同じように、メモを vim のキーで編集できます。既定ではオフです。オンにするには、`herdr plugin config-dir herdr-memo` が出すフォルダの `config.toml` に `vim = true` と書きます。次にメモペインか popup を開いたときから効きます。
 
-- メモはノーマルモードで始まります。インサートモードで `Esc` を押すとノーマルモードに、ノーマルモードで `Esc` を押すと元のペインに戻ります（popup では閉じます）
+- メモはノーマルモードで始まります。別のアプリから戻ってきたときも、ノーマルモードになります。インサートモードで `Esc` を押すとノーマルモードに、ノーマルモードで `Esc` を押すと元のペインに戻ります（popup では閉じます）
 - インサートモードの間は、最下行に `-- INSERT --` を出します
 - 使えるキー: `i` `a` `I` `A` `o` `O`、`h` `j` `k` `l` `w` `b` `e` `0` `^` `$` `gg` `G`、`x` `dd` `D` `dw` `cw` `cc` `C`、`yy` `p` `P`、`u`
 - 使えないもの: 検索、ビジュアルモード、`.`、回数の指定（`3dd`）、`:` のコマンド

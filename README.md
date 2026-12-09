@@ -41,8 +41,8 @@ herdr plugin link .
 
 ### Key bindings
 
-Run `init` once. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's `config.toml`, backs the file up
-first, and reloads Herdr's config. A key already in use is skipped, and `init` says which:
+Run `init` once. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's `config.toml`, backs an existing
+file up first, and reloads Herdr's config. A key already in use is skipped, and `init` says which:
 
 ```sh
 "$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo" init
@@ -104,7 +104,7 @@ The memo can be edited with vim keys, as in Claude Code's vim mode. They are off
 them on, put `vim = true` in `config.toml` in the folder `herdr plugin config-dir herdr-memo` prints.
 It applies the next time the memo pane or popup opens.
 
-- The memo starts in normal mode. `Esc` in insert mode goes to normal mode; `Esc` in normal mode
+- The memo starts in normal mode, also when you come back to it from another app. `Esc` in insert mode goes to normal mode; `Esc` in normal mode
   goes back to your pane, or closes a popup
 - `-- INSERT --` on the bottom row shows insert mode
 - Keys: `i` `a` `I` `A` `o` `O`, `h` `j` `k` `l` `w` `b` `e` `0` `^` `$` `gg` `G`, `x` `dd` `D` `dw`
