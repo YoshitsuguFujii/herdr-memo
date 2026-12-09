@@ -75,7 +75,6 @@ type TabState struct {
 	ReturnPane string `json:"return_pane,omitempty"`
 }
 
-// Store keeps memos under <root>/memos/<instance>/ and tab states under <root>/tabs/<instance>/.
 type Store struct {
 	Root string
 	Now  func() time.Time
