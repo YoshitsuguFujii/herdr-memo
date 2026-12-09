@@ -58,12 +58,10 @@ type Screen struct {
 	closeAgain bool
 }
 
-func (s *Screen) Run() (err error) {
+func (s *Screen) Run() error {
 	if err := s.load(); err != nil {
 		return err
 	}
-	go s.saver.run()
-	defer func() { err = errors.Join(err, s.saveBeforeExit()) }()
 	if s.Placement == Docked {
 		// Sizing before the first output makes Herdr draw the neighbor once, at its final width.
 		// Drawing first would resize the neighbor twice: to half the width and then to the final width.
@@ -73,6 +71,13 @@ func (s *Screen) Run() (err error) {
 	if err != nil {
 		return err
 	}
+	return s.show(screen)
+}
+
+// show edits the memo on the terminal until the screen ends, and saves what was typed.
+func (s *Screen) show(screen tcell.Screen) (err error) {
+	go s.saver.run()
+	defer func() { err = errors.Join(err, s.saveBeforeExit()) }()
 	if err := s.attach(screen); err != nil {
 		return err
 	}
