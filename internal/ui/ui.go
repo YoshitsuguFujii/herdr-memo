@@ -203,15 +203,22 @@ func (s *Screen) handle(ev tcell.Event) {
 
 func (s *Screen) editKey(ev *tcell.EventKey) {
 	if ev.Key() == tcell.KeyEscape {
-		if s.Vim == nil || s.Vim.Escape(s.buf) {
-			s.finishEditing()
-		}
+		s.escape()
 		return
 	}
 	if s.typeKey(ev) {
 		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
+}
+
+// escape reports whether Esc tried to leave the memo.
+func (s *Screen) escape() (leaving bool) {
+	if s.Vim != nil && !s.Vim.Escape(s.buf) {
+		return false
+	}
+	s.finishEditing()
+	return true
 }
 
 // typeKey reports whether the key changed the text.
