@@ -235,8 +235,6 @@ func TestKillingAWriterMidSaveLeavesAWholeMemo(t *testing.T) {
 	root := t.TempDir()
 	s := Store{Root: root}
 	k := mustKey(t, "default", "w1:t1")
-	versionA := strings.Repeat("A 全角の行\n", 20000)
-	versionB := strings.Repeat("B 全角の行\n", 30000)
 	if err := s.Save(k, versionA); err != nil {
 		t.Fatal(err)
 	}
@@ -259,6 +257,11 @@ func TestKillingAWriterMidSaveLeavesAWholeMemo(t *testing.T) {
 	}
 }
 
+var (
+	versionA = strings.Repeat("A 全角の行\n", 20000)
+	versionB = strings.Repeat("B 全角の行\n", 30000)
+)
+
 // TestHelperWriterLoop is the writer process of TestKillingAWriterMidSaveLeavesAWholeMemo.
 func TestHelperWriterLoop(t *testing.T) {
 	root := os.Getenv("HERDR_MEMO_WRITER_ROOT")
@@ -267,8 +270,6 @@ func TestHelperWriterLoop(t *testing.T) {
 	}
 	s := Store{Root: root}
 	k, _ := KeyFor("default", "w1:t1")
-	versionA := strings.Repeat("A 全角の行\n", 20000)
-	versionB := strings.Repeat("B 全角の行\n", 30000)
 	for {
 		_ = s.Save(k, versionB)
 		_ = s.Save(k, versionA)

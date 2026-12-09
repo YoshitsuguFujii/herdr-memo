@@ -219,7 +219,7 @@ func (m *Matcher) Feed(k Key) Result {
 func (m *Matcher) match() Result {
 	partial := false
 	for _, b := range m.bindings {
-		if len(b) < len(m.typed) || !equal(b[:len(m.typed)], m.typed) {
+		if len(b) < len(m.typed) || !slices.Equal(b[:len(m.typed)], m.typed) {
 			continue
 		}
 		if len(b) == len(m.typed) {
@@ -233,13 +233,4 @@ func (m *Matcher) match() Result {
 	}
 	m.typed = nil
 	return NoMatch
-}
-
-func equal(a, b Sequence) bool {
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }

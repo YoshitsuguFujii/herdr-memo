@@ -55,6 +55,8 @@ func Plan(cmd Command, now Observed) []Step { return plans[cmd][now] }
 // PaneTitle is the label Herdr gives the memo pane (the manifest's pane title).
 const PaneTitle = "herdr-memo"
 
+const binaryName = "herdr-memo"
+
 // A pane id that Herdr gave to another pane after a restart, or that moved to another tab,
 // is not ours and must not be closed.
 func Classify(found bool, paneTab, tab, label string, foreground [][]string) Observed {
@@ -62,7 +64,7 @@ func Classify(found bool, paneTab, tab, label string, foreground [][]string) Obs
 		return Closed
 	}
 	for _, argv := range foreground {
-		if len(argv) >= 2 && filepath.Base(argv[0]) == "herdr-memo" && slices.Contains(argv[1:], "ui") {
+		if len(argv) >= 2 && filepath.Base(argv[0]) == binaryName && slices.Contains(argv[1:], "ui") {
 			return Open
 		}
 	}

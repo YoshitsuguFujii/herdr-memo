@@ -145,31 +145,6 @@ func (e usageError) Error() string { return string(e) }
 
 func (a *app) dispatch(command string, inv invocation) error {
 	switch command {
-	case "path":
-		k, err := a.key(inv.tab)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintln(a.stdout, a.store.MemoPath(k))
-		return nil
-	case "append":
-		k, err := a.key(inv.tab)
-		if err != nil {
-			return err
-		}
-		return a.store.Append(k, strings.Join(inv.positional, " "))
-	case "clear":
-		k, err := a.key(inv.tab)
-		if err != nil {
-			return err
-		}
-		return a.store.Save(k, "")
-	case "toggle", "show", "hide", "edit", "popup":
-		k, err := a.key(inv.tab)
-		if err != nil {
-			return err
-		}
-		return a.controller().Run(dock.Command(command), k, a.callerPane(inv.tab))
 	case "ui":
 		return a.runScreen(inv.positional)
 	case "hook":
@@ -179,7 +154,20 @@ func (a *app) dispatch(command string, inv invocation) error {
 	case "purge":
 		return a.purge(inv.yes)
 	}
-	return usageError(fmt.Sprintf("unknown command %q", command))
+	k, err := a.key(inv.tab)
+	if err != nil {
+		return err
+	}
+	switch command {
+	case "path":
+		fmt.Fprintln(a.stdout, a.store.MemoPath(k))
+		return nil
+	case "append":
+		return a.store.Append(k, strings.Join(inv.positional, " "))
+	case "clear":
+		return a.store.Save(k, "")
+	}
+	return a.controller().Run(dock.Command(command), k, a.callerPane(inv.tab))
 }
 
 // The calling pane's current tab comes before HERDR_TAB_ID, which goes stale when the pane moves.
