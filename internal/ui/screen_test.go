@@ -182,9 +182,9 @@ func TestAMemoThatCannotBeSavedOnExitIsKeptInACopyBesideIt(t *testing.T) {
 	if err == nil {
 		t.Fatal("the lost save was not reported")
 	}
-	copies, _ := filepath.Glob(filepath.Join(filepath.Dir(store.MemoPath(k)), ".*unsaved*"))
-	if len(copies) != 1 || !strings.Contains(err.Error(), copies[0]) {
-		t.Fatalf("copies %v, error %v", copies, err)
+	copies, listErr := store.UnsavedCopies(k)
+	if listErr != nil || len(copies) != 1 || !strings.Contains(err.Error(), copies[0]) {
+		t.Fatalf("copies %v (%v), error %v", copies, listErr, err)
 	}
 	if got, _ := os.ReadFile(copies[0]); string(got) != "typeda\n" {
 		t.Fatalf("copy holds %q", got)
@@ -201,8 +201,8 @@ func TestASavedMemoLeavesNoCopyOnExit(t *testing.T) {
 	if got := onDisk(t, store, k); got != "typeda\n" {
 		t.Fatalf("memo = %q", got)
 	}
-	if copies, _ := filepath.Glob(filepath.Join(filepath.Dir(store.MemoPath(k)), ".*unsaved*")); len(copies) != 0 {
-		t.Fatalf("copies %v", copies)
+	if copies, err := store.UnsavedCopies(k); err != nil || len(copies) != 0 {
+		t.Fatalf("copies %v, %v", copies, err)
 	}
 }
 
@@ -249,7 +249,7 @@ func TestPastedTextLandsAtTheCursorWithItsTabsAndLineBreaks(t *testing.T) {
 	typeInto(s, "a")
 	press(s, tcell.KeyTab, tcell.KeyEnter)
 	typeInto(s, "b")
-	press(s, tcell.KeyEscape) // part of the pasted text, not a key that ends editing
+	press(s, tcell.KeyEscape) // dropped during a paste, not a key that ends editing
 	s.handle(tcell.NewEventPaste(false))
 	settle(s)
 	if got := onDisk(t, store, k); got != "[a\t\nb]" {
@@ -278,14 +278,14 @@ func TestHeadingsAreBoldAndCheckedItemsDimAtAnyIndent(t *testing.T) {
 	}
 }
 
-func TestAPasteWhoseEndNeverArrivesEndsASecondAfterItsLastInput(t *testing.T) {
+func TestAPasteWhoseEndNeverArrivesEndsOnceItsInputStops(t *testing.T) {
 	store, k := savedMemo(t, "memo")
 	s, _ := openScreen(t, store, k, 40, 10)
 	start := time.Now()
 	s.handle(tcell.NewEventPaste(true))
 	typeInto(s, "pasted ")
 	s.tick(start.Add(time.Second - time.Millisecond))
-	press(s, tcell.KeyEscape) // still part of the paste
+	press(s, tcell.KeyEscape) // still during the paste, so dropped
 	last := time.Now()
 	if s.quitting {
 		t.Fatal("the paste ended while it was still arriving")
