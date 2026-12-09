@@ -6,6 +6,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"herdr-memo/internal/dock"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
 	"herdr-memo/internal/memo"
@@ -24,7 +25,7 @@ func dockedScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Ser
 	srv := herdrtest.Start(t)
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40}, rootSplit)
 	srv.AddPane(herdrtest.Pane{ID: userPane, Tab: "w1:t1", Rect: herdr.Rect{Width: 82, Height: 40}})
-	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t1", Label: "herdr-memo", Argv: herdrtest.MemoArgv,
+	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t1", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
 		Rect: herdr.Rect{X: 82, Width: 38, Height: 40}})
 	k, _ := memo.KeyFor("default", "w1:t1")
 	s := &Screen{Placement: Docked, Key: k, Store: memo.Store{Root: t.TempDir()}, Client: srv.Client(), PaneID: memoPane}

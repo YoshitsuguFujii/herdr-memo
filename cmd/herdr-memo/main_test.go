@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"herdr-memo/internal/dock"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
 	"herdr-memo/internal/memo"
@@ -425,7 +426,7 @@ func withOpenMemoPane(t *testing.T) (*herdrtest.Server, harness, memo.Key) {
 	srv := herdrtest.Start(t)
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
 	srv.AddPane(herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1", Rect: herdr.Rect{Width: 82, Height: 40}})
-	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: "herdr-memo", Argv: herdrtest.MemoArgv, Rect: herdr.Rect{X: 82, Width: 38, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv, Rect: herdr.Rect{X: 82, Width: 38, Height: 40}})
 	h := inTab(t, srv.Socket, nil)
 	k, _ := memo.KeyFor("default", "w1:t1")
 	h.run(t, "append", "--tab", "w1:t1", "memo")
@@ -447,7 +448,7 @@ func TestTheToggleAfterAPurgeClosesTheMemoPaneThatWasOpen(t *testing.T) {
 		t.Fatalf("toggle exit %d: %s", code, h.stderr)
 	}
 	for _, p := range srv.Panes() {
-		if p.Label == "herdr-memo" {
+		if p.Label == dock.PaneTitle {
 			t.Fatalf("memo pane %s is open after the toggle", p.ID)
 		}
 	}
