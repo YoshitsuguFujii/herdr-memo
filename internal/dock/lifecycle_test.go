@@ -184,3 +184,34 @@ func TestWithoutARecordedServerStartACreatedTabKeepsItsMemo(t *testing.T) {
 func tabCreated(tab string) string {
 	return `{"event":"tab_created","data":{"type":"tab_created","tab":{"tab_id":"` + tab + `"}}}`
 }
+
+// A command holds the instance while it runs; a tab.closed hook must not delete the memo underneath
+// it, or the command's final state write would bring the closed tab's state back.
+func TestAHookWaitsForTheRunningCommand(t *testing.T) {
+	c := controllerWithMemos(t, "", "w1:t1")
+	release, hookDone := make(chan struct{}), make(chan error, 1)
+	holding := make(chan struct{})
+	go func() {
+		_ = c.Store.OneAtATime("default", func() error {
+			close(holding)
+			<-release
+			return nil
+		})
+	}()
+	<-holding
+	go func() {
+		hookDone <- c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"tab_id":"w1:t1","workspace_id":"w1"}}`)
+	}()
+	select {
+	case <-hookDone:
+		t.Fatal("the hook ran while a command held the instance")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	if err := <-hookDone; err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 0 {
+		t.Fatalf("remaining %v", got)
+	}
+}

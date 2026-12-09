@@ -41,12 +41,13 @@ const (
 )
 
 var plans = map[Command]map[Observed][]Step{
-	Toggle:  {Closed: {OpenMemo}, Open: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}},
-	Show:    {Closed: {OpenMemo}, Open: {}, Leftover: {CloseLeftover, OpenMemo}},
-	Hide:    {Closed: {}, Open: {CloseMemo}, Leftover: {CloseLeftover}},
-	Edit:    {Closed: {OpenMemoFocused}, Open: {FocusMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
-	Popup:   {Closed: {OpenPopup}, Open: {OpenPopup}, Leftover: {OpenPopup}},
-	Restore: {Closed: {ReopenMemo}, Open: {}, Leftover: {CloseLeftover, ReopenMemo}},
+	Toggle: {Closed: {OpenMemo}, Open: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}},
+	Show:   {Closed: {OpenMemo}, Open: {}, Leftover: {CloseLeftover, OpenMemo}},
+	Hide:   {Closed: {}, Open: {CloseMemo}, Leftover: {CloseLeftover}},
+	Edit:   {Closed: {OpenMemoFocused}, Open: {FocusMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
+	Popup:  {Closed: {OpenPopup}, Open: {OpenPopup}, Leftover: {OpenPopup}},
+	// A memo pane open when Herdr quit comes back as a leftover; one the user closed does not come back.
+	Restore: {Closed: {}, Open: {}, Leftover: {CloseLeftover, ReopenMemo}},
 }
 
 func Plan(cmd Command, now Observed) []Step { return plans[cmd][now] }

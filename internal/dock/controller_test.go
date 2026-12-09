@@ -1,7 +1,10 @@
 package dock
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
@@ -45,7 +48,7 @@ func tabWith(t *testing.T, width int, b before) (*herdrtest.Server, Controller, 
 	}
 	srv.AddPane(herdrtest.Pane{ID: oldMemo, Tab: tab, Label: PaneTitle, Argv: argv, Rect: herdr.Rect{X: width - 38, Width: 38, Height: 40}})
 	// As after an edit: Esc in the memo pane would go back to the user's pane.
-	if err := c.Store.UpdateState(k, func(st *memo.TabState) { st.Visible, st.PaneID, st.ReturnPane = true, oldMemo, userPane }); err != nil {
+	if err := c.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID, st.ReturnPane = oldMemo, userPane }); err != nil {
 		t.Fatal(err)
 	}
 	return srv, c, k
@@ -160,5 +163,57 @@ func TestACommandRunFromTheMemoPaneTreatsTheUsersPaneAsTheCaller(t *testing.T) {
 		if got := observe(t, srv, ctl, k); got != c.want {
 			t.Errorf("%s: got %+v, want %+v", c.cmd, got, c.want)
 		}
+	}
+}
+
+func TestAfterARestartOnlyAMemoPaneThatWasOpenComesBack(t *testing.T) {
+	cases := map[string]struct {
+		before before
+		want   after
+	}{
+		"left open when Herdr quit":        {leftoverShell, after{memoPanes: 1}},
+		"closed by hand before Herdr quit": {noMemo, after{}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, c.before)
+			if c.before == noMemo {
+				if err := os.MkdirAll(filepath.Join(ctl.Store.Root, "tabs", "default"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				// The state still names the pane the user closed with Herdr's own keys, shown when last opened.
+				state := filepath.Join(ctl.Store.Root, "tabs", "default", "w1_t1.json")
+				if err := os.WriteFile(state, []byte(`{"visible":true,"pane_id":"w1:p2"}`), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := ctl.Startup("default", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if got := observe(t, srv, ctl, k); got != c.want {
+				t.Errorf("got %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestAFailedOpenLeavesTheStateNamingNoClosedPane(t *testing.T) {
+	srv, ctl, k := tabWith(t, 120, leftoverShell)
+	srv.Fail("plugin.pane.open", "internal")
+	if err := ctl.Run(Toggle, k, userPane); err == nil {
+		t.Fatal("the failed open was not reported")
+	}
+	if got := ctl.Store.LoadState(k).PaneID; got != "" {
+		t.Fatalf("state names the closed leftover %q", got)
+	}
+}
+
+func TestACommandThatChangesNothingWritesNoState(t *testing.T) {
+	_, ctl, k := tabWith(t, 120, noMemo)
+	if err := ctl.Run(Popup, k, userPane); err != nil {
+		t.Fatal(err)
+	}
+	if keys, _ := ctl.Store.Keys("default"); len(keys) != 0 {
+		t.Fatalf("state written for %v", keys)
 	}
 }

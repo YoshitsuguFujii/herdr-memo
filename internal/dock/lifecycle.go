@@ -32,6 +32,11 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 	if err := json.Unmarshal([]byte(eventJSON), &ev); err != nil {
 		return fmt.Errorf("%s: unreadable event: %w", name, err)
 	}
+	// Inside the lock commands run in, so a command's last state write cannot bring back what this deletes.
+	return c.Store.OneAtATime(instance, func() error { return c.handle(instance, name, ev) })
+}
+
+func (c Controller) handle(instance, name string, ev Event) error {
 	switch name {
 	case "tab.closed":
 		return c.forget(instance, func(k memo.Key) bool { return k.TabID == ev.Data.TabID })
@@ -68,12 +73,15 @@ func (c Controller) forgetStale(instance string, match func(memo.Key) bool) erro
 	return c.forget(instance, func(k memo.Key) bool { return match(k) && c.Store.WrittenBefore(k, started) })
 }
 
-// Startup runs once after Herdr restores its session. It forgets memos of tabs that did not come
-// back and reopens the memo pane in tabs that showed it.
+// Startup runs once after Herdr restores its session.
 //
 // Herdr answers API requests only after the restore, so a tab list it returns is the restored one.
 // When the list cannot be read, nothing is deleted: a failed request does not mean the tabs are gone.
 func (c Controller) Startup(instance string, started time.Time) error {
+	return c.Store.OneAtATime(instance, func() error { return c.startup(instance, started) })
+}
+
+func (c Controller) startup(instance string, started time.Time) error {
 	if err := c.Store.MarkServerStart(instance, started); err != nil {
 		return err
 	}
@@ -95,8 +103,8 @@ func (c Controller) Startup(instance string, started time.Time) error {
 			errs = append(errs, c.Store.Delete(k))
 			continue
 		}
-		if c.Store.LoadState(k).Visible {
-			errs = append(errs, c.Run(Restore, k, ""))
+		if c.Store.LoadState(k).PaneID != "" {
+			errs = append(errs, c.run(Restore, k, ""))
 		}
 	}
 	c.Store.RemoveStaleTemps(instance, time.Minute)

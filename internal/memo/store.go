@@ -55,8 +55,6 @@ func keyFromStem(instance, stem string) (Key, bool) {
 }
 
 type TabState struct {
-	// Visible is the user's choice to keep the memo pane open in this tab; it survives restarts.
-	Visible bool `json:"visible"`
 	// Cols is the remembered inner width of the memo pane; 0 means the default.
 	Cols int `json:"cols,omitempty"`
 	// PaneID is the memo pane last opened in this tab. After a restart it may point at a leftover shell.

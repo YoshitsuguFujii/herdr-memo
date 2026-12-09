@@ -1,6 +1,7 @@
 package dock
 
 import (
+	"errors"
 	"fmt"
 
 	"herdr-memo/internal/herdr"
@@ -24,43 +25,62 @@ func (c Controller) Run(cmd Command, k memo.Key, callerPane string) error {
 }
 
 func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
-	st := c.Store.LoadState(k)
-	now, err := c.Observe(k, st)
+	saved := c.Store.LoadState(k)
+	now, err := c.Observe(k, saved)
 	if err != nil {
 		return err
 	}
+	st := saved
+	if now == Closed {
+		st.PaneID, st.ReturnPane = "", ""
+	}
+	steps := Plan(cmd, now)
 	// The memo pane, or its leftover, has the keyboard when a key runs the command from there. It is
 	// neither where Esc should return to nor, once closed, a pane to open beside.
-	if callerPane == "" || callerPane == st.PaneID {
+	if len(steps) > 0 && (callerPane == "" || callerPane == st.PaneID) {
 		if callerPane, err = c.anyPaneOf(k); err != nil {
 			return err
 		}
 	}
-	for _, step := range Plan(cmd, now) {
+	err = c.apply(steps, &st, callerPane)
+	if st == saved {
+		return err
+	}
+	return errors.Join(err, c.Store.UpdateState(k, func(latest *memo.TabState) {
+		latest.PaneID, latest.ReturnPane = st.PaneID, st.ReturnPane
+	}))
+}
+
+// apply changes st only for the steps Herdr carried out, so a failure part way leaves the state
+// describing the panes that are there.
+func (c Controller) apply(steps []Step, st *memo.TabState, callerPane string) error {
+	for _, step := range steps {
+		var err error
 		switch step {
 		case CloseLeftover:
-			err = c.Client.ClosePane(st.PaneID)
-			st.PaneID, st.Visible, st.ReturnPane = "", false, ""
+			if err = c.Client.ClosePane(st.PaneID); err == nil {
+				st.PaneID, st.ReturnPane = "", ""
+			}
 		case CloseMemo:
-			err = c.Client.ClosePluginPane(st.PaneID)
-			st.PaneID, st.Visible, st.ReturnPane = "", false, ""
+			if err = c.Client.ClosePluginPane(st.PaneID); err == nil {
+				st.PaneID, st.ReturnPane = "", ""
+			}
 		case OpenMemo, OpenMemoFocused:
-			err = c.open(&st, callerPane, step == OpenMemoFocused, false)
+			err = c.open(st, callerPane, step == OpenMemoFocused, false)
 		case ReopenMemo:
-			err = c.open(&st, callerPane, false, true)
+			err = c.open(st, callerPane, false, true)
 		case OpenPopup:
 			err = c.openPopup(Cols(st.Cols))
 		case FocusMemo:
-			st.ReturnPane = callerPane
-			err = c.Client.FocusPluginPane(st.PaneID)
+			if err = c.Client.FocusPluginPane(st.PaneID); err == nil {
+				st.ReturnPane = callerPane
+			}
 		}
 		if err != nil {
 			return err
 		}
 	}
-	return c.Store.UpdateState(k, func(saved *memo.TabState) {
-		saved.Visible, saved.PaneID, saved.ReturnPane = st.Visible, st.PaneID, st.ReturnPane
-	})
+	return nil
 }
 
 func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
@@ -92,7 +112,7 @@ func (c Controller) open(st *memo.TabState, callerPane string, focus, splitOnly 
 		if err != nil {
 			return err
 		}
-		st.PaneID, st.Visible = id, true
+		st.PaneID = id
 		if focus {
 			st.ReturnPane = callerPane
 		}
