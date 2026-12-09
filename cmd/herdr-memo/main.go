@@ -236,10 +236,12 @@ func (a *app) list() error {
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, k := range tabs {
 		body, err := a.store.Load(k)
 		if err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("%s: %w", k.TabID, err))
+			continue
 		}
 		modified := a.store.ModTime(k)
 		if modified.IsZero() {
@@ -247,7 +249,7 @@ func (a *app) list() error {
 		}
 		fmt.Fprintf(a.stdout, "%-10s %s  %s\n", k.TabID, modified.Format("2006-01-02 15:04"), firstLine(body))
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func firstLine(body string) string {
@@ -290,10 +292,14 @@ func (a *app) purge(yes bool) error {
 			return nil
 		}
 	}
+	var errs []error
 	for _, k := range tabs {
 		if err := a.store.Delete(k); err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("%s: %w", k.TabID, err))
 		}
+	}
+	if len(errs) > 0 {
+		return errors.Join(errs...)
 	}
 	fmt.Fprintf(a.stdout, "Deleted %s.\n", what)
 	return nil

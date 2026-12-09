@@ -240,3 +240,44 @@ func TestAppendWritesToThePanesTabOnlyWhenHerdrSaysWhichOrThatThePaneIsGone(t *t
 		}
 	})
 }
+
+func TestAMemoThatCannotBeReadDoesNotHideTheOthersFromList(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "unreadable")
+	h.run(t, "append", "--tab", "w1:t2", "readable")
+	h.run(t, "path", "--tab", "w1:t1")
+	if err := os.Chmod(strings.TrimSpace(h.stdout.String()), 0); err != nil {
+		t.Fatal(err)
+	}
+	code := h.run(t, "list")
+	if out := h.stdout.String(); !strings.Contains(out, "readable") || strings.Contains(out, "unreadable") {
+		t.Errorf("list = %q", out)
+	}
+	if code != 1 || !strings.Contains(h.stderr.String(), "w1:t1") {
+		t.Errorf("exit %d, stderr %q", code, h.stderr)
+	}
+}
+
+func TestPurgeDeletesWhatItCanWhenOneTabCannotBeDeleted(t *testing.T) {
+	state := t.TempDir()
+	def := newHarness(t, state, "", "", false)
+	work := newHarness(t, state, "work", "", false)
+	def.run(t, "append", "--tab", "w1:t1", "a")
+	work.run(t, "append", "--tab", "w2:t1", "b")
+	k, _ := memo.KeyFor("default", "w1:t1")
+	if err := def.app.store.UpdateState(k, func(st *memo.TabState) { st.Cols = 50 }); err != nil {
+		t.Fatal(err)
+	}
+	locked := filepath.Join(state, "tabs", "default")
+	if err := os.Chmod(locked, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o700) })
+	if code := def.run(t, "purge", "--yes"); code != 1 {
+		t.Fatalf("exit %d, stderr %q", code, def.stderr)
+	}
+	work.run(t, "list")
+	if out := work.stdout.String(); out != "" {
+		t.Fatalf("work session's memos left: %q", out)
+	}
+}
