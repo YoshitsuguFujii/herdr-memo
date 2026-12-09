@@ -32,7 +32,6 @@ type config struct {
 	} `toml:"keys"`
 }
 
-// Bindings reads Herdr's config and returns the keys bound to the given plugin actions.
 // A missing or unreadable config yields no bindings.
 func Bindings(configPath string, actions ...string) []Sequence {
 	var cfg config
@@ -137,7 +136,6 @@ func FromEvent(ev *tcell.EventKey) Key {
 	return k
 }
 
-// Matcher follows key presses against the bindings.
 type Matcher struct {
 	bindings []Sequence
 	typed    Sequence
@@ -145,15 +143,12 @@ type Matcher struct {
 
 func NewMatcher(bindings []Sequence) *Matcher { return &Matcher{bindings: bindings} }
 
-// Result of feeding one key press.
 type Result int
 
 const (
-	// NoMatch: the key is ordinary input. Keys held back as a possible prefix are dropped.
+	// Keys held back as a possible prefix are dropped.
 	NoMatch Result = iota
-	// Partial: the key starts a binding; hold it back.
 	Partial
-	// Matched: a binding was typed in full.
 	Matched
 )
 

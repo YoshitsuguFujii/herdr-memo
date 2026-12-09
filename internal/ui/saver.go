@@ -30,7 +30,6 @@ func newSaver(store memo.Store, key memo.Key, loaded string) *saver {
 	return s
 }
 
-// Save queues text to be written.
 func (s *saver) Save(text string) {
 	s.mu.Lock()
 	s.pending = &text
@@ -41,8 +40,8 @@ func (s *saver) Save(text string) {
 	}
 }
 
-// Flush writes the queued text now. It does nothing when nothing is queued, so closing a pane
-// whose memo was just deleted does not write it back.
+// With nothing queued nothing is written, so closing a pane whose memo was just deleted does not
+// write it back.
 func (s *saver) Flush() {
 	s.writing.Lock()
 	defer s.writing.Unlock()
@@ -60,7 +59,6 @@ func (s *saver) Flush() {
 	}
 }
 
-// Changed returns the file's text when something other than this screen changed it.
 func (s *saver) Changed() (string, bool) {
 	s.writing.Lock()
 	defer s.writing.Unlock()

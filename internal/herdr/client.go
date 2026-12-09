@@ -9,7 +9,6 @@ import (
 	"time"
 )
 
-// Client sends one newline-delimited JSON request per connection to the Herdr socket.
 type Client struct {
 	SocketPath string
 	Timeout    time.Duration
@@ -24,7 +23,6 @@ type APIError struct {
 
 func (e *APIError) Error() string { return fmt.Sprintf("%s: %s (%s)", e.Method, e.Message, e.Code) }
 
-// IsCode reports whether err is an answer from Herdr with the given error code.
 func IsCode(err error, code string) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.Code == code
@@ -82,7 +80,6 @@ func (c Client) call(method string, params any, result any) error {
 	return nil
 }
 
-// Pane is the part of a pane description that herdr-memo uses.
 type Pane struct {
 	PaneID      string `json:"pane_id"`
 	TabID       string `json:"tab_id"`
@@ -91,7 +88,6 @@ type Pane struct {
 	Focused     bool   `json:"focused"`
 }
 
-// Pane returns the pane, or found=false when Herdr answers that it does not exist.
 func (c Client) Pane(paneID string) (pane Pane, found bool, err error) {
 	var r struct {
 		Pane Pane `json:"pane"`
@@ -111,7 +107,6 @@ type Rect struct {
 	Height int `json:"height"`
 }
 
-// Layout is one tab's tiling: its area, its panes and the splits between them.
 type Layout struct {
 	Area  Rect `json:"area"`
 	Panes []struct {
@@ -121,7 +116,7 @@ type Layout struct {
 	Splits []Split `json:"splits"`
 }
 
-// Split is one node of the split tree. Its ratio is the share of the first (left or top) child.
+// Ratio is the share of the first (left or top) child.
 type Split struct {
 	ID        string  `json:"id"`
 	Direction string  `json:"direction"`
@@ -129,7 +124,6 @@ type Split struct {
 	Rect      Rect    `json:"rect"`
 }
 
-// Layout returns the layout of the tab that holds the pane.
 func (c Client) Layout(paneID string) (Layout, error) {
 	var r struct {
 		Layout Layout `json:"layout"`
@@ -138,12 +132,10 @@ func (c Client) Layout(paneID string) (Layout, error) {
 	return r.Layout, err
 }
 
-// SetSplitRatio sets the ratio of the split at path in the tab that holds the pane.
 func (c Client) SetSplitRatio(paneID string, path []bool, ratio float64) error {
 	return c.call("layout.set_split_ratio", map[string]any{"pane_id": paneID, "path": path, "ratio": ratio}, nil)
 }
 
-// ForegroundArgv returns the argv of each foreground process of the pane.
 func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
 	var r struct {
 		ProcessInfo struct {
@@ -162,7 +154,6 @@ func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
 	return argvs, nil
 }
 
-// PaneOpen describes a plugin pane to open: a split next to TargetPane, or a popup.
 type PaneOpen struct {
 	PluginID   string `json:"plugin_id"`
 	Entrypoint string `json:"entrypoint"`
@@ -174,7 +165,7 @@ type PaneOpen struct {
 	Focus      bool   `json:"focus"`
 }
 
-// OpenPluginPane opens the pane and returns its id; popups have no pane id.
+// Popups have no pane id.
 func (c Client) OpenPluginPane(p PaneOpen) (string, error) {
 	var r struct {
 		PluginPane struct {
@@ -203,7 +194,6 @@ func (c Client) FocusPane(paneID string) error {
 	return c.call("pane.focus", map[string]string{"pane_id": paneID}, nil)
 }
 
-// Panes lists the panes of one workspace.
 func (c Client) Panes(workspaceID string) ([]Pane, error) {
 	var r struct {
 		Panes []Pane `json:"panes"`
@@ -212,12 +202,11 @@ func (c Client) Panes(workspaceID string) ([]Pane, error) {
 	return r.Panes, err
 }
 
-// FocusDirection moves the keyboard from the pane to its neighbor in the direction.
 func (c Client) FocusDirection(paneID, direction string) error {
 	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
 }
 
-// TabIDs lists every tab of the server. An error means the list is unknown, not empty.
+// An error means the list is unknown, not empty.
 func (c Client) TabIDs() ([]string, error) {
 	var r struct {
 		Tabs []struct {

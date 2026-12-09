@@ -7,18 +7,13 @@ import (
 	"herdr-memo/internal/memo"
 )
 
-// PluginID is the manifest id; Herdr needs it to open the memo pane.
 const PluginID = "herdr-memo"
 
-// Controller carries out a Command on one tab.
 type Controller struct {
 	Client herdr.Client
 	Store  memo.Store
 }
 
-// Run applies cmd to the tab of key. callerPane is the pane the user is in; the memo opens to its right
-// and editing returns the keyboard to it.
-//
 // Commands run one at a time: a held key fires toggles faster than they finish, and two toggles
 // that both saw the memo closed would open two memo panes.
 func (c Controller) Run(cmd Command, k memo.Key, callerPane string) error {
@@ -63,7 +58,6 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	})
 }
 
-// Observe tells whether the tab shows its memo pane, has a leftover of it, or has none.
 func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 	if st.PaneID == "" {
 		return Closed, nil

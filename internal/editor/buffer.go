@@ -1,4 +1,3 @@
-// Package editor holds the memo text as lines of grapheme clusters and lays it out on screen rows.
 package editor
 
 import (
@@ -7,7 +6,6 @@ import (
 	"github.com/rivo/uniseg"
 )
 
-// Cluster is one user-perceived character and the number of cells it takes on screen.
 type Cluster struct {
 	Text  string
 	Width int
@@ -29,7 +27,7 @@ func clusters(s string) []Cluster {
 	return out
 }
 
-// Buffer is the memo text. Positions are (line, cluster index), never byte offsets.
+// Positions are (line, cluster index), never byte offsets.
 type Buffer struct {
 	lines [][]Cluster
 	cur   Cursor
@@ -65,7 +63,6 @@ func (b *Buffer) String() string {
 	return sb.String()
 }
 
-// Line returns the clusters of line i.
 func (b *Buffer) Line(i int) []Cluster { return b.lines[i] }
 
 // Row is one screen row: clusters [Start, End) of logical line Line.
@@ -73,7 +70,7 @@ type Row struct {
 	Line, Start, End int
 }
 
-// Rows wraps every line to the given width. A cluster wider than the row still gets a row of its own.
+// A cluster wider than the row still gets a row of its own.
 func (b *Buffer) Rows(width int) []Row {
 	if width < 2 {
 		width = 2

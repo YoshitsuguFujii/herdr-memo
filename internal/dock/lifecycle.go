@@ -9,7 +9,6 @@ import (
 	"herdr-memo/internal/memo"
 )
 
-// Event is the part of HERDR_PLUGIN_EVENT_JSON that the hooks read.
 type Event struct {
 	Event string `json:"event"`
 	Data  struct {

@@ -17,8 +17,7 @@ func lineText(line []Cluster) string {
 	return sb.String()
 }
 
-// Insert types text at the cursor. Clusters are rebuilt from the joined text, so a combining mark
-// typed after a letter joins that letter.
+// Clusters are rebuilt from the joined text, so a combining mark typed after a letter joins that letter.
 func (b *Buffer) Insert(text string) {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
@@ -46,7 +45,6 @@ func (b *Buffer) Insert(text string) {
 	b.goalX = -1
 }
 
-// Backspace deletes the character before the cursor, joining lines at a line start.
 func (b *Buffer) Backspace() {
 	switch {
 	case b.cur.Col > 0:
@@ -63,7 +61,6 @@ func (b *Buffer) Backspace() {
 	b.goalX = -1
 }
 
-// Delete deletes the character after the cursor, joining lines at a line end.
 func (b *Buffer) Delete() {
 	line := b.lines[b.cur.Line]
 	switch {
@@ -95,11 +92,10 @@ func (b *Buffer) Right() {
 	b.goalX = -1
 }
 
-// LineStart and LineEnd move within the logical line.
 func (b *Buffer) LineStart() { b.cur.Col, b.goalX = 0, -1 }
 func (b *Buffer) LineEnd()   { b.cur.Col, b.goalX = len(b.lines[b.cur.Line]), -1 }
 
-// Up and Down move by screen rows of the given width, keeping the column the cursor started from.
+// Up and Down move by screen rows, not logical lines, keeping the column the cursor started from.
 func (b *Buffer) Up(width int)   { b.moveRows(width, -1) }
 func (b *Buffer) Down(width int) { b.moveRows(width, 1) }
 
@@ -127,7 +123,7 @@ func (b *Buffer) moveRows(width, delta int) {
 	b.cur = Cursor{Line: r.Line, Col: col}
 }
 
-// Screen returns the cursor's row index among Rows(width) and its column in cells.
+// Screen returns the cursor's index among Rows(width) and its column in cells.
 func (b *Buffer) Screen(width int) (row, x int) { return b.cursorRow(b.Rows(width)) }
 
 func (b *Buffer) cursorRow(rows []Row) (int, int) {
@@ -147,7 +143,6 @@ func (b *Buffer) cursorRow(rows []Row) (int, int) {
 	return 0, 0
 }
 
-// clampCursor keeps the cursor inside the text after the text was replaced from outside.
 func (b *Buffer) clampCursor() {
 	if b.cur.Line >= len(b.lines) {
 		b.cur.Line = len(b.lines) - 1

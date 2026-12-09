@@ -1,4 +1,3 @@
-// Package dock opens and closes the memo pane on the right side of a tab.
 package dock
 
 import (
@@ -9,7 +8,6 @@ import (
 )
 
 const (
-	// DefaultCols is the memo width before the user resizes it.
 	DefaultCols = 36
 	// Chrome is the columns a split pane spends on its left and right border around a full-screen program.
 	Chrome = 2
@@ -18,13 +16,12 @@ const (
 	minNeighbor = 40
 )
 
-// Fits reports whether a memo of cols columns can sit beside a pane of the given width.
 func Fits(targetWidth, cols int) bool {
 	return targetWidth-(cols+Chrome) >= minNeighbor
 }
 
-// Target picks the pane to split: the pane on the tab's right edge that shares rows with the
-// focused pane, so the memo appears at the right of what the user is looking at.
+// The pane on the tab's right edge that shares rows with the focused pane, so the memo appears at
+// the right of what the user is looking at.
 func Target(l herdr.Layout, focused string) (paneID string, width int, ok bool) {
 	right := l.Area.X + l.Area.Width
 	var focusRect herdr.Rect

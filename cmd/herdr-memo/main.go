@@ -40,13 +40,12 @@ func main() {
 }
 
 type app struct {
-	env    herdr.Env
-	store  memo.Store
-	client herdr.Client
-	stdin  io.Reader
-	stdout io.Writer
-	stderr io.Writer
-	// interactive reports whether stdin is a terminal a person can answer on.
+	env         herdr.Env
+	store       memo.Store
+	client      herdr.Client
+	stdin       io.Reader
+	stdout      io.Writer
+	stderr      io.Writer
 	interactive bool
 }
 
@@ -156,8 +155,7 @@ func (a *app) dispatch(command string, inv invocation) error {
 	return usageError(fmt.Sprintf("unknown command %q", command))
 }
 
-// key resolves the tab to act on: --tab, then the tab Herdr passed to this plugin command,
-// then the tab that now holds the calling pane (it changes when the pane moves), then HERDR_TAB_ID.
+// The calling pane's current tab comes before HERDR_TAB_ID, which goes stale when the pane moves.
 func (a *app) key(tab string) (memo.Key, error) {
 	if tab == "" {
 		tab = a.env.Context.TabID
@@ -181,8 +179,6 @@ func (a *app) controller() dock.Controller {
 	return dock.Controller{Client: a.client, Store: a.store}
 }
 
-// callerPane is the pane the user acts from: the focused pane Herdr passed to the action,
-// or the pane this command runs in. With --tab, the memo opens beside a pane of that tab instead.
 func (a *app) callerPane(tab string) string {
 	switch {
 	case tab != "":
@@ -193,7 +189,6 @@ func (a *app) callerPane(tab string) string {
 	return a.env.PaneID
 }
 
-// runScreen is the program inside the memo pane ("ui dock") or the popup ("ui popup").
 func (a *app) runScreen(args []string) error {
 	if len(args) != 1 || args[0] != "dock" && args[0] != "popup" {
 		return usageError("ui needs dock or popup")
@@ -212,7 +207,6 @@ func (a *app) runScreen(args []string) error {
 	return s.Run()
 }
 
-// hook runs the manifest's startup and event hooks.
 func (a *app) hook(args []string) error {
 	if len(args) != 1 {
 		return usageError("hook needs the event name")

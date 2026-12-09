@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 )
 
-// Env is the part of the process environment that Herdr sets for panes and plugin commands.
 type Env struct {
 	SocketPath string
 	BinPath    string
@@ -16,19 +15,14 @@ type Env struct {
 	StateDir   string
 	ConfigPath string
 	Context    Context
-	// EventJSON is set for event hooks.
-	EventJSON string
+	EventJSON  string
 }
 
-// Context is the invocation context Herdr gives to actions, hooks and plugin panes.
 type Context struct {
-	WorkspaceID    string `json:"workspace_id"`
-	TabID          string `json:"tab_id"`
-	FocusedPaneID  string `json:"focused_pane_id"`
-	InvocationFrom string `json:"invocation_source"`
+	TabID         string `json:"tab_id"`
+	FocusedPaneID string `json:"focused_pane_id"`
 }
 
-// ReadEnv reads the environment; getenv is os.Getenv outside tests.
 func ReadEnv(getenv func(string) string) Env {
 	e := Env{
 		SocketPath: getenv("HERDR_SOCKET_PATH"),
@@ -61,7 +55,6 @@ func ReadEnv(getenv func(string) string) Env {
 	return e
 }
 
-// Instance names the Herdr server this process belongs to: "default" or the named session.
 // Named sessions keep their socket at <config>/sessions/<name>/herdr.sock.
 func (e Env) Instance() string {
 	dir := filepath.Dir(e.SocketPath)
@@ -71,7 +64,7 @@ func (e Env) Instance() string {
 	return "default"
 }
 
-// socketConfigDir is the Herdr config directory that owns the socket, which also holds config.toml.
+// The directory that holds the socket also holds config.toml.
 func socketConfigDir(socketPath string) string {
 	dir := filepath.Dir(socketPath)
 	if filepath.Base(filepath.Dir(dir)) == "sessions" {

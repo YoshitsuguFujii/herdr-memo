@@ -17,7 +17,6 @@ import (
 	"herdr-memo/internal/memo"
 )
 
-// Placement is where the memo screen runs.
 type Placement int
 
 const (
@@ -25,7 +24,6 @@ const (
 	Popup
 )
 
-// Screen shows one tab's memo.
 type Screen struct {
 	Placement Placement
 	Key       memo.Key
@@ -47,7 +45,6 @@ type Screen struct {
 	quitting bool
 }
 
-// Run sizes the memo pane, shows the memo and returns when the pane or popup closes.
 func (s *Screen) Run() error {
 	body, err := s.Store.Load(s.Key)
 	if err != nil {
@@ -125,7 +122,6 @@ func (s *Screen) handle(ev tcell.Event) {
 	}
 }
 
-// edit applies one key to the text and reports whether the text changed.
 func (s *Screen) edit(ev *tcell.EventKey) bool {
 	w, h := s.screen.Size()
 	switch ev.Key() {
@@ -168,8 +164,6 @@ func (s *Screen) edit(ev *tcell.EventKey) bool {
 	return false
 }
 
-// finishEditing saves and hands the keyboard back: a popup closes, the memo pane returns focus
-// to the pane the user came from, or to its left neighbor when that pane is gone.
 func (s *Screen) finishEditing() {
 	s.saver.Flush()
 	if s.Placement == Popup {
@@ -182,7 +176,6 @@ func (s *Screen) finishEditing() {
 	_ = s.Client.FocusDirection(s.PaneID, "left")
 }
 
-// fitWidth gives the memo pane cols inner columns and remembers the layout it measured.
 func (s *Screen) fitWidth(cols int) {
 	if cols <= 0 {
 		cols = dock.DefaultCols
@@ -251,7 +244,6 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// scrollTop keeps the cursor's row on a screen of the given height.
 func scrollTop(top, cursorRow, height int) int {
 	if cursorRow < top {
 		return cursorRow
@@ -262,7 +254,6 @@ func scrollTop(top, cursorRow, height int) int {
 	return top
 }
 
-// lineStyle marks Markdown headings and checked items; everything else is plain text.
 func lineStyle(line []editor.Cluster) tcell.Style {
 	var sb strings.Builder
 	for i := 0; i < len(line) && i < 6; i++ {

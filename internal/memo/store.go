@@ -1,4 +1,3 @@
-// Package memo stores one Markdown memo and one display state per Herdr tab.
 package memo
 
 import (
@@ -15,15 +14,14 @@ import (
 	"time"
 )
 
-// Key identifies the memo of one tab in one Herdr instance (the default session or a named session).
-// Tab and workspace ids repeat across instances, so the instance is part of the key.
+// Tab and workspace ids repeat across instances (the default session and named sessions),
+// so the instance is part of the key.
 type Key struct {
 	Instance    string
 	WorkspaceID string
 	TabID       string
 }
 
-// KeyFor builds the key of a tab id such as "w1:t3".
 func KeyFor(instance, tabID string) (Key, error) {
 	ws, _, ok := strings.Cut(tabID, ":")
 	if !ok || ws == "" || !validID(tabID) || !validID(instance) {
@@ -57,15 +55,13 @@ func keyFromStem(instance, stem string) (Key, bool) {
 	return k, err == nil
 }
 
-// TabState is what a tab remembers about its memo pane, apart from the memo text.
 type TabState struct {
 	// Visible is the user's choice to keep the memo pane open in this tab; it survives restarts.
 	Visible bool `json:"visible"`
 	// Cols is the remembered inner width of the memo pane; 0 means the default.
 	Cols int `json:"cols,omitempty"`
 	// PaneID is the memo pane last opened in this tab. After a restart it may point at a leftover shell.
-	PaneID string `json:"pane_id,omitempty"`
-	// ReturnPane is the pane to focus again when editing ends.
+	PaneID     string `json:"pane_id,omitempty"`
 	ReturnPane string `json:"return_pane,omitempty"`
 }
 
@@ -83,7 +79,7 @@ func (s Store) statePath(k Key) string {
 	return filepath.Join(s.Root, "tabs", k.Instance, k.stem()+".json")
 }
 
-// Load returns the memo body without its front matter; a missing memo is an empty body.
+// A missing memo is an empty body.
 func (s Store) Load(k Key) (string, error) {
 	data, err := os.ReadFile(s.MemoPath(k))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -96,12 +92,10 @@ func (s Store) Load(k Key) (string, error) {
 	return body, nil
 }
 
-// Save replaces the memo body, keeping the creation time recorded in the front matter.
 func (s Store) Save(k Key, body string) error {
 	return s.withLock(k, func() error { return s.saveLocked(k, body) })
 }
 
-// Append adds text as new lines at the end of the memo.
 func (s Store) Append(k Key, text string) error {
 	return s.withLock(k, func() error {
 		body, err := s.Load(k)
@@ -116,14 +110,12 @@ func (s Store) Append(k Key, text string) error {
 	})
 }
 
-// Delete removes the memo and the tab state of one tab.
 func (s Store) Delete(k Key) error {
 	return s.withLock(k, func() error {
 		return errors.Join(removeIfExists(s.MemoPath(k)), removeIfExists(s.statePath(k)))
 	})
 }
 
-// Keys lists the tabs of one instance that have a memo or a tab state.
 func (s Store) Keys(instance string) ([]Key, error) {
 	seen := map[Key]bool{}
 	for _, dir := range []string{"memos", "tabs"} {
@@ -152,7 +144,6 @@ func (s Store) Keys(instance string) ([]Key, error) {
 	return keys, nil
 }
 
-// Instances lists the instances that have any memo or tab state.
 func (s Store) Instances() ([]string, error) {
 	seen := map[string]bool{}
 	for _, dir := range []string{"memos", "tabs"} {
@@ -180,7 +171,7 @@ func (s Store) Instances() ([]string, error) {
 	return names, nil
 }
 
-// LoadState returns the tab state; a missing or unreadable state is the zero state.
+// A missing or unreadable state is the zero state.
 func (s Store) LoadState(k Key) TabState {
 	var st TabState
 	data, err := os.ReadFile(s.statePath(k))
@@ -204,7 +195,6 @@ func (s Store) UpdateState(k Key, change func(*TabState)) error {
 	})
 }
 
-// MarkServerStart records when the Herdr server of an instance started.
 func (s Store) MarkServerStart(instance string, t time.Time) error {
 	k := Key{Instance: instance}
 	return s.withLock(k, func() error {
@@ -212,7 +202,6 @@ func (s Store) MarkServerStart(instance string, t time.Time) error {
 	})
 }
 
-// ServerStart returns the time MarkServerStart recorded; ok is false when there is none.
 func (s Store) ServerStart(instance string) (t time.Time, ok bool) {
 	data, err := os.ReadFile(s.startPath(instance))
 	if err != nil {
@@ -236,7 +225,7 @@ func (s Store) WrittenBefore(k Key, t time.Time) bool {
 	return true
 }
 
-// ModTime reports when the memo file last changed; the zero time means there is no memo.
+// The zero time means there is no memo.
 func (s Store) ModTime(k Key) time.Time {
 	info, err := os.Stat(s.MemoPath(k))
 	if err != nil {
@@ -245,7 +234,6 @@ func (s Store) ModTime(k Key) time.Time {
 	return info.ModTime()
 }
 
-// RemoveStaleTemps deletes temporary files left by a writer that died before renaming them.
 func (s Store) RemoveStaleTemps(instance string, olderThan time.Duration) {
 	for _, dir := range []string{"memos", "tabs"} {
 		matches, _ := filepath.Glob(filepath.Join(s.Root, dir, instance, ".*.tmp-*"))
@@ -268,13 +256,11 @@ func (s Store) saveLocked(k Key, body string) error {
 	return writeAtomic(s.MemoPath(k), append(fm.render(), body...))
 }
 
-// withLock serializes writers of the same instance (memo pane, CLI, hooks).
 func (s Store) withLock(k Key, fn func() error) error {
 	return lockFile(filepath.Join(s.Root, "memos", k.Instance, ".lock"), fn)
 }
 
-// OneAtATime runs fn while no other caller of OneAtATime for the instance runs. It is a separate lock
-// from the one around writes, so fn may save memos and tab states.
+// A separate lock from the one around writes, so fn may save memos and tab states.
 func (s Store) OneAtATime(instance string, fn func() error) error {
 	return lockFile(filepath.Join(s.Root, "tabs", instance, ".lock"), fn)
 }
@@ -302,7 +288,6 @@ func (s Store) now() time.Time {
 	return time.Now()
 }
 
-// writeAtomic leaves either the old or the new content at path, even if the process dies midway.
 func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := ensureDir(dir); err != nil {
@@ -329,7 +314,7 @@ func writeAtomic(path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// ensureDir creates every missing directory as 0700 and tightens existing ones under the root.
+// Existing directories are tightened too, not only new ones.
 func ensureDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -354,7 +339,7 @@ func (fm frontMatter) render() []byte {
 		fm.Instance, fm.WorkspaceID, fm.TabID, fm.Created.Format(time.RFC3339))
 }
 
-// splitFrontMatter separates the leading front matter; text without a closed front matter is all body.
+// Text without a closed front matter is all body: the user may have written the file by hand.
 func splitFrontMatter(data []byte) (frontMatter, string) {
 	var fm frontMatter
 	if !bytes.HasPrefix(data, []byte("---\n")) {
