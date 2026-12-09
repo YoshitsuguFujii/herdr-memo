@@ -90,6 +90,18 @@ func (c Controller) apply(steps []Step, k memo.Key, st *memo.TabState, callerPan
 	return nil
 }
 
+// ReturnFocus moves the keyboard from the memo pane to returnPane, or to the memo's left neighbor.
+// Only a pane Herdr refused falls back to the left neighbor: a focus without an answer may have
+// moved the keyboard already, to a pane other than that neighbor.
+func ReturnFocus(c herdr.Client, memoPane, returnPane string) error {
+	if returnPane != "" {
+		if err := c.FocusPane(returnPane); !herdr.Refused(err) {
+			return err
+		}
+	}
+	return c.FocusDirection(memoPane, "left")
+}
+
 func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 	if st.PaneID == "" {
 		return Closed, nil
