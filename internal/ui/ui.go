@@ -184,14 +184,13 @@ func (s *Screen) editKey(ev *tcell.EventKey, closeAgain bool) {
 	}
 }
 
-// NewPopupKeys reads the keys bound to herdr-memo from Herdr's config.
 func NewPopupKeys(configPath string) *keys.Matcher {
 	return keys.NewMatcher(keys.Bindings(configPath, dock.ActionID(dock.Toggle), dock.ActionID(dock.Popup),
 		dock.ActionID(dock.Hide), dock.ActionID(dock.Edit), dock.ActionID(dock.Show)))
 }
 
-// tick runs every second. A paste whose end never arrived ends a second after its last input, so the
-// screen does not keep collecting keys as pasted text.
+// A paste whose end never arrived is ended once its input has stopped, so the screen does not keep
+// collecting keys as pasted text.
 func (s *Screen) tick(now time.Time) {
 	s.saver.Poll()
 	if s.pasting && now.Sub(s.pasteSeen) >= time.Second {

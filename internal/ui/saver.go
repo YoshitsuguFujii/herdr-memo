@@ -44,7 +44,7 @@ func newSaver(store memo.Store, key memo.Key, loaded string) *saver {
 	return &saver{store: store, key: key, base: loaded, wake: make(chan struct{}, 1), news: make(chan struct{}, 1)}
 }
 
-// run writes, retries and looks for outside changes whenever woken, until the process ends.
+// run never returns; the saver lasts as long as the process.
 func (s *saver) run() {
 	for range s.wake {
 		s.Flush()

@@ -214,7 +214,6 @@ const (
 
 type Match struct {
 	Result Result
-	// Action is the action of the binding matched.
 	Action string
 	// Release is set when the keys held back before this one start no binding after all.
 	Release bool
