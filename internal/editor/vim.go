@@ -40,7 +40,8 @@ func NewVim() *Vim { return &Vim{} }
 
 func (v *Vim) Mode() Mode { return v.mode }
 
-// normalKeys is every normal mode command. Any key not in it, or not the start of a key in it, does nothing.
+// normalKeys is every normal mode command but u, which Normal runs itself. Any other key not in it, or not
+// the start of a key in it, does nothing.
 var normalKeys = map[string]func(v *Vim, b *Buffer, width int){
 	"h":  func(_ *Vim, b *Buffer, _ int) { b.toCol(max(b.cur.Col-1, 0)) },
 	"l":  func(_ *Vim, b *Buffer, _ int) { b.toCol(b.cur.Col + 1) },
