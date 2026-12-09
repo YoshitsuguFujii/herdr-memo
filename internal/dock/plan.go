@@ -73,5 +73,5 @@ func Classify(found bool, paneTab, tab, label string, foreground [][]string) Obs
 }
 
 func runsMemo(argv []string) bool {
-	return len(argv) >= 2 && filepath.Base(argv[0]) == binaryName && slices.Contains(argv[1:], "ui")
+	return len(argv) >= 2 && filepath.Base(argv[0]) == binaryName && argv[1] == "ui"
 }

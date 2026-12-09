@@ -362,7 +362,7 @@ func (s *Server) remove(i int) {
 // A memo pane whose process is gone (a leftover shell) is no longer a plugin pane to Herdr.
 func isMemo(p Pane) bool {
 	for _, argv := range p.Argv {
-		if len(argv) > 1 && strings.HasSuffix(argv[0], "herdr-memo") {
+		if len(argv) > 1 && filepath.Base(argv[0]) == "herdr-memo" && argv[1] == "ui" {
 			return true
 		}
 	}

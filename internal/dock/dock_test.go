@@ -65,6 +65,8 @@ func TestClassifyTellsTheMemoFromItsLeftoverAndFromOtherPanes(t *testing.T) {
 	}{
 		{"memo running", true, "w1:t1", PaneTitle, memo, Open},
 		{"shell left by a restart", true, "w1:t1", PaneTitle, shell, Leftover},
+		{"leftover shell appending the word ui", true, "w1:t1", PaneTitle,
+			[][]string{{"/bin/zsh"}, {"/plugins/herdr-memo/bin/herdr-memo", "append", "ui"}}, Leftover},
 		{"pane is gone", false, "", "", nil, Closed},
 		{"id now belongs to another tab", true, "w1:t2", PaneTitle, memo, Closed},
 		{"id now belongs to another pane", true, "w1:t1", "", shell, Closed},
