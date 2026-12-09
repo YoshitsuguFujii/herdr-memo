@@ -75,8 +75,8 @@ func (s *Screen) Run() error {
 }
 
 // The save comes before the terminal is restored, which can fail or hang once the terminal is gone.
-// The signals stay caught until the save is done, so another one cannot cut it short; after that, one
-// ends a teardown that hangs.
+// The signals stay caught until the save is done, so another one cannot cut it short. One that came
+// during the save ends the process right after it; one after the save ends a teardown that hangs.
 func (s *Screen) show(screen tcell.Screen) (err error) {
 	go s.saver.run()
 	hangup := make(chan os.Signal, 1)
@@ -84,6 +84,11 @@ func (s *Screen) show(screen tcell.Screen) (err error) {
 	defer func() {
 		err = errors.Join(err, s.saveBeforeExit())
 		signal.Stop(hangup)
+		select {
+		case <-hangup:
+			return
+		default:
+		}
 		if s.screen != nil {
 			s.screen.Fini()
 		}
