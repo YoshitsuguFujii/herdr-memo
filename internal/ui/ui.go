@@ -43,13 +43,15 @@ type Screen struct {
 	areaW    int
 	rectW    int
 	quitting bool
+	// notice is shown on the bottom row until the next key.
+	notice string
 }
 
 func (s *Screen) Run() error {
 	if err := s.load(); err != nil {
 		return err
 	}
-	defer s.saver.Flush()
+	defer s.persist()
 	if s.Placement == Docked {
 		// Sizing before the first output makes Herdr draw the neighbor once, at its final width.
 		// Drawing first would resize the neighbor twice: to half the width and then to the final width.
@@ -100,8 +102,11 @@ func (s *Screen) loop() error {
 			return nil
 		case ev := <-events:
 			s.handle(ev)
+		case <-s.saver.News():
+			s.sync()
 		case <-reload.C:
-			if body, changed := s.saver.Changed(); changed {
+			s.saver.Retry()
+			if body, changed := s.saver.Reload(); changed {
 				s.buf.SetText(body)
 			}
 		}
@@ -122,6 +127,7 @@ func (s *Screen) handle(ev tcell.Event) {
 	case *tcell.EventPaste:
 		s.pasting = ev.Start()
 	case *tcell.EventKey:
+		s.notice = ""
 		if s.CloseKeys != nil && !s.pasting {
 			switch s.CloseKeys.Feed(keys.FromEvent(ev)) {
 			case keys.Matched:
@@ -183,8 +189,38 @@ func (s *Screen) edit(ev *tcell.EventKey) bool {
 	return false
 }
 
+// sync takes in what the background write reported: a change made outside is merged into the text
+// being edited and saved with it.
+func (s *Screen) sync() {
+	if s.saver.Deleted() {
+		s.notice = "Deleted outside; typing saves it again"
+	}
+	base, theirs, ok := s.saver.Outside()
+	if !ok {
+		return
+	}
+	merged, clean := merge(base, s.buf.String(), theirs)
+	s.buf.SetText(merged)
+	s.saver.Resolve(theirs, merged)
+	if !clean {
+		s.notice = "Changed outside while you typed; both versions are kept"
+	}
+}
+
+// persist writes what is typed before the screen goes away. A change made outside at that moment
+// is merged first; the bound only stops a file that keeps changing from holding the exit up.
+func (s *Screen) persist() {
+	for range 3 {
+		s.saver.Flush()
+		if _, _, ok := s.saver.Outside(); !ok {
+			return
+		}
+		s.sync()
+	}
+}
+
 func (s *Screen) finishEditing() {
-	s.saver.Flush()
+	s.persist()
 	if s.Placement == Popup {
 		s.quitting = true
 		return
@@ -225,11 +261,20 @@ var (
 	plain   = tcell.StyleDefault
 	heading = tcell.StyleDefault.Bold(true)
 	done    = tcell.StyleDefault.Dim(true)
+	warning = tcell.StyleDefault.Reverse(true)
 )
 
 func (s *Screen) draw() {
 	s.screen.Clear()
 	w, h := s.screen.Size()
+	if status := s.status(); status != "" && h > 1 {
+		h--
+		x := 0
+		for _, c := range editor.NewBuffer(status).Line(0) {
+			s.screen.Put(x, h, c.Text, warning)
+			x += c.Width
+		}
+	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
 	s.top = scrollTop(s.top, cursorRow, h)
@@ -250,6 +295,13 @@ func (s *Screen) draw() {
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
 	s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	s.screen.Show()
+}
+
+func (s *Screen) status() string {
+	if err := s.saver.Failed(); err != nil {
+		return "Not saved: " + err.Error()
+	}
+	return s.notice
 }
 
 func scrollTop(top, cursorRow, height int) int {

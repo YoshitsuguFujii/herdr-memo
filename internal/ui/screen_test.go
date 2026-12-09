@@ -1,0 +1,145 @@
+package ui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"herdr-memo/internal/memo"
+)
+
+func openScreen(t *testing.T, store memo.Store, k memo.Key, width, height int) (*Screen, tcell.SimulationScreen) {
+	t.Helper()
+	s := &Screen{Placement: Popup, Key: k, Store: store}
+	if err := s.load(); err != nil {
+		t.Fatal(err)
+	}
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := s.attach(sim); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sim.Fini)
+	sim.SetSize(width, height)
+	return s, sim
+}
+
+func press(s *Screen, keys ...tcell.Key) {
+	for _, k := range keys {
+		s.handle(tcell.NewEventKey(k, 0, 0))
+	}
+}
+
+func typeInto(s *Screen, text string) {
+	for _, r := range text {
+		s.handle(tcell.NewEventKey(tcell.KeyRune, r, 0))
+	}
+}
+
+// settle does what the screen's loop does between keys: the background write, then taking in what it reported.
+func settle(s *Screen) {
+	s.saver.Flush()
+	s.sync()
+	s.saver.Flush()
+}
+
+func row(sim tcell.SimulationScreen, y int) string {
+	cells, w, _ := sim.GetContents()
+	var sb strings.Builder
+	for _, c := range cells[y*w : (y+1)*w] {
+		sb.WriteString(string(c.Runes))
+	}
+	return strings.TrimRight(sb.String(), " ")
+}
+
+func lastRow(s *Screen, sim tcell.SimulationScreen) string {
+	s.draw()
+	_, h := sim.Size()
+	return row(sim, h-1)
+}
+
+func TestALineAppendedFromOutsideWhileTypingLandsAfterTheTypedText(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, sim := openScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyDown)
+	if err := store.Append(k, "from the agent"); err != nil {
+		t.Fatal(err)
+	}
+	typeInto(s, "typed")
+	settle(s)
+	want := "a\ntyped\nfrom the agent\n"
+	if got := onDisk(t, store, k); got != want {
+		t.Fatalf("memo = %q, want %q", got, want)
+	}
+	if s.buf.String() != want {
+		t.Fatalf("screen shows %q", s.buf.String())
+	}
+	if got := lastRow(s, sim); got != "" {
+		t.Fatalf("a clean merge needs no warning, got %q", got)
+	}
+}
+
+func TestAnOutsideChangeWhileTypingKeepsBothVersionsAndSaysSo(t *testing.T) {
+	cases := map[string]string{"cleared": "", "rewritten": "rewritten elsewhere\n"}
+	for name, theirs := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, k := savedMemo(t, "a\n")
+			s, sim := openScreen(t, store, k, 60, 10)
+			press(s, tcell.KeyDown)
+			if err := store.Save(k, theirs); err != nil {
+				t.Fatal(err)
+			}
+			typeInto(s, "typed")
+			settle(s)
+			got := onDisk(t, store, k)
+			if !strings.HasPrefix(got, "a\ntyped") || !strings.Contains(got, theirs) {
+				t.Fatalf("memo = %q", got)
+			}
+			if warning := lastRow(s, sim); !strings.Contains(warning, "outside") {
+				t.Fatalf("bottom row = %q", warning)
+			}
+		})
+	}
+}
+
+func TestAFailedSaveIsShownUntilASaveSucceeds(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "state")
+	store := memo.Store{Root: root}
+	k, _ := memo.KeyFor("default", "w1:t1")
+	s, sim := openScreen(t, store, k, 60, 10)
+	if err := os.WriteFile(root, nil, 0o600); err != nil { // a file where the folder should be
+		t.Fatal(err)
+	}
+	typeInto(s, "typed")
+	settle(s)
+	if warning := lastRow(s, sim); !strings.Contains(warning, "Not saved") {
+		t.Fatalf("bottom row = %q", warning)
+	}
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	s.saver.Retry()
+	settle(s)
+	if warning := lastRow(s, sim); warning != "" {
+		t.Fatalf("bottom row after the save = %q", warning)
+	}
+	if got := onDisk(t, store, k); got != "typed" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+// Closing a tab deletes its memo and hangs up the memo pane; the pane's last save must not bring it back.
+func TestAMemoDeletedWhileOpenIsNotWrittenBackWhenThePaneCloses(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, _ := openScreen(t, store, k, 40, 10)
+	typeInto(s, "typed")
+	if err := store.Delete(k); err != nil {
+		t.Fatal(err)
+	}
+	s.persist()
+	if _, err := os.Stat(store.MemoPath(k)); !os.IsNotExist(err) {
+		t.Fatalf("memo file came back: %v", err)
+	}
+}

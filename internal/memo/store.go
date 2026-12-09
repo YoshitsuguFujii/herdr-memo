@@ -94,6 +94,32 @@ func (s Store) Save(k Key, body string) error {
 	return s.withLock(k, func() error { return s.saveLocked(k, body) })
 }
 
+// ErrChanged reports that the memo no longer holds the text a save started from.
+var ErrChanged = errors.New("memo changed outside this editor")
+
+// Replace saves body only while the memo still holds base, so a change made from outside is never
+// overwritten unseen. Otherwise it returns ErrChanged with what the memo holds now; gone reports
+// that the file was deleted.
+func (s Store) Replace(k Key, base, body string) (now string, gone bool, err error) {
+	err = s.withLock(k, func() error {
+		data, err := os.ReadFile(s.MemoPath(k))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			if base != "" {
+				gone = true
+				return ErrChanged
+			}
+		case err != nil:
+			return err
+		case string(data) != base:
+			now = string(data)
+			return ErrChanged
+		}
+		return s.saveLocked(k, body)
+	})
+	return now, gone, err
+}
+
 func (s Store) Append(k Key, text string) error {
 	return s.withLock(k, func() error {
 		body, err := s.Load(k)
