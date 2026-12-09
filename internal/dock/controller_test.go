@@ -285,3 +285,19 @@ func TestWithoutACallingPaneEditReturnsToTheFocusedPane(t *testing.T) {
 		t.Fatalf("Esc returns to %q", got)
 	}
 }
+
+// A command run with --tab opens the popup for the tab it names, not for the tab the user is in.
+func TestThePopupOpensTheMemoOfTheTabTheCommandIsFor(t *testing.T) {
+	narrow := minNeighbor + DefaultCols + Chrome - 1
+	for _, cmd := range []Command{Popup, Toggle, Show, Edit} {
+		srv, ctl, k := tabWith(t, narrow, noMemo)
+		if err := ctl.Run(cmd, k, ""); err != nil {
+			t.Errorf("%s: %v", cmd, err)
+			continue
+		}
+		popups := srv.Popups()
+		if len(popups) != 1 || popups[0].Env[herdr.MemoTabVar] != tab {
+			t.Errorf("%s: popups %+v, want one showing the memo of %s", cmd, popups, tab)
+		}
+	}
+}

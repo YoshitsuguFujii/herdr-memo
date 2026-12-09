@@ -224,7 +224,7 @@ func (a *app) screen(placement string) (*ui.Screen, error) {
 		s.Placement, s.PaneID = ui.Popup, ""
 		s.PopupKeys = ui.NewPopupKeys(a.env.ConfigPath)
 	}
-	k, err := a.key("")
+	k, err := a.key(a.env.MemoTab)
 	if err != nil {
 		return nil, err
 	}

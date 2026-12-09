@@ -49,7 +49,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 			return err
 		}
 	}
-	err = c.apply(steps, &st, callerPane)
+	err = c.apply(steps, k, &st, callerPane)
 	if st == saved {
 		return err
 	}
@@ -60,7 +60,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 
 // apply changes st only for the steps Herdr carried out, so a failure part way leaves the state
 // describing the panes that are there.
-func (c Controller) apply(steps []Step, st *memo.TabState, callerPane string) error {
+func (c Controller) apply(steps []Step, k memo.Key, st *memo.TabState, callerPane string) error {
 	for _, step := range steps {
 		var err error
 		switch step {
@@ -73,11 +73,11 @@ func (c Controller) apply(steps []Step, st *memo.TabState, callerPane string) er
 				st.PaneID, st.ReturnPane = "", ""
 			}
 		case OpenMemo, OpenMemoFocused:
-			err = c.open(st, callerPane, step == OpenMemoFocused, false)
+			err = c.open(k, st, callerPane, step == OpenMemoFocused, false)
 		case ReopenMemo:
-			err = c.open(st, callerPane, false, true)
+			err = c.open(k, st, callerPane, false, true)
 		case OpenPopup:
-			err = c.openPopup(Cols(st.Cols))
+			err = c.openPopup(k, Cols(st.Cols))
 		case FocusMemo:
 			if err = c.Client.FocusPluginPane(st.PaneID); err == nil {
 				st.ReturnPane = callerPane
@@ -107,7 +107,7 @@ func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 	return Classify(found, pane.TabID, k.TabID, pane.Label, foreground), nil
 }
 
-func (c Controller) open(st *memo.TabState, callerPane string, focus, splitOnly bool) error {
+func (c Controller) open(k memo.Key, st *memo.TabState, callerPane string, focus, splitOnly bool) error {
 	cols := Cols(st.Cols)
 	lay, err := c.Client.Layout(callerPane)
 	if err != nil {
@@ -115,7 +115,7 @@ func (c Controller) open(st *memo.TabState, callerPane string, focus, splitOnly 
 	}
 	if target, width, ok := Target(lay, callerPane); ok && (splitOnly || Fits(width, cols)) {
 		id, err := c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "dock", Placement: "split",
-			TargetPane: target, Direction: "right", Focus: focus})
+			TargetPane: target, Direction: "right", Focus: focus, Env: tabEnv(k)})
 		if err != nil {
 			return err
 		}
@@ -126,14 +126,16 @@ func (c Controller) open(st *memo.TabState, callerPane string, focus, splitOnly 
 		return nil
 	}
 	// The popup sits over the whole session and closes with the memo, so it is not remembered as shown.
-	return c.openPopup(cols)
+	return c.openPopup(k, cols)
 }
 
-func (c Controller) openPopup(cols int) error {
+func (c Controller) openPopup(k memo.Key, cols int) error {
 	_, err := c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "popup", Placement: "popup",
-		Width: cols + popupChrome, Height: "70%", Focus: true})
+		Width: cols + popupChrome, Height: "70%", Focus: true, Env: tabEnv(k)})
 	return err
 }
+
+func tabEnv(k memo.Key) map[string]string { return map[string]string{herdr.MemoTabVar: k.TabID} }
 
 // popupChrome is the columns a popup spends on its border and scrollbar.
 const popupChrome = 3

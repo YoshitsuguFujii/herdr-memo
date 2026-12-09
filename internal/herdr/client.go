@@ -174,14 +174,15 @@ func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
 }
 
 type PaneOpen struct {
-	PluginID   string `json:"plugin_id"`
-	Entrypoint string `json:"entrypoint"`
-	Placement  string `json:"placement"`
-	TargetPane string `json:"target_pane_id,omitempty"`
-	Direction  string `json:"direction,omitempty"`
-	Width      any    `json:"width,omitempty"`
-	Height     any    `json:"height,omitempty"`
-	Focus      bool   `json:"focus"`
+	PluginID   string            `json:"plugin_id"`
+	Entrypoint string            `json:"entrypoint"`
+	Placement  string            `json:"placement"`
+	TargetPane string            `json:"target_pane_id,omitempty"`
+	Direction  string            `json:"direction,omitempty"`
+	Width      any               `json:"width,omitempty"`
+	Height     any               `json:"height,omitempty"`
+	Focus      bool              `json:"focus"`
+	Env        map[string]string `json:"env,omitempty"`
 }
 
 // Popups have no pane id.

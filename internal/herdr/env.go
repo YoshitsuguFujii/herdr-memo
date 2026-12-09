@@ -7,11 +7,16 @@ import (
 	"path/filepath"
 )
 
+// MemoTabVar names the tab whose memo a memo pane or popup shows. Herdr starts a popup with the
+// context of the tab the user is in, which is not the tab of a command run with --tab.
+const MemoTabVar = "HERDR_MEMO_TAB_ID"
+
 type Env struct {
 	SocketPath string
 	BinPath    string
 	PaneID     string
 	TabID      string
+	MemoTab    string
 	StateDir   string
 	ConfigPath string
 	Context    Context
@@ -29,6 +34,7 @@ func ReadEnv(getenv func(string) string) Env {
 		BinPath:    getenv("HERDR_BIN_PATH"),
 		PaneID:     getenv("HERDR_PANE_ID"),
 		TabID:      getenv("HERDR_TAB_ID"),
+		MemoTab:    getenv(MemoTabVar),
 		StateDir:   getenv("HERDR_PLUGIN_STATE_DIR"),
 		ConfigPath: getenv("HERDR_CONFIG_PATH"),
 		EventJSON:  getenv("HERDR_PLUGIN_EVENT_JSON"),

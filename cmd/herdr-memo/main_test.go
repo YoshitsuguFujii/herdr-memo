@@ -192,13 +192,7 @@ func TestPurgeAsksWithTheNumberOfMemosAndTabStatesItDeletes(t *testing.T) {
 // inPane builds the CLI as Herdr runs it in a pane: HERDR_TAB_ID names the tab the pane was started in.
 func inPane(t *testing.T, socket, startedIn string) harness {
 	t.Helper()
-	state := t.TempDir()
-	vars := map[string]string{"HERDR_SOCKET_PATH": socket, "HERDR_PLUGIN_STATE_DIR": state, "HERDR_PANE_ID": "w1:p1", "HERDR_TAB_ID": startedIn}
-	env := herdr.ReadEnv(func(name string) string { return vars[name] })
-	h := harness{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
-	h.app = &app{env: env, store: memo.Store{Root: state}, client: herdr.Client{SocketPath: socket},
-		stdin: strings.NewReader(""), stdout: h.stdout, stderr: h.stderr}
-	return h
+	return inTab(t, socket, map[string]string{"HERDR_PANE_ID": "w1:p1", "HERDR_TAB_ID": startedIn})
 }
 
 func memosIn(t *testing.T, h harness) string {
@@ -280,4 +274,53 @@ func TestPurgeDeletesWhatItCanWhenOneTabCannotBeDeleted(t *testing.T) {
 	if out := work.stdout.String(); out != "" {
 		t.Fatalf("work session's memos left: %q", out)
 	}
+}
+
+// Herdr starts a popup with the context of the tab the user is in. Opened with --tab for another tab,
+// the popup still shows the memo of that other tab.
+func TestAPopupOpenedForAnotherTabShowsThatTabsMemo(t *testing.T) {
+	srv := herdrtest.Start(t)
+	srv.SetLayout(herdr.Rect{Width: 60, Height: 40}) // too narrow for the memo pane
+	srv.AddPane(herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1", Rect: herdr.Rect{Width: 60, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t2", Rect: herdr.Rect{Width: 60, Height: 40}})
+	srv.Focus("w1:p1")
+	context := `{"tab_id":"w1:t1","focused_pane_id":"w1:p1"}`
+	user := inTab(t, srv.Socket, map[string]string{"HERDR_PLUGIN_CONTEXT_JSON": context})
+	if code := user.run(t, "popup", "--tab", "w1:t2"); code != 0 {
+		t.Fatalf("exit %d: %s", code, user.stderr)
+	}
+	popups := srv.Popups()
+	if len(popups) != 1 {
+		t.Fatalf("popups %+v", popups)
+	}
+	vars := map[string]string{"HERDR_PLUGIN_CONTEXT_JSON": context}
+	for name, value := range popups[0].Env {
+		vars[name] = value
+	}
+	s, err := inTab(t, srv.Socket, vars).app.screen("popup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Key.TabID != "w1:t2" {
+		t.Fatalf("the popup shows the memo of %s", s.Key.TabID)
+	}
+}
+
+// inTab builds the CLI as Herdr runs it, with the given variables besides the socket and state folder.
+func inTab(t *testing.T, socket string, vars map[string]string) harness {
+	t.Helper()
+	state := t.TempDir()
+	env := herdr.ReadEnv(func(name string) string {
+		switch name {
+		case "HERDR_SOCKET_PATH":
+			return socket
+		case "HERDR_PLUGIN_STATE_DIR":
+			return state
+		}
+		return vars[name]
+	})
+	h := harness{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+	h.app = &app{env: env, store: memo.Store{Root: state}, client: herdr.Client{SocketPath: socket},
+		stdin: strings.NewReader(""), stdout: h.stdout, stderr: h.stderr}
+	return h
 }
