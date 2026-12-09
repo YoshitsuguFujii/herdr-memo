@@ -3,7 +3,11 @@
 # usage: check_sessions.py <herdr wrapper that accepts --session> <plugin state dir> <session a> <session b>
 import json, os, subprocess, sys, time
 
+import isolated
+
 herdr, state_dir, a, b = sys.argv[1:5]
+isolated.require(herdr, "--session", a)
+isolated.require(herdr, "--session", b)
 binary = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "herdr-memo")
 
 

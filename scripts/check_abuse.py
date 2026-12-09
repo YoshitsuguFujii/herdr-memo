@@ -5,7 +5,10 @@
 #   Counts memo processes in the whole isolated server, so close other memo panes there first.
 import json, os, signal, subprocess, sys, threading, time
 
+import isolated
+
 herdr, state_dir, toggles = sys.argv[1], sys.argv[2], int(sys.argv[3])
+isolated.require(herdr)
 
 
 def h(*args):

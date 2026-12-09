@@ -4,7 +4,10 @@
 #   Herdr's config must bind prefix+m (prefix ctrl+b) to herdr-memo.toggle.
 import json, os, socket, subprocess, sys, time
 
+import isolated
+
 herdr, state_dir, fifo = sys.argv[1:4]
+isolated.require(herdr)
 
 
 def h(*args):

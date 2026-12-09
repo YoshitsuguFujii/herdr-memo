@@ -3,7 +3,10 @@
 # usage: check_width.py <herdr wrapper> <plugin state dir>
 import json, os, subprocess, sys, time
 
+import isolated
+
 herdr, state_dir = sys.argv[1], sys.argv[2]
+isolated.require(herdr)
 
 
 def h(*args):

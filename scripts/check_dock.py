@@ -6,8 +6,11 @@
 #   With "split", the tab starts as two side-by-side panes and the memo opens beside the right one.
 import json, os, subprocess, sys, time
 
+import isolated
+
 herdr, out, trials = sys.argv[1], sys.argv[2], int(sys.argv[3])
 two_panes = len(sys.argv) > 4 and sys.argv[4] == "split"
+isolated.require(herdr)
 here = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(out, exist_ok=True)
 

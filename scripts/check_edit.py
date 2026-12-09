@@ -4,7 +4,10 @@
 #   The fifo belongs to a client that types the bytes written to it: scripts/client.py.
 import json, os, subprocess, sys, time
 
+import isolated
+
 herdr, state_dir, fifo = sys.argv[1:4]
+isolated.require(herdr)
 
 
 def h(*args):

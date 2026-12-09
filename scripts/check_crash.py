@@ -4,7 +4,10 @@
 #   check_crash.py <herdr wrapper> <plugin state dir> <client key fifo> <work file> after
 import json, os, subprocess, sys, time
 
+import isolated
+
 herdr, state_dir, fifo, work, phase = sys.argv[1:6]
+isolated.require(herdr)
 
 
 def h(*args):

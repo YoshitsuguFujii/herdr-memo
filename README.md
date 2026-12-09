@@ -162,7 +162,8 @@ go test ./...
 
 `scripts/` holds checks that drive an isolated Herdr server (its own `XDG_CONFIG_HOME` and
 `XDG_STATE_HOME`) with a terminal client attached: one SIGWINCH per show and hide, remembered width,
-editing, popup, restart, crash and rapid toggling. Each script's header says how to run it.
+editing, popup, restart, crash and rapid toggling. Each script's header says how to run it. A script
+does nothing unless the wrapper it is given keeps the server's socket inside the wrapper's own folder.
 
 ## License
 
