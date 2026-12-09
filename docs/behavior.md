@@ -44,6 +44,12 @@ If the memo was cleared from outside while you typed, your text is kept, and the
   in the pane
 - Showing or hiding the pane resizes the neighbor once, as resizing a terminal window would
 
+## The last pane of a tab
+
+When your other panes have closed and the memo pane is the last pane of its tab, hiding it does
+nothing: Herdr would close the tab with it, and the memo with the tab. The reason goes to the plugin's
+log (`herdr plugin log`).
+
 ## Restart
 
 A memo pane open when Herdr quits is open again after Herdr restores the tab.

@@ -16,6 +16,7 @@ herdr-memo は個人開発の非公式プラグインであり、Herdr 公式と
 - 入力するたびに自動保存し、Herdr を再起動しても復元します
 - リサイズしたペイン幅を、タブごとに記憶します
 - ポップアップ表示にも対応。画面幅が足りない場合は自動で切り替わります
+- vim のキーでも編集できます（設定でオン。Claude Code の vim モードと同じ操作）
 - `append` でコマンドラインから追記できます（エージェントの hook からなど）
 - 常駐プロセスはありません。必要なときだけプロセスが起動します
 
@@ -38,7 +39,13 @@ herdr plugin link .
 
 ### キーバインド
 
-herdr-memo は Herdr の設定を書き換えません。`~/.config/herdr/config.toml` に次の設定を足し、`herdr server reload-config` を実行してください。
+`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。書く前に `config.toml` のバックアップを取ります。すでに使われているキーは書かず、どれを飛ばしたかを表示します。
+
+```sh
+"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo" init
+```
+
+あとからキーを変えるときは、`~/.config/herdr/config.toml` を直接直します。`init` が書き足す設定は次のとおりです。
 
 ```toml
 [[keys.command]]
@@ -60,7 +67,7 @@ command = "herdr-memo.popup"
 description = "memo popup"
 ```
 
-どのキーも、Herdr の既定では使われていません。`m` は memo、`i` は insert（書き込む）、`f` は floating（浮かぶ窓）の頭文字です。
+`m` は memo、`i` は insert（書き込む）、`f` は floating（浮かぶ窓）の頭文字です。
 
 ## 使い方
 
@@ -68,7 +75,7 @@ description = "memo popup"
 |---|---|---|
 | `prefix+m` | `herdr-memo.toggle` | いまのタブのメモペインを表示・非表示 |
 | `prefix+i` | `herdr-memo.edit` | メモペインを表示し、フォーカスを移す。メモペインで押すと、元のペインに戻す |
-| `Esc` | | メモペインでは、元のペインにフォーカスを戻す。popup では閉じる |
+| `Esc` | | メモペインでは、元のペインにフォーカスを戻す。popup では閉じる（vim のキーではノーマルモードから） |
 | `prefix+f` | `herdr-memo.popup` | 幅に関係なく、メモを popup で表示 |
 | | `herdr-memo.show` / `herdr-memo.hide` | 表示だけ / 非表示だけ |
 
@@ -85,6 +92,15 @@ description = "memo popup"
 - popup は、`Esc` か、`toggle`・`popup`・`hide`・`edit` に割り当てたキーで閉じます
 
 入力中にメモが外から変わったときや、保存に失敗したときも、入力した文は失われません。詳しくは [docs/behavior_jp.md](docs/behavior_jp.md) にあります。
+
+### vim のキー
+
+Claude Code の vim モードと同じように、メモを vim のキーで編集できます。既定ではオフです。オンにするには、`herdr plugin config-dir herdr-memo` が出すフォルダの `config.toml` に `vim = true` と書きます。次にメモペインか popup を開いたときから効きます。
+
+- メモはノーマルモードで始まります。インサートモードで `Esc` を押すとノーマルモードに、ノーマルモードで `Esc` を押すと元のペインに戻ります（popup では閉じます）
+- インサートモードの間は、最下行に `-- INSERT --` を出します
+- 使えるキー: `i` `a` `I` `A` `o` `O`、`h` `j` `k` `l` `w` `b` `e` `0` `^` `$` `gg` `G`、`x` `dd` `D` `dw` `cw` `cc` `C`、`yy` `p` `P`、`u`
+- 使えないもの: 検索、ビジュアルモード、`.`、回数の指定（`3dd`）、`:` のコマンド
 
 ### 幅
 

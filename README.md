@@ -18,6 +18,7 @@ herdr-memo is an unofficial plugin made by an individual, not affiliated with th
 - Saves as you type, and comes back after Herdr restarts
 - Remembers the width you resize it to, per tab
 - Popup view too, switched to automatically when the screen is too narrow
+- Optional vim keys, as in Claude Code's vim mode
 - `append` adds lines from the command line, for example from an agent hook
 - No background process: it starts only when needed
 
@@ -40,8 +41,14 @@ herdr plugin link .
 
 ### Key bindings
 
-herdr-memo does not change your Herdr config. Add bindings to `~/.config/herdr/config.toml`, then
-run `herdr server reload-config`:
+Run `init` once. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's `config.toml`, backs the file up
+first, and reloads Herdr's config. A key already in use is skipped, and `init` says which:
+
+```sh
+"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo" init
+```
+
+To change a key later, edit `~/.config/herdr/config.toml`. The bindings `init` adds look like this:
 
 ```toml
 [[keys.command]]
@@ -63,8 +70,7 @@ command = "herdr-memo.popup"
 description = "memo popup"
 ```
 
-These keys are free in Herdr's default bindings. To remember them: `m` for memo, `i` for insert,
-`f` for floating.
+To remember them: `m` for memo, `i` for insert, `f` for floating.
 
 ## Usage
 
@@ -72,7 +78,7 @@ These keys are free in Herdr's default bindings. To remember them: `m` for memo,
 |---|---|---|
 | `prefix+m` | `herdr-memo.toggle` | Show or hide the memo pane of the current tab |
 | `prefix+i` | `herdr-memo.edit` | Show the memo pane and move focus into it. In the memo pane, move focus back to your pane |
-| `Esc` | | In the memo pane, move focus back to your pane. In a popup, close it |
+| `Esc` | | In the memo pane, move focus back to your pane. In a popup, close it (with vim keys: from normal mode) |
 | `prefix+f` | `herdr-memo.popup` | Show the memo in a popup, whatever the width |
 | | `herdr-memo.show` / `herdr-memo.hide` | Show only / hide only |
 
@@ -91,6 +97,19 @@ These keys are free in Herdr's default bindings. To remember them: `m` for memo,
 
 When the memo changes from outside while you type, or a save fails, nothing you typed is lost:
 see [docs/behavior.md](docs/behavior.md).
+
+### Vim keys
+
+The memo can be edited with vim keys, as in Claude Code's vim mode. They are off by default. To turn
+them on, put `vim = true` in `config.toml` in the folder `herdr plugin config-dir herdr-memo` prints.
+It applies the next time the memo pane or popup opens.
+
+- The memo starts in normal mode. `Esc` in insert mode goes to normal mode; `Esc` in normal mode
+  goes back to your pane, or closes a popup
+- `-- INSERT --` on the bottom row shows insert mode
+- Keys: `i` `a` `I` `A` `o` `O`, `h` `j` `k` `l` `w` `b` `e` `0` `^` `$` `gg` `G`, `x` `dd` `D` `dw`
+  `cw` `cc` `C`, `yy` `p` `P`, `u`
+- Not supported: search, visual mode, `.`, counts (`3dd`) and `:` commands
 
 ### Width
 
