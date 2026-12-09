@@ -18,7 +18,14 @@ type Controller struct {
 
 // Run applies cmd to the tab of key. callerPane is the pane the user is in; the memo opens to its right
 // and editing returns the keyboard to it.
+//
+// Commands run one at a time: a held key fires toggles faster than they finish, and two toggles
+// that both saw the memo closed would open two memo panes.
 func (c Controller) Run(cmd Command, k memo.Key, callerPane string) error {
+	return c.Store.OneAtATime(k.Instance, func() error { return c.run(cmd, k, callerPane) })
+}
+
+func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	st := c.Store.LoadState(k)
 	now, err := c.Observe(k, st)
 	if err != nil {

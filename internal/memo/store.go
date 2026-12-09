@@ -270,11 +270,20 @@ func (s Store) saveLocked(k Key, body string) error {
 
 // withLock serializes writers of the same instance (memo pane, CLI, hooks).
 func (s Store) withLock(k Key, fn func() error) error {
-	dir := filepath.Join(s.Root, "memos", k.Instance)
-	if err := ensureDir(dir); err != nil {
+	return lockFile(filepath.Join(s.Root, "memos", k.Instance, ".lock"), fn)
+}
+
+// OneAtATime runs fn while no other caller of OneAtATime for the instance runs. It is a separate lock
+// from the one around writes, so fn may save memos and tab states.
+func (s Store) OneAtATime(instance string, fn func() error) error {
+	return lockFile(filepath.Join(s.Root, "tabs", instance, ".lock"), fn)
+}
+
+func lockFile(path string, fn func() error) error {
+	if err := ensureDir(filepath.Dir(path)); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(dir, ".lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return err
 	}
