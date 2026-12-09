@@ -242,3 +242,24 @@ func TestPastedTextLandsAtTheCursorWithItsTabsAndLineBreaks(t *testing.T) {
 		t.Fatalf("memo = %q", got)
 	}
 }
+
+func TestHeadingsAreBoldAndCheckedItemsDimAtAnyIndent(t *testing.T) {
+	text := "# Next\n  ## sub\n- [x] done\n    - [X] done deeper\n        - [x] done deepest\n- [ ] open\nnot # a heading"
+	store, k := savedMemo(t, text)
+	s, sim := openScreen(t, store, k, 40, 10)
+	s.draw()
+	cells, w, _ := sim.GetContents()
+	want := []tcell.Style{heading, heading, done, done, done, plain, plain}
+	for y, style := range want {
+		got := plain
+		for _, c := range cells[y*w : (y+1)*w] {
+			if len(c.Runes) > 0 && c.Runes[0] != ' ' {
+				got = c.Style
+				break
+			}
+		}
+		if got != style {
+			t.Errorf("row %d %q: style %v, want %v", y, row(sim, y), got, style)
+		}
+	}
+}

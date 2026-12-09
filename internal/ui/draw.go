@@ -70,11 +70,14 @@ func scrollTop(top, cursorRow, height int) int {
 }
 
 func lineStyle(line []editor.Cluster) tcell.Style {
+	for len(line) > 0 && line[0].Text == " " {
+		line = line[1:]
+	}
 	var sb strings.Builder
-	for i := 0; i < len(line) && i < 6; i++ {
+	for i := 0; i < len(line) && i < len("- [x]"); i++ {
 		sb.WriteString(line[i].Text)
 	}
-	head := strings.TrimLeft(sb.String(), " ")
+	head := sb.String()
 	switch {
 	case strings.HasPrefix(head, "#"):
 		return heading
