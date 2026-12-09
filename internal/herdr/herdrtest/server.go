@@ -85,6 +85,15 @@ func (s *Server) AddPane(p Pane) {
 	s.panes = append(s.panes, p)
 }
 
+// Move gives the pane a new rectangle, as a resize or a closed neighbor would.
+func (s *Server) Move(paneID string, r herdr.Rect) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.find(paneID); i >= 0 {
+		s.panes[i].Rect = r
+	}
+}
+
 func (s *Server) SetTabs(tabs ...string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

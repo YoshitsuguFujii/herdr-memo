@@ -1,0 +1,101 @@
+package ui
+
+import (
+	"math"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/herdr/herdrtest"
+	"herdr-memo/internal/memo"
+)
+
+const (
+	userPane = "w1:p1"
+	memoPane = "w1:p2"
+)
+
+var rootSplit = herdr.Split{ID: "split_1_root", Direction: "right", Rect: herdr.Rect{Width: 120, Height: 40}}
+
+// dockedScreen is a memo pane opened at its default 38 columns (36 inside) right of the user's 82.
+func dockedScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Server) {
+	t.Helper()
+	srv := herdrtest.Start(t)
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40}, rootSplit)
+	srv.AddPane(herdrtest.Pane{ID: userPane, Tab: "w1:t1", Rect: herdr.Rect{Width: 82, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t1", Label: "herdr-memo", Argv: herdrtest.MemoArgv,
+		Rect: herdr.Rect{X: 82, Width: 38, Height: 40}})
+	k, _ := memo.KeyFor("default", "w1:t1")
+	s := &Screen{Placement: Docked, Key: k, Store: memo.Store{Root: t.TempDir()}, Client: srv.Client(), PaneID: memoPane}
+	if err := s.load(); err != nil {
+		t.Fatal(err)
+	}
+	s.fitWidth(0)
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := s.attach(sim); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sim.Fini)
+	sim.SetSize(36, 40)
+	return s, sim, srv
+}
+
+// resized lets the screen see its pane at a new rectangle with an inner width of cols.
+func resized(s *Screen, sim tcell.SimulationScreen, srv *herdrtest.Server, rect herdr.Rect, cols int) {
+	srv.Move(memoPane, rect)
+	sim.SetSize(cols, 40)
+	s.handle(tcell.NewEventResize(cols, 40))
+}
+
+func TestAWidthTheUserGivesTheMemoBesideTheSameNeighborIsRemembered(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	srv.Move(userPane, herdr.Rect{Width: 65, Height: 40})
+	resized(s, sim, srv, herdr.Rect{X: 65, Width: 55, Height: 40}, 53)
+	if got := s.Store.LoadState(s.Key).Cols; got != 53 {
+		t.Fatalf("remembered %d columns, want 53", got)
+	}
+}
+
+func TestClosingTheNeighborDoesNotChangeTheRememberedWidth(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 119)
+	if got := s.Store.LoadState(s.Key).Cols; got != 0 {
+		t.Fatalf("remembered %d columns from a closed neighbor", got)
+	}
+}
+
+func TestAWidthThatLeavesTheNeighborTooNarrowIsNotRemembered(t *testing.T) {
+	// 120 columns: a memo of 81 (79 inside) leaves the neighbor 39, one short of the 40 it keeps.
+	for cols, want := range map[int]int{78: 78, 79: 0} {
+		s, sim, srv := dockedScreen(t)
+		srv.Move(userPane, herdr.Rect{Width: 120 - cols - 2, Height: 40})
+		resized(s, sim, srv, herdr.Rect{X: 120 - cols - 2, Width: cols + 2, Height: 40}, cols)
+		if got := s.Store.LoadState(s.Key).Cols; got != want {
+			t.Errorf("%d columns inside: remembered %d, want %d", cols, got, want)
+		}
+	}
+}
+
+func TestAWindowResizeKeepsTheRememberedWidth(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	if err := s.Store.UpdateState(s.Key, func(st *memo.TabState) { st.Cols = 50 }); err != nil {
+		t.Fatal(err)
+	}
+	wide := herdr.Split{ID: "split_1_root", Direction: "right", Rect: herdr.Rect{Width: 200, Height: 40}}
+	srv.SetLayout(herdr.Rect{Width: 200, Height: 40}, wide)
+	srv.Move(userPane, herdr.Rect{Width: 137, Height: 40})
+	resized(s, sim, srv, herdr.Rect{X: 137, Width: 63, Height: 40}, 61)
+	ratios := srv.Ratios()
+	if got := s.Store.LoadState(s.Key).Cols; got != 50 {
+		t.Fatalf("remembered %d columns, want 50", got)
+	}
+	// Herdr gives the left side round(width × ratio); the memo keeps 50 columns inside, 52 with borders.
+	if left := math.Round(200 * ratios[len(ratios)-1]); 200-left != 52 {
+		t.Fatalf("the memo pane gets %v columns", 200-left)
+	}
+}

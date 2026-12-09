@@ -35,13 +35,15 @@ type Screen struct {
 	// CloseKeys recognizes the keys that close the popup; Herdr passes them to the popup instead of acting on them.
 	CloseKeys *keys.Matcher
 
-	buf      *editor.Buffer
-	saver    *saver
-	screen   tcell.Screen
-	top      int
-	pasting  bool
-	areaW    int
-	rectW    int
+	buf     *editor.Buffer
+	saver   *saver
+	screen  tcell.Screen
+	top     int
+	pasting bool
+	areaW   int
+	rectW   int
+	// beside is the split between the memo and its left neighbor when the width was last read.
+	beside   herdr.Split
 	quitting bool
 	// notice is shown on the bottom row until the next key.
 	notice string
@@ -236,25 +238,34 @@ func (s *Screen) fitWidth(remembered int) {
 	if err != nil {
 		return
 	}
-	rect, _ := lay.PaneRect(s.PaneID)
-	s.areaW, s.rectW = lay.Area.Width, rect.Width
+	s.note(lay)
 }
 
 // followResize tells apart a window resize, which keeps the remembered width, from the user
-// dragging the memo's edge, whose new width becomes the remembered one.
+// resizing the memo, whose new width becomes the remembered one. Closing or splitting the left
+// neighbor also changes the memo's width, so only a change against the same neighbor counts.
 func (s *Screen) followResize() {
 	lay, err := s.Client.Layout(s.PaneID)
 	if err != nil {
 		return
 	}
-	switch rect, _ := lay.PaneRect(s.PaneID); {
+	rect, _ := lay.PaneRect(s.PaneID)
+	switch before := s.beside; {
 	case lay.Area.Width != s.areaW:
 		s.fitWidth(s.Store.LoadState(s.Key).Cols)
 	case rect.Width != s.rectW:
-		s.rectW = rect.Width
+		s.note(lay)
 		cols, _ := s.screen.Size()
-		_ = s.Store.UpdateState(s.Key, func(st *memo.TabState) { st.Cols = cols })
+		if before.ID != "" && s.beside.ID == before.ID && s.beside.Rect == before.Rect && dock.Fits(s.beside.Rect.Width, cols) {
+			_ = s.Store.UpdateState(s.Key, func(st *memo.TabState) { st.Cols = cols })
+		}
 	}
+}
+
+func (s *Screen) note(lay herdr.Layout) {
+	rect, _ := lay.PaneRect(s.PaneID)
+	s.beside, _, _ = dock.SplitBeside(lay, s.PaneID)
+	s.areaW, s.rectW = lay.Area.Width, rect.Width
 }
 
 var (
