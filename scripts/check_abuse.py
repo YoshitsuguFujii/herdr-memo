@@ -1,6 +1,6 @@
 # Abuse checks on an isolated Herdr server: toggles fired faster than they finish, and the memo
 # process killed. Afterwards the memo text must be intact, no memo pane or process left behind,
-# and the neighbor back at its width.
+# and the neighbor back at its width. Exits 1 when any of that fails.
 # usage: check_abuse.py <herdr wrapper> <plugin state dir> <toggles>
 #   Counts memo processes in the whole isolated server, so close other memo panes there first.
 import json, os, signal, subprocess, sys, threading, time
@@ -76,8 +76,10 @@ for th in threads:
     th.join()
 settle()
 panes = memo_panes(ws)
-results["after_rapid_toggles"] = {"memo_panes": len(panes), "memo_processes": len(memo_processes())}
-if panes:  # an odd number of toggles leaves it open; close it to compare widths
+# The memo starts closed, so an odd number of toggles leaves it open.
+results["after_rapid_toggles"] = {"memo_panes": len(panes), "memo_processes": len(memo_processes()),
+                                  "open_as_the_count_says": len(panes) == toggles % 2}
+if panes:  # close it to compare widths
     h("plugin", "action", "invoke", "herdr-memo.toggle")
     settle()
 results["after_rapid_toggles"]["neighbor_width_restored"] = width(root) == base_width
@@ -100,3 +102,19 @@ results["final"] = {"memo_panes": len(memo_panes(ws)), "memo_processes": len(mem
                     "neighbor_width": [base_width, width(root)]}
 h("workspace", "close", ws)
 print(json.dumps(results, ensure_ascii=False, indent=1))
+
+after_toggles, after_kill, final = results["after_rapid_toggles"], results["after_kill"], results["final"]
+failed = [name for name, ok in {
+    "typed text saved": results["typed_text_saved"],
+    "open or closed as the toggle count says": after_toggles["open_as_the_count_says"],
+    "one memo process per open memo pane": after_toggles["memo_processes"] == after_toggles["memo_panes"],
+    "neighbor width after toggles": after_toggles["neighbor_width_restored"],
+    "no memo pane or process after kill": after_kill["memo_panes"] + after_kill["memo_processes"] == 0,
+    "neighbor width after kill": after_kill["neighbor_width_restored"],
+    "reopens after kill": after_kill["reopens"],
+    "text intact": results["text_intact"],
+    "nothing left at the end": final["memo_panes"] + final["memo_processes"] == 0,
+}.items() if not ok]
+if failed:
+    print("FAILED: " + ", ".join(failed), file=sys.stderr)
+    sys.exit(1)
