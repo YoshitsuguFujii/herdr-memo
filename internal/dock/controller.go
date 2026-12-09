@@ -43,6 +43,15 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 			now = Open
 		}
 	}
+	if now == Leftover {
+		last, err := c.lastPaneOfTab(k, st.PaneID)
+		if err != nil {
+			return err
+		}
+		if last {
+			now, st.PaneID, st.ReturnPane = KeptLeftover, "", ""
+		}
+	}
 	// The memo pane, or its leftover, has the keyboard when a key runs the command from there. It is
 	// neither where Esc should return to nor, once closed, a pane to open beside.
 	if callerPane != "" && callerPane == st.PaneID {
@@ -52,17 +61,17 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 		}
 	}
 	steps := Plan(cmd, now)
-	if slices.ContainsFunc(steps, closes) {
+	if slices.Contains(steps, CloseMemo) {
 		last, err := c.lastPaneOfTab(k, st.PaneID)
 		if err != nil {
 			return err
 		}
 		if last {
-			return c.keepLastPane(k, now)
+			return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
 		}
 	}
 	if callerPane == "" && slices.ContainsFunc(steps, needsCaller) {
-		if callerPane, err = c.userPaneOf(k); err != nil {
+		if callerPane, err = c.userPaneOf(k, st.PaneID); err != nil {
 			return err
 		}
 	}
@@ -210,7 +219,7 @@ func (c Controller) openPopupFrom(k memo.Key, st *memo.TabState, callerPane stri
 	pane := cmp.Or(callerPane, st.PaneID)
 	if pane == "" {
 		var err error
-		if pane, err = c.userPaneOf(k); err != nil {
+		if pane, err = c.userPaneOf(k, st.PaneID); err != nil {
 			return err
 		}
 	}
@@ -241,27 +250,10 @@ const (
 	popupChrome = 3
 )
 
-func closes(step Step) bool { return step == CloseMemo || step == CloseLeftover }
-
 // Herdr closes a tab with its last pane, and the memo of a closed tab is forgotten.
-//
-// A leftover shell kept as the last pane is no longer recorded as the memo's: the user works on in it,
-// and a later command would otherwise close it, with whatever runs in it, as the leftover.
-func (c Controller) keepLastPane(k memo.Key, now Observed) error {
-	if now != Leftover {
-		return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
-	}
-	return errors.Join(
-		errors.New("keeping the shell the memo pane left after a restart: it is the last pane in the tab, and is treated as your own pane from now on"),
-		c.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID, st.ReturnPane = "", "" }))
-}
-
-func (c Controller) lastPaneOfTab(k memo.Key, paneID string) (bool, error) {
-	panes, err := c.Client.Panes(k.WorkspaceID)
-	if err != nil {
-		return false, err
-	}
-	return !slices.ContainsFunc(panes, func(p herdr.Pane) bool { return p.TabID == k.TabID && p.PaneID != paneID }), nil
+func (c Controller) lastPaneOfTab(k memo.Key, memoPane string) (bool, error) {
+	panes, err := c.usersPanes(k, memoPane)
+	return len(panes) == 0, err
 }
 
 func needsCaller(step Step) bool {
@@ -269,25 +261,28 @@ func needsCaller(step Step) bool {
 }
 
 // userPaneOf finds a pane of the tab other than the memo, to stand in for the calling pane.
-func (c Controller) userPaneOf(k memo.Key) (string, error) {
-	panes, err := c.Client.Panes(k.WorkspaceID)
+func (c Controller) userPaneOf(k memo.Key, memoPane string) (string, error) {
+	panes, err := c.usersPanes(k, memoPane)
 	if err != nil {
 		return "", err
 	}
-	found := ""
+	if len(panes) == 0 {
+		return "", fmt.Errorf("tab %s has no pane", k.TabID)
+	}
 	for _, p := range panes {
-		if p.TabID != k.TabID || p.Label == PaneTitle {
-			continue
-		}
 		if p.Focused {
 			return p.PaneID, nil
 		}
-		if found == "" {
-			found = p.PaneID
-		}
 	}
-	if found == "" {
-		return "", fmt.Errorf("tab %s has no pane", k.TabID)
+	return panes[0].PaneID, nil
+}
+
+// usersPanes are the tab's panes other than the memo pane the state names. They are told apart by the
+// state, not by the label: a shell a memo pane left keeps the memo's label after the state stops naming it.
+func (c Controller) usersPanes(k memo.Key, memoPane string) ([]herdr.Pane, error) {
+	panes, err := c.Client.Panes(k.WorkspaceID)
+	if err != nil {
+		return nil, err
 	}
-	return found, nil
+	return slices.DeleteFunc(panes, func(p herdr.Pane) bool { return p.TabID != k.TabID || p.PaneID == memoPane }), nil
 }

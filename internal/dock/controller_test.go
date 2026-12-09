@@ -356,31 +356,94 @@ func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 	}
 }
 
-// A user who works on in the shell left from the memo pane, and splits it, must not lose it to the next
-// command as the memo's leftover.
-func TestALeftoverShellThatIsTheLastPaneOfTheTabStaysAsTheUsersPane(t *testing.T) {
-	for _, cmd := range []Command{Hide, Toggle, Show, Edit, Restore} {
-		for _, next := range []Command{Show, Toggle} {
-			t.Run(string(cmd)+" then "+string(next), func(t *testing.T) {
+// The shell the memo pane left after a restart cannot close as the last pane of its tab, so it stays and
+// the command goes on as if the memo were closed. Run with --tab, the command has no calling pane.
+func TestALeftoverShellThatIsTheLastPaneOfTheTabStaysAndTheCommandShowsTheMemoBesideIt(t *testing.T) {
+	cases := []struct {
+		cmd  Command
+		want after
+	}{
+		{Toggle, after{memoPanes: 1, leftoverShells: 1}},
+		{Show, after{memoPanes: 1, leftoverShells: 1}},
+		{Edit, after{memoPanes: 1, leftoverShells: 1, inMemo: true}},
+		{Hide, after{leftoverShells: 1}},
+		{Popup, after{leftoverShells: 1, popups: 1}},
+		{Restore, after{memoPanes: 1, leftoverShells: 1}},
+	}
+	for _, c := range cases {
+		for _, caller := range []string{oldMemo, ""} {
+			if c.cmd == Restore && caller != "" {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s from %q", c.cmd, caller), func(t *testing.T) {
 				srv, ctl, k := tabOfOnly(t, leftoverShell)
 				var err error
-				if cmd == Restore {
+				if c.cmd == Restore {
 					err = ctl.Startup("default")
 				} else {
-					err = ctl.Run(cmd, k, oldMemo)
+					err = ctl.Run(c.cmd, k, caller)
 				}
-				if err == nil || !strings.Contains(err.Error(), "last pane in the tab") {
-					t.Errorf("error %v, want one saying the shell is the last pane in the tab", err)
+				if err != nil {
+					t.Fatal(err)
 				}
-				srv.AddPane(herdrtest.Pane{ID: "w1:p4", Tab: tab, Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}})
-				if err := ctl.Run(next, k, oldMemo); err != nil {
-					t.Fatalf("%s after the shell was kept: %v", next, err)
-				}
-				if got := observe(t, srv, ctl, k); got.memoPanes != 1 || got.leftoverShells != 1 {
-					t.Errorf("got %+v, want the memo pane opened beside the kept shell", got)
+				if got := observe(t, srv, ctl, k); got != c.want {
+					t.Errorf("got %+v, want %+v", got, c.want)
 				}
 			})
 		}
+	}
+}
+
+// A user who works on in the kept shell, and splits it, must not lose it to a later command as the memo's
+// leftover.
+func TestAShellKeptAsTheLastPaneOfTheTabIsNotClosedByALaterCommand(t *testing.T) {
+	for _, first := range []Command{Hide, Toggle, Show, Edit, Popup, Restore} {
+		for _, next := range []Command{Hide, Toggle} {
+			t.Run(string(first)+" then "+string(next), func(t *testing.T) {
+				srv, ctl, k := tabOfOnly(t, leftoverShell)
+				var err error
+				if first == Restore {
+					err = ctl.Startup("default")
+				} else {
+					err = ctl.Run(first, k, oldMemo)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				srv.AddPane(herdrtest.Pane{ID: "w1:p4", Tab: tab, Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}})
+				if err := ctl.Run(next, k, oldMemo); err != nil {
+					t.Fatal(err)
+				}
+				if got := observe(t, srv, ctl, k); got.leftoverShells != 1 {
+					t.Errorf("got %+v, want the kept shell still open", got)
+				}
+			})
+		}
+	}
+}
+
+// A shell the memo pane left keeps the memo's label, but once the state no longer names it, it is one of
+// the user's panes: a command run with --tab opens the memo from it.
+func TestACommandRunWithTabUsesAShellTheMemoNoLongerOwnsAsTheUsersPane(t *testing.T) {
+	cases := map[Command]after{
+		Show:   {memoPanes: 1, leftoverShells: 1},
+		Toggle: {memoPanes: 1, leftoverShells: 1},
+		Edit:   {memoPanes: 1, leftoverShells: 1, inMemo: true},
+		Popup:  {leftoverShells: 1, popups: 1},
+	}
+	for cmd, want := range cases {
+		t.Run(string(cmd), func(t *testing.T) {
+			srv, ctl, k := tabOfOnly(t, leftoverShell)
+			if err := ctl.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID, st.ReturnPane = "", "" }); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctl.Run(cmd, k, ""); err != nil {
+				t.Fatal(err)
+			}
+			if got := observe(t, srv, ctl, k); got != want {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
 	}
 }
 

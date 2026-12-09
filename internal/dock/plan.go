@@ -25,6 +25,9 @@ const (
 	Leftover
 	// OpenFocused is Open with the command run from the memo pane, which has the keyboard.
 	OpenFocused
+	// KeptLeftover is a Leftover that is the last pane of its tab. Closing it would close the tab, and the
+	// memo with it, so it stays as one of the user's panes and the state no longer names it.
+	KeptLeftover
 )
 
 type Step int
@@ -45,12 +48,12 @@ const (
 )
 
 var plans = map[Command]map[Observed][]Step{
-	Toggle:  {Closed: {OpenMemo}, Open: {CloseMemo}, OpenFocused: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}},
-	Show:    {Closed: {OpenMemo}, Open: {}, OpenFocused: {}, Leftover: {CloseLeftover, OpenMemo}},
-	Hide:    {Closed: {}, Open: {CloseMemo}, OpenFocused: {CloseMemo}, Leftover: {CloseLeftover}},
-	Edit:    {Closed: {OpenMemoFocused}, Open: {FocusMemo}, OpenFocused: {LeaveMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
-	Popup:   {Closed: {OpenPopup}, Open: {OpenPopup}, OpenFocused: {OpenPopup}, Leftover: {OpenPopup}},
-	Restore: {Closed: {}, Open: {}, OpenFocused: {}, Leftover: {CloseLeftover, ReopenMemo}},
+	Toggle:  {Closed: {OpenMemo}, Open: {CloseMemo}, OpenFocused: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}, KeptLeftover: {OpenMemo}},
+	Show:    {Closed: {OpenMemo}, Open: {}, OpenFocused: {}, Leftover: {CloseLeftover, OpenMemo}, KeptLeftover: {OpenMemo}},
+	Hide:    {Closed: {}, Open: {CloseMemo}, OpenFocused: {CloseMemo}, Leftover: {CloseLeftover}, KeptLeftover: {}},
+	Edit:    {Closed: {OpenMemoFocused}, Open: {FocusMemo}, OpenFocused: {LeaveMemo}, Leftover: {CloseLeftover, OpenMemoFocused}, KeptLeftover: {OpenMemoFocused}},
+	Popup:   {Closed: {OpenPopup}, Open: {OpenPopup}, OpenFocused: {OpenPopup}, Leftover: {OpenPopup}, KeptLeftover: {OpenPopup}},
+	Restore: {Closed: {}, Open: {}, OpenFocused: {}, Leftover: {CloseLeftover, ReopenMemo}, KeptLeftover: {ReopenMemo}},
 }
 
 func Plan(cmd Command, now Observed) []Step { return plans[cmd][now] }
