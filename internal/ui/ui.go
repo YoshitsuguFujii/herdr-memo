@@ -176,11 +176,20 @@ func (s *Screen) handle(ev tcell.Event) {
 			s.collect(ev)
 			return
 		}
+		// Split before the popup's keys are matched, so that the toggle key typed right after Esc closes
+		// the popup. A key with Alt that a binding takes is that binding's.
+		if s.escTyped(ev) && (s.PopupKeys == nil || !s.PopupKeys.Takes(keys.FromEvent(ev))) {
+			if s.pressKey(tcell.NewEventKey(tcell.KeyEscape, 0, tcell.ModNone)) {
+				return
+			}
+			ev = withoutAlt(ev)
+		}
 		s.pressKey(ev)
 	}
 }
 
-func (s *Screen) pressKey(ev *tcell.EventKey) {
+// pressKey reports whether the key left the memo.
+func (s *Screen) pressKey(ev *tcell.EventKey) bool {
 	if s.PopupKeys != nil {
 		m := s.PopupKeys.Feed(keys.FromEvent(ev))
 		if m.Release {
@@ -192,46 +201,50 @@ func (s *Screen) pressKey(ev *tcell.EventKey) {
 		switch m.Result {
 		case keys.Partial:
 			s.held = append(s.held, ev)
-			return
+			return false
 		case keys.Matched:
 			s.held = nil
 			// The memo is shown already.
-			if m.Action != dock.ActionID(dock.Show) {
-				s.finishEditing()
-			}
-			return
+			return m.Action != dock.ActionID(dock.Show) && s.finishEditing()
 		}
 	}
-	s.editKey(ev)
+	return s.editKey(ev)
 }
 
-func (s *Screen) editKey(ev *tcell.EventKey) {
-	// The terminal reports Esc with a key typed right after it as that key with Alt; Enter comes as Ctrl+M,
-	// which, like Enter, does nothing in normal mode.
-	// A key after the Esc that leaves the memo has no pane to go to, and is dropped.
-	if s.Vim != nil && ev.Modifiers()&tcell.ModAlt != 0 {
+// The terminal reports Esc with a key typed right after it as that key with Alt; Enter comes as Ctrl+M,
+// which, like Enter, does nothing in normal mode.
+func (s *Screen) escTyped(ev *tcell.EventKey) bool {
+	return s.Vim != nil && ev.Modifiers()&tcell.ModAlt != 0
+}
+
+func withoutAlt(ev *tcell.EventKey) *tcell.EventKey {
+	return tcell.NewEventKey(ev.Key(), ev.Rune(), ev.Modifiers()&^tcell.ModAlt)
+}
+
+// editKey reports whether the key left the memo. A key after the Esc that leaves the memo has no pane to
+// go to, and is dropped.
+func (s *Screen) editKey(ev *tcell.EventKey) bool {
+	if s.escTyped(ev) {
 		if s.escape() {
-			return
+			return true
 		}
-		ev = tcell.NewEventKey(ev.Key(), ev.Rune(), ev.Modifiers()&^tcell.ModAlt)
+		ev = withoutAlt(ev)
 	}
 	if ev.Key() == tcell.KeyEscape {
-		s.escape()
-		return
+		return s.escape()
 	}
 	if s.typeKey(ev) {
 		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
+	return false
 }
 
-// escape reports whether Esc tried to leave the memo.
-func (s *Screen) escape() (leaving bool) {
+func (s *Screen) escape() (left bool) {
 	if s.Vim != nil && !s.Vim.Escape(s.buf) {
 		return false
 	}
-	s.finishEditing()
-	return true
+	return s.finishEditing()
 }
 
 // typeKey reports whether the key changed the text.
@@ -376,19 +389,21 @@ func (s *Screen) saveBeforeExit() error {
 }
 
 // A popup that cannot save its memo stays open on the first close, so the bottom row can say so.
-func (s *Screen) finishEditing() {
+func (s *Screen) finishEditing() (left bool) {
 	s.saver.Flush()
 	if s.Placement == Popup {
 		if s.saver.Failed() != nil && !s.closeAgain {
 			s.notice, s.closeAgain = "Close again to keep a copy beside the memo", true
-			return
+			return false
 		}
 		s.quitting = true
-		return
+		return true
 	}
 	if err := dock.ReturnFocus(s.Client, s.Key.TabID, s.PaneID, s.Store.LoadState(s.Key).ReturnPane); err != nil {
 		s.notice = cause(err) + "; could not leave the memo"
+		return false
 	}
+	return true
 }
 
 // cause is the innermost error: the outer ones only name the request, and would push the reason past

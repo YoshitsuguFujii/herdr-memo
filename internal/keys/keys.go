@@ -236,6 +236,12 @@ func (m *Matcher) Feed(k Key) Match {
 	return Match{Result: r, Action: action, Release: true}
 }
 
+// Takes reports whether Feed would hold k back or match it, without feeding it.
+func (m *Matcher) Takes(k Key) bool {
+	peek := Matcher{bindings: m.bindings, typed: slices.Clone(m.typed)}
+	return peek.Feed(k).Result != NoMatch
+}
+
 func (m *Matcher) match() (Result, string) {
 	partial := false
 	for _, b := range m.bindings {

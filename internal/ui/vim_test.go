@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -345,5 +347,52 @@ func TestUndoStillWorksAfterAClearFromOutsideThatTheTypedTextOverwrote(t *testin
 	settle(s)
 	if got := onDisk(t, store, k); got != "ab" {
 		t.Fatalf("memo = %q, want the x taken back", got)
+	}
+}
+
+// Esc typed right before the toggle key arrives with it as one key with Alt; the popup still closes.
+func TestWithVimKeysThePopupClosesOnTheToggleKeyTypedRightAfterEsc(t *testing.T) {
+	s, store, k := popupWithKeys(t, "memo")
+	s.Vim = editor.NewVim()
+	typeInto(s, "ityped")
+	typeFast(s, "\x1b\x02")
+	typeInto(s, "m")
+	if !s.quitting {
+		t.Fatal("the toggle key typed right after Esc did not close the popup")
+	}
+	if got := onDisk(t, store, k); got != "typedmemo" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+func TestWithVimKeysABindingWithAltClosesThePopup(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	bindings := "[[keys.command]]\nkey = \"alt+m\"\ntype = \"plugin_action\"\ncommand = \"herdr-memo.toggle\"\n"
+	if err := os.WriteFile(cfg, []byte(bindings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.PopupKeys = NewPopupKeys(cfg)
+	typeInto(s, "ityped")
+	escThen(s, 'm')
+	if !s.quitting {
+		t.Fatal("alt+m did not close the popup")
+	}
+	if got := onDisk(t, store, k); got != "typedmemo" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+// The memo keeps the keyboard when Esc cannot leave it, so the key typed right after Esc is the memo's.
+func TestWithVimKeysAKeyTypedRightAfterAnEscThatCouldNotLeaveTheMemoRunsInIt(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	s.Placement, s.PaneID = Docked, "w1:p2"
+	s.Client = herdr.Client{SocketPath: "/absent-herdr.sock"}
+	escThen(s, 'x')
+	settle(s)
+	if got := onDisk(t, store, k); got != "emo" {
+		t.Fatalf("memo = %q, want the x to delete the m", got)
 	}
 }
