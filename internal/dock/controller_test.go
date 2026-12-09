@@ -423,7 +423,7 @@ func TestAShellKeptAsTheLastPaneOfTheTabIsNotClosedByALaterCommand(t *testing.T)
 
 // A program without argv in the kept shell must not stop the next command: once kept, the shell is one
 // of the user's panes, and what runs in it says nothing about the memo.
-func TestAShellKeptAsTheLastPaneOfTheTabDoesNotStopLaterCommandsWhateverRunsInIt(t *testing.T) {
+func TestAShellKeptAsTheLastPaneOfTheTabDoesNotStopLaterCommandsWhenAProgramWithoutArgvRunsInIt(t *testing.T) {
 	srv, ctl, k := tabOfOnly(t, leftoverShell)
 	if err := ctl.Run(Hide, k, ""); err != nil {
 		t.Fatal(err)

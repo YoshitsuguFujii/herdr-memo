@@ -184,7 +184,6 @@ func (a *app) reloadConfig() error {
 	return fmt.Errorf("herdr server reload-config: %s", output)
 }
 
-// A diagnostic that is not text is shown as the JSON Herdr gave.
 func (r reloadAnswer) diagnostics() []string {
 	out := make([]string, len(r.Result.Diagnostics))
 	for i, raw := range r.Result.Diagnostics {
