@@ -47,8 +47,11 @@ func (a *app) addKeyBindings() error {
 	if backup != "" {
 		fmt.Fprintf(a.stdout, "Backup: %s\n", backup)
 	}
+	if err := a.reloadConfig(); err != nil {
+		return fmt.Errorf("%w; the keys are in %s already: run herdr server reload-config to use them", err, path)
+	}
 	fmt.Fprintf(a.stdout, "To change a key, edit %s and run herdr server reload-config.\n", path)
-	return a.reloadConfig()
+	return nil
 }
 
 func bindingsToAdd(bound keys.Bound) (block string, added, skipped []string) {
@@ -120,6 +123,18 @@ func writeNew(path string, data []byte, mode fs.FileMode) error {
 	return errors.Join(err, f.Close())
 }
 
+// reloadAnswer is what herdr server reload-config prints: on stdout when it ran, on stderr when it did
+// not, and on either side of lines that are not the answer.
+type reloadAnswer struct {
+	Result struct {
+		Status      string   `json:"status"`
+		Diagnostics []string `json:"diagnostics"`
+	} `json:"result"`
+	Error struct {
+		Code string `json:"code"`
+	} `json:"error"`
+}
+
 func (a *app) reloadConfig() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -127,23 +142,29 @@ func (a *app) reloadConfig() error {
 	cmd := exec.CommandContext(ctx, a.env.BinPath, "server", "reload-config")
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	runErr := cmd.Run()
-	var answer struct {
-		Result struct {
-			Diagnostics []string `json:"diagnostics"`
-		} `json:"result"`
-		Error struct {
-			Code string `json:"code"`
-		} `json:"error"`
-	}
-	_ = json.Unmarshal(bytes.TrimSpace(append(stdout.Bytes(), stderr.Bytes()...)), &answer)
+	answer := readReloadAnswer(stdout.String() + "\n" + stderr.String())
 	switch {
 	case answer.Error.Code == "server_not_running":
 		fmt.Fprintln(a.stdout, "Herdr is not running; the keys work the next time it starts.")
 		return nil
-	case runErr != nil:
-		return fmt.Errorf("herdr server reload-config: %v: %s", runErr, strings.TrimSpace(stderr.String()+stdout.String()))
+	case runErr == nil && answer.Result.Status != "failed":
+		fmt.Fprintln(a.stdout, "Herdr reloaded its config.")
+		printList(a, "Herdr reported:", answer.Result.Diagnostics)
+		return nil
 	}
-	fmt.Fprintln(a.stdout, "Herdr reloaded its config.")
-	printList(a, "Herdr reported:", answer.Result.Diagnostics)
-	return nil
+	output := strings.TrimSpace(stderr.String() + stdout.String())
+	if runErr != nil {
+		return fmt.Errorf("herdr server reload-config: %v: %s", runErr, output)
+	}
+	return fmt.Errorf("herdr server reload-config: %s", output)
+}
+
+func readReloadAnswer(output string) reloadAnswer {
+	for _, line := range strings.Split(output, "\n") {
+		var answer reloadAnswer
+		if json.Unmarshal([]byte(line), &answer) == nil && (answer.Error.Code != "" || answer.Result.Status != "") {
+			return answer
+		}
+	}
+	return reloadAnswer{}
 }

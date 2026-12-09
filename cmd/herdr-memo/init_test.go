@@ -23,7 +23,8 @@ type initHarness struct {
 }
 
 // newInitHarness points XDG_CONFIG_HOME at a temporary folder and herdr at a script that records its
-// arguments and answers reload-config with answer on stderr and the exit code.
+// arguments and answers reload-config with answer and the exit code. As Herdr does, the answer goes to
+// stdout on success and to stderr on failure.
 func newInitHarness(t *testing.T, answer string, exitCode int) initHarness {
 	t.Helper()
 	dir := t.TempDir()
@@ -35,7 +36,11 @@ func newInitHarness(t *testing.T, answer string, exitCode int) initHarness {
 	t.Setenv("HOME", dir)
 	calls := filepath.Join(dir, "herdr-calls")
 	bin := filepath.Join(dir, "herdr")
-	script := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> '%s'\nprintf '%%s\\n' '%s' >&2\nexit %d\n", calls, answer, exitCode)
+	to := ""
+	if exitCode != 0 {
+		to = " >&2"
+	}
+	script := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> '%s'\nprintf '%%s\\n' '%s'%s\nexit %d\n", calls, answer, to, exitCode)
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -143,6 +148,9 @@ func TestInitAppendsTheThreeBindingsAfterTheUntouchedConfigBacksItUpAndReloadsHe
 	if calls := h.herdrCalls(); calls != "server reload-config\n" {
 		t.Fatalf("herdr calls = %q", calls)
 	}
+	if reloaded, tip := strings.Index(out, "reloaded"), strings.Index(out, "To change a key"); reloaded < 0 || tip < reloaded {
+		t.Fatalf("output should say Herdr reloaded before how to change a key:\n%s", out)
+	}
 }
 
 func TestInitRunTwiceAddsNothingTheSecondTime(t *testing.T) {
@@ -229,10 +237,42 @@ func TestInitWithHerdrNotRunningWritesTheConfigAndSaysSo(t *testing.T) {
 	}
 }
 
-func TestInitFailsWhenReloadConfigFailsForAnotherReason(t *testing.T) {
-	h := newInitHarness(t, `{"id":"x","error":{"code":"internal","message":"boom"}}`, 1)
-	if code := h.run(t, "init"); code != 1 || !strings.Contains(h.stderr.String(), "boom") {
-		t.Fatalf("exit %d, stderr %q", code, h.stderr)
+func TestInitWithHerdrNotRunningSaysSoEvenWithOtherLinesOnStderr(t *testing.T) {
+	h := newInitHarness(t, "herdr: warning: something unrelated\n"+notRunning, 1)
+	if code := h.run(t, "init"); code != 0 {
+		t.Fatalf("init exit %d: %s", code, h.stderr)
+	}
+	if out := h.stdout.String(); !strings.Contains(out, "not running") {
+		t.Fatalf("output = %q", out)
+	}
+}
+
+func TestInitFailsWhenReloadConfigFailsForAnotherReasonAndSaysTheConfigIsWritten(t *testing.T) {
+	answers := map[string]struct {
+		answer   string
+		exitCode int
+		reason   string
+	}{
+		"an error":         {`{"id":"x","error":{"code":"internal","message":"boom"}}`, 1, "boom"},
+		"a failed reload":  {`{"id":"x","result":{"diagnostics":["config parse error"],"status":"failed"}}`, 0, "config parse error"},
+		"no answer at all": {"", 1, "exit status 1"},
+	}
+	for name, c := range answers {
+		t.Run(name, func(t *testing.T) {
+			h := newInitHarness(t, c.answer, c.exitCode)
+			code := h.run(t, "init")
+			if code != 1 {
+				t.Fatalf("exit %d, stderr %q", code, h.stderr)
+			}
+			for _, part := range []string{c.reason, h.config, "run herdr server reload-config"} {
+				if !strings.Contains(h.stderr.String(), part) {
+					t.Fatalf("stderr %q does not say %q", h.stderr, part)
+				}
+			}
+			if got := commandsIn(t, h.readConfig(t)); len(got) != 3 {
+				t.Fatalf("commands = %q", got)
+			}
+		})
 	}
 }
 
