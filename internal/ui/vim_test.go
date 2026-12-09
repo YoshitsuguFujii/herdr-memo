@@ -218,3 +218,45 @@ func TestWithoutVimKeysTheKeysAreTextAndEscClosesThePopup(t *testing.T) {
 		t.Fatal("Esc did not close the popup")
 	}
 }
+
+// escThen types r right after Esc, fast enough that the terminal reports the two as r with Alt.
+func escThen(s *Screen, r rune) {
+	s.handle(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModAlt))
+}
+
+func TestWithVimKeysAKeyTypedRightAfterEscInInsertModeRunsInNormalMode(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "iAB")
+	escThen(s, 'x')
+	settle(s)
+	if got := onDisk(t, store, k); got != "Amemo" {
+		t.Fatalf("memo = %q, want the x to delete the B the cursor went back to", got)
+	}
+	if s.Vim.Mode() != editor.Normal {
+		t.Fatal("still in insert mode")
+	}
+}
+
+func TestWithVimKeysAKeyTypedRightAfterTheEscThatLeavesTheMemoIsDropped(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	escThen(s, 'x')
+	settle(s)
+	if !s.quitting {
+		t.Fatal("Esc in normal mode did not close the popup")
+	}
+	if got := onDisk(t, store, k); got != "memo" {
+		t.Fatalf("memo = %q, want the x dropped", got)
+	}
+}
+
+func TestWithoutVimKeysAKeyWithAltIsTyped(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openScreen(t, store, k, 40, 10)
+	escThen(s, 'x')
+	settle(s)
+	if got := onDisk(t, store, k); got != "xmemo" || s.quitting {
+		t.Fatalf("memo = %q, closed = %v", got, s.quitting)
+	}
+}

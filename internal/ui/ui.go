@@ -202,6 +202,14 @@ func (s *Screen) handle(ev tcell.Event) {
 }
 
 func (s *Screen) editKey(ev *tcell.EventKey) {
+	// The terminal reports Esc with a key typed right after it as that key with Alt.
+	// A key after the Esc that leaves the memo has no pane to go to, and is dropped.
+	if s.Vim != nil && ev.Key() == tcell.KeyRune && ev.Modifiers() == tcell.ModAlt {
+		if s.escape() {
+			return
+		}
+		ev = tcell.NewEventKey(tcell.KeyRune, ev.Rune(), tcell.ModNone)
+	}
 	if ev.Key() == tcell.KeyEscape {
 		s.escape()
 		return
