@@ -43,9 +43,10 @@ type Screen struct {
 	top     int
 	pasting bool
 	// pasted collects a bracketed paste, inserted and saved once when it ends.
-	pasted strings.Builder
-	areaW  int
-	rectW  int
+	pasted    strings.Builder
+	pasteSeen time.Time
+	areaW     int
+	rectW     int
 	// beside is the split between the memo and its left neighbor when the width was last read.
 	beside   herdr.Split
 	quitting bool
@@ -109,12 +110,15 @@ func (s *Screen) loop() error {
 		select {
 		case <-hangup:
 			return nil
-		case ev := <-events:
+		case ev, ok := <-events:
+			if !ok {
+				return nil
+			}
 			s.handle(ev)
 		case <-s.saver.News():
 			s.sync()
-		case <-poll.C:
-			s.saver.Poll()
+		case now := <-poll.C:
+			s.tick(now)
 		}
 		if !s.quitting && !s.pasting {
 			s.draw()
@@ -130,17 +134,16 @@ func (s *Screen) handle(ev tcell.Event) {
 		if s.Placement == Docked {
 			s.followResize()
 		}
+	case *tcell.EventError:
+		s.quitting = true
 	case *tcell.EventPaste:
-		s.pasting = ev.Start()
-		if !s.pasting && s.pasted.Len() > 0 {
-			s.buf.Insert(s.pasted.String())
-			s.saver.Save(s.buf.String())
-		}
-		s.pasted.Reset()
+		s.endPaste()
+		s.pasting, s.pasteSeen = ev.Start(), ev.When()
 	case *tcell.EventKey:
 		closeAgain := s.closeAgain
 		s.notice, s.closeAgain = "", false
 		if s.pasting {
+			s.pasteSeen = ev.When()
 			s.collect(ev)
 			return
 		}
@@ -161,6 +164,24 @@ func (s *Screen) handle(ev tcell.Event) {
 			s.saver.Save(s.buf.String())
 		}
 	}
+}
+
+// tick runs every second. A paste whose end never arrived ends a second after its last input, so the
+// screen does not keep collecting keys as pasted text.
+func (s *Screen) tick(now time.Time) {
+	s.saver.Poll()
+	if s.pasting && now.Sub(s.pasteSeen) >= time.Second {
+		s.endPaste()
+	}
+}
+
+func (s *Screen) endPaste() {
+	s.pasting = false
+	if s.pasted.Len() > 0 {
+		s.buf.Insert(s.pasted.String())
+		s.saver.Save(s.buf.String())
+	}
+	s.pasted.Reset()
 }
 
 func (s *Screen) collect(ev *tcell.EventKey) {

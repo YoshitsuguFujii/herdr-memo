@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -264,5 +266,37 @@ func TestHeadingsAreBoldAndCheckedItemsDimAtAnyIndent(t *testing.T) {
 		if got != style {
 			t.Errorf("row %d %q: style %v, want %v", y, row(sim, y), got, style)
 		}
+	}
+}
+
+func TestAPasteWhoseEndNeverArrivesEndsASecondAfterItsLastInput(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openScreen(t, store, k, 40, 10)
+	start := time.Now()
+	s.handle(tcell.NewEventPaste(true))
+	typeInto(s, "pasted ")
+	s.tick(start.Add(time.Second - time.Millisecond))
+	press(s, tcell.KeyEscape) // still part of the paste
+	last := time.Now()
+	if s.quitting {
+		t.Fatal("the paste ended while it was still arriving")
+	}
+	s.tick(last.Add(time.Second))
+	press(s, tcell.KeyEscape)
+	if !s.quitting {
+		t.Fatal("Esc after the cut-off paste did not close the popup")
+	}
+	if got := onDisk(t, store, k); got != "pasted memo" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+// The terminal is gone, for example when Herdr closes the pane without a hangup.
+func TestTheScreenEndsWhenTheTerminalFails(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openScreen(t, store, k, 40, 10)
+	s.handle(tcell.NewEventError(errors.New("read /dev/tty: input/output error")))
+	if !s.quitting {
+		t.Fatal("the screen kept running without its terminal")
 	}
 }
