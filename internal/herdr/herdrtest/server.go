@@ -273,7 +273,7 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 		}
 		return map[string]any{"type": "ok"}, ""
 	case "tab.list":
-		var tabs []map[string]string
+		tabs := []map[string]string{}
 		for _, t := range s.tabs {
 			tabs = append(tabs, map[string]string{"tab_id": t})
 		}

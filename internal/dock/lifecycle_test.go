@@ -100,6 +100,9 @@ func TestStartupKeepsEveryMemoWhenTheTabListCannotBeRead(t *testing.T) {
 		"error answer":    fakeHerdr(t, `{"id":"herdr-memo","error":{"code":"internal","message":"busy"}}`),
 		"garbled answer":  fakeHerdr(t, `{"id":"herdr-memo","result":`),
 		"answer w/o list": fakeHerdr(t, `{"id":"herdr-memo"}`),
+		"result w/o tabs": fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list"}}`),
+		"null tabs":       fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list","tabs":null}}`),
+		"tab w/o id":      fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list","tabs":[{"tab_id":"w1:t1"},{}]}}`),
 	}
 	for name, socket := range cases {
 		t.Run(name, func(t *testing.T) {

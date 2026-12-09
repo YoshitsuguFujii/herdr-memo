@@ -233,18 +233,26 @@ func (c Client) FocusDirection(paneID, direction string) error {
 	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
 }
 
-// An error means the list is unknown, not empty.
+// An error means the list is unknown, not empty. An answer without the list, or with a tab without
+// an id, is unknown too: a caller deletes the memos of the tabs the list leaves out.
 func (c Client) TabIDs() ([]string, error) {
 	var r struct {
-		Tabs []struct {
+		// A pointer tells an answer without tabs, or with null, from an empty list.
+		Tabs *[]struct {
 			TabID string `json:"tab_id"`
 		} `json:"tabs"`
 	}
 	if err := c.call("tab.list", nil, &r); err != nil {
 		return nil, err
 	}
-	ids := make([]string, len(r.Tabs))
-	for i, t := range r.Tabs {
+	if r.Tabs == nil {
+		return nil, errors.New("tab.list answered without a tab list")
+	}
+	ids := make([]string, len(*r.Tabs))
+	for i, t := range *r.Tabs {
+		if t.TabID == "" {
+			return nil, errors.New("tab.list answered a tab without an id")
+		}
 		ids[i] = t.TabID
 	}
 	return ids, nil
