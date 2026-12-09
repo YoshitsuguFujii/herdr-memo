@@ -21,7 +21,7 @@ commands:
   toggle          open or close this tab's memo pane
   show            open this tab's memo pane
   hide            close this tab's memo pane
-  edit            open this tab's memo pane and type into it (Esc returns to your pane)
+  edit            open this tab's memo pane and type into it; from the memo pane, return to your pane as Esc does
   popup           show this tab's memo in a popup over the session (Esc closes it)
   append <text>   add text as a new line at the end of this tab's memo (after --, text may start with -)
   clear           empty this tab's memo

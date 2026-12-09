@@ -147,7 +147,6 @@ func TestACommandRunFromTheMemoPaneTreatsTheUsersPaneAsTheCaller(t *testing.T) {
 		before before
 		want   after
 	}{
-		{Edit, memoOpen, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
 		{Toggle, leftoverShell, after{memoPanes: 1}},
 		{Edit, leftoverShell, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
 		{Show, leftoverShell, after{memoPanes: 1}},
@@ -263,14 +262,27 @@ func TestTheMemoClosesAndThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
 	}
 }
 
-func TestEditFromTheMemoPaneKeepsThePaneEscReturnsTo(t *testing.T) {
-	srv, ctl, k := memoTab(t, stacked, "w1:p3")
-	srv.Focus(oldMemo)
-	if err := ctl.Run(Edit, k, oldMemo); err != nil {
-		t.Fatal(err)
-	}
-	if got := ctl.Store.LoadState(k).ReturnPane; got != "w1:p3" {
-		t.Fatalf("Esc returns to %q", got)
+// Pressed in the memo pane, the edit key acts as Esc does: the memo pane stays and the keyboard goes
+// back to the pane the memo was opened from, w1:p3 below the user's pane here, or with none recorded,
+// to the memo's left neighbor.
+func TestEditFromTheMemoPaneTakesTheKeyboardBackToThePaneItCameFrom(t *testing.T) {
+	for returnTo, want := range map[string]string{"w1:p3": "w1:p3", "": userPane} {
+		srv, ctl, k := tabWith(t, 120, memoOpen)
+		srv.Move(userPane, herdr.Rect{Width: 82, Height: 40})
+		srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: tab, Rect: herdr.Rect{Y: 40, Width: 120, Height: 10}})
+		if err := ctl.Store.UpdateState(k, func(st *memo.TabState) { st.ReturnPane = returnTo }); err != nil {
+			t.Fatal(err)
+		}
+		srv.Focus(oldMemo)
+		if err := ctl.Run(Edit, k, oldMemo); err != nil {
+			t.Fatalf("return to %q: %v", returnTo, err)
+		}
+		if got := srv.Focused(); got != want {
+			t.Errorf("return to %q: focus on %q, want %q", returnTo, got, want)
+		}
+		if got := observe(t, srv, ctl, k); got.memoPanes != 1 {
+			t.Errorf("return to %q: %d memo panes", returnTo, got.memoPanes)
+		}
 	}
 }
 

@@ -23,6 +23,8 @@ const (
 	Open
 	// A memo pane comes back from a restart as a plain shell; Herdr does not rerun pane commands.
 	Leftover
+	// OpenFocused is Open with the command run from the memo pane, which has the keyboard.
+	OpenFocused
 )
 
 type Step int
@@ -34,6 +36,8 @@ const (
 	OpenMemo
 	OpenMemoFocused
 	FocusMemo
+	// LeaveMemo moves the keyboard back to where it came from, as Esc in the memo pane does.
+	LeaveMemo
 	OpenPopup
 	// ReopenMemo opens the memo pane even when the tab looks too narrow: before a client attaches,
 	// Herdr lays tabs out at a default size, and a popup must not cover a session nobody sees yet.
@@ -41,12 +45,12 @@ const (
 )
 
 var plans = map[Command]map[Observed][]Step{
-	Toggle:  {Closed: {OpenMemo}, Open: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}},
-	Show:    {Closed: {OpenMemo}, Open: {}, Leftover: {CloseLeftover, OpenMemo}},
-	Hide:    {Closed: {}, Open: {CloseMemo}, Leftover: {CloseLeftover}},
-	Edit:    {Closed: {OpenMemoFocused}, Open: {FocusMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
-	Popup:   {Closed: {OpenPopup}, Open: {OpenPopup}, Leftover: {OpenPopup}},
-	Restore: {Closed: {}, Open: {}, Leftover: {CloseLeftover, ReopenMemo}},
+	Toggle:  {Closed: {OpenMemo}, Open: {CloseMemo}, OpenFocused: {CloseMemo}, Leftover: {CloseLeftover, OpenMemo}},
+	Show:    {Closed: {OpenMemo}, Open: {}, OpenFocused: {}, Leftover: {CloseLeftover, OpenMemo}},
+	Hide:    {Closed: {}, Open: {CloseMemo}, OpenFocused: {CloseMemo}, Leftover: {CloseLeftover}},
+	Edit:    {Closed: {OpenMemoFocused}, Open: {FocusMemo}, OpenFocused: {LeaveMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
+	Popup:   {Closed: {OpenPopup}, Open: {OpenPopup}, OpenFocused: {OpenPopup}, Leftover: {OpenPopup}},
+	Restore: {Closed: {}, Open: {}, OpenFocused: {}, Leftover: {CloseLeftover, ReopenMemo}},
 }
 
 func Plan(cmd Command, now Observed) []Step { return plans[cmd][now] }

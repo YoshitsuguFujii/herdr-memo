@@ -35,15 +35,15 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	if now == Closed {
 		st.PaneID, st.ReturnPane = "", ""
 	}
-	steps := Plan(cmd, now)
 	// The memo pane, or its leftover, has the keyboard when a key runs the command from there. It is
 	// neither where Esc should return to nor, once closed, a pane to open beside.
 	if callerPane != "" && callerPane == st.PaneID {
 		callerPane = ""
-		if slices.Equal(steps, []Step{FocusMemo}) {
-			callerPane = st.ReturnPane
+		if now == Open {
+			now = OpenFocused
 		}
 	}
+	steps := Plan(cmd, now)
 	if callerPane == "" && slices.ContainsFunc(steps, needsCaller) {
 		if callerPane, err = c.anyPaneOf(k); err != nil {
 			return err
@@ -78,6 +78,8 @@ func (c Controller) apply(steps []Step, k memo.Key, st *memo.TabState, callerPan
 			err = c.open(k, st, callerPane, false, true)
 		case OpenPopup:
 			err = c.openPopup(k, Cols(st.Cols))
+		case LeaveMemo:
+			err = ReturnFocus(c.Client, st.PaneID, st.ReturnPane)
 		case FocusMemo:
 			if err = c.Client.FocusPluginPane(st.PaneID); err == nil {
 				st.ReturnPane = callerPane
