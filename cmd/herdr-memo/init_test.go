@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	applied    = `{"id":"cli:server:reload-config","result":{"status":"applied","diagnostics":[]}}`
+	applied    = `{"id":"cli:server:reload-config","result":{"diagnostics":[],"status":"applied","type":"config_reload"}}`
 	notRunning = `{"id":"cli:server:reload-config","error":{"code":"server_not_running","message":"no herdr server is running"}}`
 )
 
