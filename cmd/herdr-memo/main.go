@@ -28,6 +28,7 @@ commands:
   list            list the memos of this Herdr session, and the copies of memos that could not be saved
   path            print the file path of this tab's memo
   purge [--yes]   delete every memo of every session (asks first unless --yes)
+  init            add herdr-memo's key bindings to Herdr's config.toml, skipping keys already in use
   help            show this help
 
 Without --tab, the command acts on the tab it runs in.
@@ -78,7 +79,7 @@ const anyText = -1
 var commands = map[string]takes{
 	"toggle": {tab: true}, "show": {tab: true}, "hide": {tab: true}, "edit": {tab: true}, "popup": {tab: true},
 	"append": {tab: true, args: anyText}, "clear": {tab: true}, "path": {tab: true},
-	"list": {}, "purge": {yes: true}, "ui": {args: 1}, "hook": {args: 1},
+	"list": {}, "purge": {yes: true}, "init": {}, "ui": {args: 1}, "hook": {args: 1},
 }
 
 // An option the command does not take is a positional argument: append adds "- [ ] task" as text.
@@ -152,6 +153,8 @@ func (a *app) dispatch(command string, inv invocation) error {
 		return a.list()
 	case "purge":
 		return a.purge(inv.yes)
+	case "init":
+		return a.addKeyBindings()
 	}
 	k, err := a.key(inv.tab)
 	if err != nil {

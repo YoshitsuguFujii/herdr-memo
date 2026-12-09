@@ -1,0 +1,261 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/BurntSushi/toml"
+
+	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/memo"
+)
+
+const notRunning = `{"id":"cli:server:reload-config","error":{"code":"server_not_running","message":"no herdr server is running"}}`
+
+type initHarness struct {
+	harness
+	config, calls string
+}
+
+// newInitHarness points XDG_CONFIG_HOME at a temporary folder and herdr at a script that records its
+// arguments and answers reload-config with answer on stderr and the exit code.
+func newInitHarness(t *testing.T, answer string, exitCode int) initHarness {
+	t.Helper()
+	dir := t.TempDir()
+	configHome := filepath.Join(dir, "config")
+	for _, name := range []string{"HERDR_CONFIG_PATH", "HERDR_SOCKET_PATH", "HERDR_SESSION"} {
+		t.Setenv(name, "")
+	}
+	t.Setenv("XDG_CONFIG_HOME", configHome)
+	t.Setenv("HOME", dir)
+	calls := filepath.Join(dir, "herdr-calls")
+	bin := filepath.Join(dir, "herdr")
+	script := fmt.Sprintf("#!/bin/sh\necho \"$@\" >> '%s'\nprintf '%%s\\n' '%s' >&2\nexit %d\n", calls, answer, exitCode)
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := herdr.ReadEnv(func(name string) string {
+		switch name {
+		case "XDG_CONFIG_HOME":
+			return configHome
+		case "HERDR_BIN_PATH":
+			return bin
+		case "HERDR_PLUGIN_STATE_DIR":
+			return filepath.Join(dir, "state")
+		}
+		return ""
+	})
+	h := harness{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+	h.app = &app{env: env, store: memo.Store{Root: env.StateDir}, client: herdr.Client{SocketPath: env.SocketPath},
+		stdin: strings.NewReader(""), stdout: h.stdout, stderr: h.stderr}
+	return initHarness{harness: h, config: filepath.Join(configHome, "herdr", "config.toml"), calls: calls}
+}
+
+func (h initHarness) writeConfig(t *testing.T, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(h.config), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(h.config, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (h initHarness) readConfig(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile(h.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func (h initHarness) herdrCalls() string {
+	raw, _ := os.ReadFile(h.calls)
+	return string(raw)
+}
+
+func (h initHarness) backups(t *testing.T) []string {
+	t.Helper()
+	found, err := filepath.Glob(h.config + ".herdr-memo-backup-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+// commandsIn lists the [[keys.command]] entries of a config.toml as "key type command".
+func commandsIn(t *testing.T, text string) []string {
+	t.Helper()
+	var cfg struct {
+		Keys struct {
+			Command []struct{ Key, Type, Command string } `toml:"command"`
+		} `toml:"keys"`
+	}
+	if _, err := toml.Decode(text, &cfg); err != nil {
+		t.Fatalf("config.toml is not valid TOML: %v\n%s", err, text)
+	}
+	var out []string
+	for _, c := range cfg.Keys.Command {
+		out = append(out, c.Key+" "+c.Type+" "+c.Command)
+	}
+	return out
+}
+
+func TestInitAppendsTheThreeBindingsAfterTheUntouchedConfigBacksItUpAndReloadsHerdr(t *testing.T) {
+	h := newInitHarness(t, `{"id":"cli:server:reload-config","result":{"status":"applied","diagnostics":[]}}`, 0)
+	before := "# my settings\nonboarding = false\n\n[keys]\nprefix = \"ctrl+t\" # comment kept"
+	h.writeConfig(t, before)
+
+	if code := h.run(t, "init"); code != 0 {
+		t.Fatalf("init exit %d: %s", code, h.stderr)
+	}
+	after := h.readConfig(t)
+	if !strings.HasPrefix(after, before+"\n") {
+		t.Fatalf("the config before init should stay as it was at the start:\n%s", after)
+	}
+	want := []string{
+		"prefix+m plugin_action herdr-memo.toggle",
+		"prefix+i plugin_action herdr-memo.edit",
+		"prefix+f plugin_action herdr-memo.popup",
+	}
+	if got := commandsIn(t, after); !slices.Equal(got, want) {
+		t.Fatalf("commands = %q, want %q", got, want)
+	}
+	backups := h.backups(t)
+	if len(backups) != 1 {
+		t.Fatalf("backups = %q", backups)
+	}
+	if saved, _ := os.ReadFile(backups[0]); string(saved) != before {
+		t.Fatalf("backup = %q, want the config before init", saved)
+	}
+	out := h.stdout.String()
+	for _, part := range []string{h.config, backups[0], "prefix+m", "prefix+i", "prefix+f"} {
+		if !strings.Contains(out, part) {
+			t.Fatalf("output does not show %q:\n%s", part, out)
+		}
+	}
+	if calls := h.herdrCalls(); calls != "server reload-config\n" {
+		t.Fatalf("herdr calls = %q", calls)
+	}
+}
+
+func TestInitRunTwiceAddsNothingTheSecondTime(t *testing.T) {
+	h := newInitHarness(t, `{"id":"x","result":{}}`, 0)
+	h.writeConfig(t, "onboarding = false\n")
+	h.run(t, "init")
+	first := h.readConfig(t)
+
+	if code := h.run(t, "init"); code != 0 {
+		t.Fatalf("second init exit %d: %s", code, h.stderr)
+	}
+	if second := h.readConfig(t); second != first {
+		t.Fatalf("second init changed the config:\n%s", second)
+	}
+	if backups := h.backups(t); len(backups) != 1 {
+		t.Fatalf("backups = %q, want only the first run's", backups)
+	}
+	if calls := h.herdrCalls(); calls != "server reload-config\n" {
+		t.Fatalf("herdr calls = %q, want the first run's reload only", calls)
+	}
+	if out := h.stdout.String(); !strings.Contains(out, "Nothing added") {
+		t.Fatalf("second init output = %q", out)
+	}
+}
+
+func TestInitSkipsAKeyInUseAndAnActionBoundToAnotherKeyAndSaysWhich(t *testing.T) {
+	h := newInitHarness(t, `{"id":"x","result":{}}`, 0)
+	h.writeConfig(t, `
+[[keys.command]]
+key = "prefix+i"
+type = "shell"
+command = "lazygit"
+
+[[keys.command]]
+key = "prefix+t"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+`)
+	if code := h.run(t, "init"); code != 0 {
+		t.Fatalf("init exit %d: %s", code, h.stderr)
+	}
+	want := []string{
+		"prefix+i shell lazygit",
+		"prefix+t plugin_action herdr-memo.toggle",
+		"prefix+f plugin_action herdr-memo.popup",
+	}
+	if got := commandsIn(t, h.readConfig(t)); !slices.Equal(got, want) {
+		t.Fatalf("commands = %q, want %q", got, want)
+	}
+	out := h.stdout.String()
+	for _, part := range []string{"prefix+i is used by", "lazygit", "herdr-memo.toggle: already on prefix+t"} {
+		if !strings.Contains(out, part) {
+			t.Fatalf("output does not show %q:\n%s", part, out)
+		}
+	}
+}
+
+func TestInitCreatesAMissingConfigWithoutABackup(t *testing.T) {
+	h := newInitHarness(t, `{"id":"x","result":{}}`, 0)
+	if code := h.run(t, "init"); code != 0 {
+		t.Fatalf("init exit %d: %s", code, h.stderr)
+	}
+	if got := commandsIn(t, h.readConfig(t)); len(got) != 3 {
+		t.Fatalf("commands = %q", got)
+	}
+	if backups := h.backups(t); len(backups) != 0 {
+		t.Fatalf("backups = %q", backups)
+	}
+	if strings.Contains(h.stdout.String(), "Backup:") {
+		t.Fatalf("output = %q", h.stdout)
+	}
+}
+
+func TestInitWithHerdrNotRunningWritesTheConfigAndSaysSo(t *testing.T) {
+	h := newInitHarness(t, notRunning, 1)
+	if code := h.run(t, "init"); code != 0 {
+		t.Fatalf("init exit %d: %s", code, h.stderr)
+	}
+	if got := commandsIn(t, h.readConfig(t)); len(got) != 3 {
+		t.Fatalf("commands = %q", got)
+	}
+	if out := h.stdout.String(); !strings.Contains(out, "not running") {
+		t.Fatalf("output = %q", out)
+	}
+}
+
+func TestInitFailsWhenReloadConfigFailsForAnotherReason(t *testing.T) {
+	h := newInitHarness(t, `{"id":"x","error":{"code":"internal","message":"boom"}}`, 1)
+	if code := h.run(t, "init"); code != 1 || !strings.Contains(h.stderr.String(), "boom") {
+		t.Fatalf("exit %d, stderr %q", code, h.stderr)
+	}
+}
+
+func TestInitLeavesAConfigItCannotReadOrWouldBreakUnchanged(t *testing.T) {
+	for name, config := range map[string]string{
+		"not TOML":                        "[keys\n",
+		"keys.command as an inline array": "[keys]\ncommand = []\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newInitHarness(t, `{"id":"x","result":{}}`, 0)
+			h.writeConfig(t, config)
+			if code := h.run(t, "init"); code != 1 {
+				t.Fatalf("init exit %d", code)
+			}
+			if after := h.readConfig(t); after != config {
+				t.Fatalf("config changed to %q", after)
+			}
+			if backups := h.backups(t); len(backups) != 0 {
+				t.Fatalf("backups = %q", backups)
+			}
+			if calls := h.herdrCalls(); calls != "" {
+				t.Fatalf("herdr calls = %q", calls)
+			}
+		})
+	}
+}
