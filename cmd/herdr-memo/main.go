@@ -249,9 +249,7 @@ func (a *app) list() error {
 		body, err := a.store.Load(k)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", k.TabID, err))
-			continue
-		}
-		if modified := a.store.ModTime(k); !modified.IsZero() {
+		} else if modified := a.store.ModTime(k); !modified.IsZero() {
 			fmt.Fprintf(a.stdout, "%-10s %s  %s\n", k.TabID, modified.Format("2006-01-02 15:04"), firstLine(body))
 		}
 		copies, err := a.store.UnsavedCopies(k)

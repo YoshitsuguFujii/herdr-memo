@@ -335,6 +335,23 @@ func TestAMemoThatCannotBeReadDoesNotHideTheOthersFromList(t *testing.T) {
 	}
 }
 
+func TestListShowsTheUnsavedCopiesOfATabWhoseMemoCannotBeRead(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "unreadable")
+	k, _ := memo.KeyFor("default", "w1:t1")
+	path, err := h.app.store.Rescue(k, "unsaved text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unreadable(t, h, "w1:t1")
+	if code := h.run(t, "list"); code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	if out := strings.Join(strings.Fields(h.stdout.String()), " "); out != "w1:t1 unsaved copy "+path {
+		t.Errorf("list = %q", h.stdout)
+	}
+}
+
 func TestPurgeDeletesWhatItCanWhenOneTabCannotBeDeleted(t *testing.T) {
 	state := t.TempDir()
 	def := newHarness(t, state, "", "", false)
