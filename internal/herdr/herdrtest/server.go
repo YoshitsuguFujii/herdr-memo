@@ -31,17 +31,16 @@ var MemoArgv = [][]string{{"/plugins/herdr-memo/bin/herdr-memo", "ui", "dock"}}
 type Server struct {
 	Socket string
 
-	mu      sync.Mutex
-	panes   []Pane
-	tabs    []string
-	area    herdr.Rect
-	splits  []herdr.Split
-	focused string
-	popups  []herdr.PaneOpen
-	ratios  []float64
-	fail    map[string]string
-	next    int
-	// afterRatio, when set, gives the layout that a layout.set_split_ratio leaves.
+	mu         sync.Mutex
+	panes      []Pane
+	tabs       []string
+	area       herdr.Rect
+	splits     []herdr.Split
+	focused    string
+	popups     []herdr.PaneOpen
+	ratios     []float64
+	fail       map[string]string
+	next       int
 	afterRatio func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)
 }
 
@@ -113,7 +112,6 @@ func (s *Server) Fail(method, code string) {
 	s.fail[method] = code
 }
 
-// OnRatio sets the layout a layout.set_split_ratio call leaves behind.
 func (s *Server) OnRatio(after func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -132,14 +130,12 @@ func (s *Server) Focused() string {
 	return s.focused
 }
 
-// Popups lists the popups opened so far.
 func (s *Server) Popups() []herdr.PaneOpen {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]herdr.PaneOpen(nil), s.popups...)
 }
 
-// Ratios lists the ratios layout.set_split_ratio received.
 func (s *Server) Ratios() []float64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()

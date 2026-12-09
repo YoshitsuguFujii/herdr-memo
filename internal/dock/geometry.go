@@ -16,7 +16,6 @@ const (
 	minNeighbor = 40
 )
 
-// Cols is the memo's inner width: the remembered one, or DefaultCols when none is remembered.
 func Cols(remembered int) int {
 	if remembered <= 0 {
 		return DefaultCols
@@ -28,7 +27,7 @@ func Fits(targetWidth, cols int) bool {
 	return targetWidth-(cols+Chrome) >= minNeighbor
 }
 
-// The pane on the tab's right edge that shares rows with the focused pane, so the memo appears at
+// Of the panes on the tab's right edge, the one sharing rows with the focused pane puts the memo at
 // the right of what the user is looking at.
 func Target(l herdr.Layout, focused string) (paneID string, width int, ok bool) {
 	right := l.Area.X + l.Area.Width

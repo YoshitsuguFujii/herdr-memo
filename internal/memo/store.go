@@ -77,7 +77,6 @@ func (s Store) statePath(k Key) string {
 	return filepath.Join(s.Root, "tabs", k.Instance, k.stem()+".json")
 }
 
-// A missing memo is an empty body.
 func (s Store) Load(k Key) (string, error) {
 	data, err := os.ReadFile(s.MemoPath(k))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -194,7 +193,6 @@ func (s Store) AllKeys() ([]Key, error) {
 	return all, nil
 }
 
-// A missing or unreadable state is the zero state.
 func (s Store) LoadState(k Key) TabState {
 	var st TabState
 	data, err := os.ReadFile(s.statePath(k))
@@ -238,7 +236,6 @@ func (s Store) startPath(instance string) string {
 	return filepath.Join(s.Root, "tabs", instance, ".server-started")
 }
 
-// WrittenBefore reports whether the memo and the tab state of k, where they exist, last changed before t.
 func (s Store) WrittenBefore(k Key, t time.Time) bool {
 	for _, path := range []string{s.MemoPath(k), s.statePath(k)} {
 		if info, err := os.Stat(path); err == nil && !info.ModTime().Before(t) {

@@ -45,7 +45,6 @@ func (s *saver) Save(text string) {
 	s.poke(s.wake)
 }
 
-// Retry writes again text whose last write failed.
 func (s *saver) Retry() {
 	s.mu.Lock()
 	again := s.failed != nil && s.pending != nil
