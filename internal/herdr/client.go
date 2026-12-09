@@ -241,6 +241,11 @@ func (c Client) ClosePane(paneID string) error {
 	return c.call("pane.close", map[string]string{"pane_id": paneID}, nil)
 }
 
+// pane.rename without a label takes away the label the pane was given.
+func (c Client) ClearPaneLabel(paneID string) error {
+	return c.call("pane.rename", map[string]string{"pane_id": paneID}, nil)
+}
+
 func (c Client) FocusPluginPane(paneID string) error {
 	return c.call("plugin.pane.focus", map[string]string{"pane_id": paneID}, nil)
 }

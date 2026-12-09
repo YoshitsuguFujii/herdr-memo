@@ -26,7 +26,8 @@ const (
 	// OpenFocused is Open with the command run from the memo pane, which has the keyboard.
 	OpenFocused
 	// KeptLeftover is a Leftover that is the last pane of its tab. Closing it would close the tab, and the
-	// memo with it, so it stays as one of the user's panes and the state no longer names it.
+	// memo with it, so it stays as one of the user's panes: it loses the memo's label and the state no
+	// longer names it.
 	KeptLeftover
 )
 

@@ -49,6 +49,11 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 			return err
 		}
 		if last {
+			// Still labelled, the kept shell would be taken for a memo pane: searched for a running memo
+			// on every command, and closed as a leftover if a later memo pane's id comes back on it.
+			if err := c.Client.ClearPaneLabel(st.PaneID); err != nil {
+				return err
+			}
 			now, st.PaneID, st.ReturnPane = KeptLeftover, "", ""
 		}
 	}
@@ -278,7 +283,7 @@ func (c Controller) userPaneOf(k memo.Key, memoPane string) (string, error) {
 }
 
 // usersPanes are the tab's panes other than the memo pane the state names. They are told apart by the
-// state, not by the label: a shell a memo pane left keeps the memo's label after the state stops naming it.
+// state, not by the label: the shell left by a memo pane the state never named still has the memo's label.
 func (c Controller) usersPanes(k memo.Key, memoPane string) ([]herdr.Pane, error) {
 	panes, err := c.Client.Panes(k.WorkspaceID)
 	if err != nil {

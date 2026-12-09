@@ -87,6 +87,15 @@ func (s *Server) AddPane(p Pane) {
 	s.panes = append(s.panes, p)
 }
 
+// SetArgv changes the pane's foreground processes, as a program started in it would.
+func (s *Server) SetArgv(paneID string, argv [][]string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.find(paneID); i >= 0 {
+		s.panes[i].Argv = argv
+	}
+}
+
 // Move gives the pane a new rectangle, as a resize or a closed neighbor would.
 func (s *Server) Move(paneID string, r herdr.Rect) {
 	s.mu.Lock()
@@ -196,6 +205,7 @@ type params struct {
 	WorkspaceID string  `json:"workspace_id"`
 	Path        []bool  `json:"path"`
 	Ratio       float64 `json:"ratio"`
+	Label       string  `json:"label"`
 	herdr.PaneOpen
 }
 
@@ -270,6 +280,13 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 		}
 		s.remove(i)
 		return map[string]any{"type": "ok"}, ""
+	case "pane.rename":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		// Herdr takes a missing or blank label as one to clear.
+		s.panes[i].Label = strings.TrimSpace(p.Label)
+		return map[string]any{"type": "pane_info", "pane": s.info(s.panes[i])}, ""
 	case "plugin.pane.focus", "pane.focus":
 		if i < 0 {
 			return nil, "pane_not_found"

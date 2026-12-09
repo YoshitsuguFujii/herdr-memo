@@ -69,13 +69,12 @@ func observe(t *testing.T, srv *herdrtest.Server, c Controller, k memo.Key) afte
 	var a after
 	running, leftover := "", ""
 	for _, p := range srv.Panes() {
-		if p.Tab != tab || p.Label != PaneTitle {
-			continue
-		}
-		if p.Argv[0][0] == "/bin/bash" {
+		switch {
+		case p.Tab != tab:
+		case len(p.Argv) > 0 && len(p.Argv[0]) > 0 && p.Argv[0][0] == "/bin/bash":
 			a.leftoverShells++
 			leftover = p.ID
-		} else {
+		case p.Label == PaneTitle:
 			a.memoPanes++
 			running = p.ID
 		}
@@ -422,8 +421,60 @@ func TestAShellKeptAsTheLastPaneOfTheTabIsNotClosedByALaterCommand(t *testing.T)
 	}
 }
 
-// A shell the memo pane left keeps the memo's label, but once the state no longer names it, it is one of
-// the user's panes: a command run with --tab opens the memo from it.
+// A program without argv in the kept shell must not stop the next command: once kept, the shell is one
+// of the user's panes, and what runs in it says nothing about the memo.
+func TestAShellKeptAsTheLastPaneOfTheTabDoesNotStopLaterCommandsWhateverRunsInIt(t *testing.T) {
+	srv, ctl, k := tabOfOnly(t, leftoverShell)
+	if err := ctl.Run(Hide, k, ""); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetArgv(oldMemo, [][]string{{}})
+	if err := ctl.Run(Show, k, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := observe(t, srv, ctl, k); got.memoPanes != 1 {
+		t.Errorf("got %+v, want the memo shown", got)
+	}
+}
+
+// After a restart Herdr may give the kept shell the id of a memo pane opened later, and the state then
+// names the shell again. It is not that memo pane's leftover, so it is not closed.
+func TestAShellKeptAsTheLastPaneOfTheTabIsNotClosedWhenTheStateNamesItAgain(t *testing.T) {
+	for _, cmd := range []Command{Toggle, Show, Hide, Edit} {
+		t.Run(string(cmd), func(t *testing.T) {
+			srv, ctl, k := tabOfOnly(t, leftoverShell)
+			if err := ctl.Run(Hide, k, ""); err != nil {
+				t.Fatal(err)
+			}
+			srv.AddPane(herdrtest.Pane{ID: "w1:p4", Tab: tab, Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}})
+			if err := ctl.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID = oldMemo }); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctl.Run(cmd, k, "w1:p4"); err != nil {
+				t.Fatal(err)
+			}
+			if got := observe(t, srv, ctl, k); got.leftoverShells != 1 {
+				t.Errorf("got %+v, want the kept shell still open", got)
+			}
+		})
+	}
+}
+
+// The shell is kept only once it no longer carries the memo's label; until then it stays the memo's
+// leftover, and the next command tries again.
+func TestAShellWhoseMemoLabelCannotBeRemovedIsNotKept(t *testing.T) {
+	srv, ctl, k := tabOfOnly(t, leftoverShell)
+	srv.Fail("pane.rename", "internal")
+	if err := ctl.Run(Show, k, ""); err == nil {
+		t.Error("reported success with the shell still labelled as the memo")
+	}
+	if got := observe(t, srv, ctl, k); got.memoPanes != 0 || ctl.Store.LoadState(k).PaneID != oldMemo {
+		t.Errorf("got %+v and state %q, want nothing opened and the shell still recorded", got, ctl.Store.LoadState(k).PaneID)
+	}
+}
+
+// The shell left by a memo pane the state never named (its open got no answer) still has the memo's label,
+// but it is one of the user's panes: a command run with --tab opens the memo from it.
 func TestACommandRunWithTabUsesAShellTheMemoNoLongerOwnsAsTheUsersPane(t *testing.T) {
 	cases := map[Command]after{
 		Show:   {memoPanes: 1, leftoverShells: 1},
