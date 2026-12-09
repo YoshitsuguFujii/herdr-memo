@@ -162,7 +162,7 @@ func TestInitAppendsTheThreeBindingsAfterTheUntouchedConfigBacksItUpAndReloadsHe
 	}
 }
 
-func TestInitRunTwiceAddsNothingTheSecondTime(t *testing.T) {
+func TestInitRunTwiceAddsNothingButReloadsAgainTheSecondTime(t *testing.T) {
 	h := newInitHarness(t, applied, 0)
 	h.writeConfig(t, "onboarding = false\n")
 	h.run(t, "init")

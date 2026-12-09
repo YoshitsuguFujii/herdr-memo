@@ -105,7 +105,7 @@ func TestComingIntoTheMemoStartsNormalMode(t *testing.T) {
 	}
 }
 
-func TestTheBottomRowShowsInsertModeBeforeTheWarningAndIsKeptInNormalMode(t *testing.T) {
+func TestTheBottomRowShowsInsertModeBeforeTheWarningAndIsEmptyInNormalMode(t *testing.T) {
 	store, k := savedMemo(t, "1\n2\n3\n4\n5")
 	s, sim := openVimScreen(t, store, k, 60, 5)
 	if got := lastRow(s, sim); got != "" {

@@ -161,8 +161,8 @@ func (s *Screen) handle(ev tcell.Event) {
 	case *tcell.EventError:
 		s.quitting = true
 	case *tcell.EventFocus:
-		// Coming into the memo starts normal mode. Herdr also reports a focus when the terminal window
-		// itself comes back, which starts it as well.
+		// Herdr also reports a focus when the terminal window itself comes back, which starts normal mode
+		// as well.
 		if ev.Focused && s.Vim != nil {
 			s.Vim.Reset(s.buf)
 		}

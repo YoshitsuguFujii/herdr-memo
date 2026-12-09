@@ -40,8 +40,7 @@ func NewVim() *Vim { return &Vim{} }
 
 func (v *Vim) Mode() Mode { return v.mode }
 
-// normalKeys is every normal mode command but u, which Normal runs itself. Any other key not in it, or not
-// the start of a key in it, does nothing.
+// normalKeys is every normal mode command but u, which Normal runs itself.
 var normalKeys = map[string]func(v *Vim, b *Buffer, width int){
 	"h":  func(_ *Vim, b *Buffer, _ int) { b.toCol(max(b.cur.Col-1, 0)) },
 	"l":  func(_ *Vim, b *Buffer, _ int) { b.toCol(b.cur.Col + 1) },
@@ -113,7 +112,6 @@ func startsCommand(keys string) bool {
 	return false
 }
 
-// Escape reports whether Esc should leave the memo: only in normal mode with no command half typed.
 func (v *Vim) Escape(b *Buffer) (leave bool) {
 	switch {
 	case v.pending != "":

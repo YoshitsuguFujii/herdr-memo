@@ -358,7 +358,7 @@ func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 
 // The shell the memo pane left after a restart cannot close as the last pane of its tab, so it stays and
 // the command goes on as if the memo were closed. Run with --tab, the command has no calling pane.
-func TestALeftoverShellThatIsTheLastPaneOfTheTabStaysAndTheCommandShowsTheMemoBesideIt(t *testing.T) {
+func TestALeftoverShellThatIsTheLastPaneOfTheTabStaysAndTheCommandActsAsIfTheMemoWereClosed(t *testing.T) {
 	cases := []struct {
 		cmd  Command
 		want after
