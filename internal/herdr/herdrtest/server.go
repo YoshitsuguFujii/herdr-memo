@@ -1,0 +1,327 @@
+// Package herdrtest is a stand-in Herdr server for tests. It listens on a Unix socket, keeps a list of
+// panes and answers the socket API methods herdr-memo calls, so the real client code runs in tests.
+package herdrtest
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"herdr-memo/internal/herdr"
+)
+
+type Pane struct {
+	ID    string
+	Tab   string
+	Label string
+	// Argv lists the pane's foreground processes.
+	Argv [][]string
+	Rect herdr.Rect
+}
+
+// MemoArgv is the foreground process of a running memo pane.
+var MemoArgv = [][]string{{"/plugins/herdr-memo/bin/herdr-memo", "ui", "dock"}}
+
+type Server struct {
+	Socket string
+
+	mu      sync.Mutex
+	panes   []Pane
+	tabs    []string
+	area    herdr.Rect
+	splits  []herdr.Split
+	focused string
+	popups  []herdr.PaneOpen
+	ratios  []float64
+	fail    map[string]string
+	next    int
+	// afterRatio, when set, gives the layout that a layout.set_split_ratio leaves.
+	afterRatio func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)
+}
+
+func Start(t *testing.T) *Server {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "hm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	s := &Server{Socket: filepath.Join(dir, "herdr.sock"), fail: map[string]string{}, next: 100}
+	ln, err := net.Listen("unix", s.Socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go s.serve(conn)
+		}
+	}()
+	return s
+}
+
+func (s *Server) Client() herdr.Client { return herdr.Client{SocketPath: s.Socket} }
+
+// SetLayout sets the area and splits that pane.layout reports; panes report their own Rect.
+func (s *Server) SetLayout(area herdr.Rect, splits ...herdr.Split) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.area, s.splits = area, splits
+}
+
+func (s *Server) AddPane(p Pane) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.panes = append(s.panes, p)
+}
+
+func (s *Server) SetTabs(tabs ...string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tabs = tabs
+}
+
+func (s *Server) Focus(paneID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.focused = paneID
+}
+
+// Fail makes every later call of method answer with the error code.
+func (s *Server) Fail(method, code string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fail[method] = code
+}
+
+// OnRatio sets the layout a layout.set_split_ratio call leaves behind.
+func (s *Server) OnRatio(after func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.afterRatio = after
+}
+
+func (s *Server) Panes() []Pane {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Pane(nil), s.panes...)
+}
+
+func (s *Server) Focused() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.focused
+}
+
+// Popups lists the popups opened so far.
+func (s *Server) Popups() []herdr.PaneOpen {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]herdr.PaneOpen(nil), s.popups...)
+}
+
+// Ratios lists the ratios layout.set_split_ratio received.
+func (s *Server) Ratios() []float64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]float64(nil), s.ratios...)
+}
+
+func (s *Server) serve(conn net.Conn) {
+	defer conn.Close()
+	line, err := bufio.NewReader(conn).ReadBytes('\n')
+	if err != nil {
+		return
+	}
+	var req struct {
+		ID     string          `json:"id"`
+		Method string          `json:"method"`
+		Params json.RawMessage `json:"params"`
+	}
+	if err := json.Unmarshal(line, &req); err != nil {
+		return
+	}
+	result, code := s.answer(req.Method, req.Params)
+	resp := map[string]any{"id": req.ID}
+	if code != "" {
+		resp["error"] = map[string]string{"code": code, "message": req.Method + " failed"}
+	} else {
+		resp["result"] = result
+	}
+	data, _ := json.Marshal(resp)
+	_, _ = conn.Write(append(data, '\n'))
+}
+
+type params struct {
+	PaneID      string  `json:"pane_id"`
+	WorkspaceID string  `json:"workspace_id"`
+	Path        []bool  `json:"path"`
+	Ratio       float64 `json:"ratio"`
+	herdr.PaneOpen
+}
+
+func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if code := s.fail[method]; code != "" {
+		return nil, code
+	}
+	var p params
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return nil, "invalid_request"
+	}
+	i := s.find(p.PaneID)
+	switch method {
+	case "pane.get":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		return map[string]any{"pane": s.info(s.panes[i])}, ""
+	case "pane.list":
+		var out []map[string]any
+		for _, pane := range s.panes {
+			if workspaceOf(pane.Tab) == p.WorkspaceID {
+				out = append(out, s.info(pane))
+			}
+		}
+		return map[string]any{"panes": out}, ""
+	case "pane.layout":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		return map[string]any{"layout": s.layout(s.panes[i].Tab)}, ""
+	case "layout.set_split_ratio":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		s.ratios = append(s.ratios, p.Ratio)
+		if s.afterRatio != nil {
+			var panes []Pane
+			s.area, panes, s.splits = s.afterRatio(p.Ratio)
+			for _, moved := range panes {
+				if j := s.find(moved.ID); j >= 0 {
+					s.panes[j].Rect = moved.Rect
+				}
+			}
+		}
+		return map[string]any{"type": "layout_split_ratio_set"}, ""
+	case "pane.process_info":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		var fg []map[string]any
+		for _, argv := range s.panes[i].Argv {
+			fg = append(fg, map[string]any{"argv": argv})
+		}
+		return map[string]any{"process_info": map[string]any{"foreground_processes": fg}}, ""
+	case "plugin.pane.open":
+		return s.open(p.PaneOpen)
+	case "plugin.pane.close":
+		if i < 0 || !isMemo(s.panes[i]) {
+			return nil, "plugin_pane_not_found"
+		}
+		s.remove(i)
+		return map[string]any{"type": "ok"}, ""
+	case "pane.close":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		s.remove(i)
+		return map[string]any{"type": "ok"}, ""
+	case "plugin.pane.focus", "pane.focus":
+		if i < 0 {
+			return nil, "pane_not_found"
+		}
+		s.focused = p.PaneID
+		return map[string]any{"type": "ok"}, ""
+	case "pane.focus_direction":
+		return map[string]any{"type": "ok"}, ""
+	case "tab.list":
+		var tabs []map[string]string
+		for _, t := range s.tabs {
+			tabs = append(tabs, map[string]string{"tab_id": t})
+		}
+		return map[string]any{"tabs": tabs}, ""
+	}
+	return nil, "unknown_method"
+}
+
+func (s *Server) open(p herdr.PaneOpen) (any, string) {
+	if p.Placement == "popup" {
+		s.popups = append(s.popups, p)
+		return map[string]any{"plugin_pane": map[string]any{}}, ""
+	}
+	t := s.find(p.TargetPane)
+	if t < 0 {
+		return nil, "pane_not_found"
+	}
+	target := &s.panes[t]
+	half := target.Rect.Width / 2
+	memo := Pane{ID: fmt.Sprintf("%s:p%d", workspaceOf(target.Tab), s.next), Tab: target.Tab, Label: "herdr-memo", Argv: MemoArgv,
+		Rect: herdr.Rect{X: target.Rect.X + target.Rect.Width - half, Y: target.Rect.Y, Width: half, Height: target.Rect.Height}}
+	target.Rect.Width -= half
+	s.next++
+	s.panes = append(s.panes, memo)
+	if p.Focus {
+		s.focused = memo.ID
+	}
+	return map[string]any{"plugin_pane": map[string]any{"pane": map[string]string{"pane_id": memo.ID}}}, ""
+}
+
+func (s *Server) layout(tab string) herdr.Layout {
+	l := herdr.Layout{Area: s.area, Splits: s.splits}
+	for _, pane := range s.panes {
+		if pane.Tab == tab {
+			l.Panes = append(l.Panes, struct {
+				PaneID string     `json:"pane_id"`
+				Rect   herdr.Rect `json:"rect"`
+			}{pane.ID, pane.Rect})
+		}
+	}
+	return l
+}
+
+func (s *Server) info(p Pane) map[string]any {
+	return map[string]any{"pane_id": p.ID, "tab_id": p.Tab, "workspace_id": workspaceOf(p.Tab), "label": p.Label, "focused": p.ID == s.focused}
+}
+
+func (s *Server) find(id string) int {
+	for i, p := range s.panes {
+		if p.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func (s *Server) remove(i int) {
+	if s.panes[i].ID == s.focused {
+		s.focused = ""
+	}
+	s.panes = append(s.panes[:i], s.panes[i+1:]...)
+}
+
+// A memo pane whose process is gone (a leftover shell) is no longer a plugin pane to Herdr.
+func isMemo(p Pane) bool {
+	for _, argv := range p.Argv {
+		if len(argv) > 1 && strings.HasSuffix(argv[0], "herdr-memo") {
+			return true
+		}
+	}
+	return false
+}
+
+func workspaceOf(tab string) string {
+	ws, _, _ := strings.Cut(tab, ":")
+	return ws
+}

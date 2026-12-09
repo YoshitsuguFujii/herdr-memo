@@ -1,0 +1,137 @@
+package dock
+
+import (
+	"testing"
+
+	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/herdr/herdrtest"
+	"herdr-memo/internal/memo"
+)
+
+const (
+	tab      = "w1:t1"
+	userPane = "w1:p1"
+	oldMemo  = "w1:p2"
+)
+
+// Before is what the tab holds when the command runs.
+type before int
+
+const (
+	noMemo before = iota
+	memoOpen
+	leftoverShell
+)
+
+// tabWith builds a tab whose user pane is width columns wide, with the memo pane in the given state.
+func tabWith(t *testing.T, width int, b before) (*herdrtest.Server, Controller, memo.Key) {
+	t.Helper()
+	srv := herdrtest.Start(t)
+	srv.SetLayout(herdr.Rect{Width: width, Height: 40})
+	srv.SetTabs(tab)
+	srv.AddPane(herdrtest.Pane{ID: userPane, Tab: tab, Rect: herdr.Rect{Width: width, Height: 40}})
+	srv.Focus(userPane)
+	c := Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}}
+	k, err := memo.KeyFor("default", tab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b == noMemo {
+		return srv, c, k
+	}
+	argv := herdrtest.MemoArgv
+	if b == leftoverShell {
+		argv = [][]string{{"/bin/bash"}}
+	}
+	srv.AddPane(herdrtest.Pane{ID: oldMemo, Tab: tab, Label: PaneTitle, Argv: argv, Rect: herdr.Rect{X: width - 38, Width: 38, Height: 40}})
+	if err := c.Store.UpdateState(k, func(st *memo.TabState) { st.Visible, st.PaneID = true, oldMemo }); err != nil {
+		t.Fatal(err)
+	}
+	return srv, c, k
+}
+
+// after is what the user sees once the command has run.
+type after struct {
+	memoPanes int  // memo panes running in the tab
+	leftovers int  // leftover shells in the tab
+	popups    int  // popups opened
+	inMemo    bool // the keyboard is in the memo pane
+	// returnsToUser: Esc in the memo pane takes the keyboard back to the user's pane.
+	returnsToUser bool
+}
+
+func observe(t *testing.T, srv *herdrtest.Server, c Controller, k memo.Key) after {
+	t.Helper()
+	var a after
+	running, leftover := "", ""
+	for _, p := range srv.Panes() {
+		if p.Tab != tab || p.Label != PaneTitle {
+			continue
+		}
+		if p.Argv[0][0] == "/bin/bash" {
+			a.leftovers++
+			leftover = p.ID
+		} else {
+			a.memoPanes++
+			running = p.ID
+		}
+	}
+	a.popups = len(srv.Popups())
+	a.inMemo = running != "" && srv.Focused() == running
+	st := c.Store.LoadState(k)
+	// The next command finds the memo through the state: the running pane, or else a leftover to replace.
+	if st.PaneID != running && (running != "" || st.PaneID != "" && st.PaneID != leftover) {
+		t.Errorf("state points at pane %q, the running memo pane is %q", st.PaneID, running)
+	}
+	a.returnsToUser = st.ReturnPane == userPane
+	return a
+}
+
+func TestEachCommandLeavesTheTabWithTheMemoShownAsAsked(t *testing.T) {
+	cases := []struct {
+		cmd    Command
+		before before
+		want   after
+	}{
+		{Toggle, noMemo, after{memoPanes: 1}},
+		{Toggle, memoOpen, after{}},
+		{Toggle, leftoverShell, after{memoPanes: 1}},
+		{Show, noMemo, after{memoPanes: 1}},
+		{Show, memoOpen, after{memoPanes: 1}},
+		{Show, leftoverShell, after{memoPanes: 1}},
+		{Hide, noMemo, after{}},
+		{Hide, memoOpen, after{}},
+		{Hide, leftoverShell, after{}},
+		{Edit, noMemo, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
+		{Edit, memoOpen, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
+		{Edit, leftoverShell, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
+		{Popup, noMemo, after{popups: 1}},
+		{Popup, memoOpen, after{memoPanes: 1, popups: 1}},
+		{Popup, leftoverShell, after{leftovers: 1, popups: 1}},
+	}
+	names := []string{"no memo", "memo open", "leftover shell"}
+	for _, c := range cases {
+		t.Run(string(c.cmd)+" with "+names[c.before], func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, c.before)
+			if err := ctl.Run(c.cmd, k, userPane); err != nil {
+				t.Fatal(err)
+			}
+			if got := observe(t, srv, ctl, k); got != c.want {
+				t.Errorf("got %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestATabTooNarrowForThePaneShowsThePopupInstead(t *testing.T) {
+	// 77 columns leave the neighbor 39 beside a 38-column memo pane; 78 leave it 40.
+	for width, want := range map[int]after{77: {popups: 1}, 78: {memoPanes: 1}} {
+		srv, ctl, k := tabWith(t, width, noMemo)
+		if err := ctl.Run(Toggle, k, userPane); err != nil {
+			t.Fatal(err)
+		}
+		if got := observe(t, srv, ctl, k); got != want {
+			t.Errorf("width %d: got %+v, want %+v", width, got, want)
+		}
+	}
+}
