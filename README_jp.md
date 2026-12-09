@@ -22,13 +22,13 @@ herdr-memo は非公式の、コミュニティ製のプラグインです。Her
 ## インストール
 
 ```sh
-herdr plugin install <owner>/herdr-memo
+herdr plugin install YoshitsuguFujii/herdr-memo
 ```
 
 Herdr がリポジトリをクローンし、`go build` を実行します。手元にクローンしたものを使う場合は、次のようにします。
 
 ```sh
-git clone https://github.com/<owner>/herdr-memo
+git clone https://github.com/YoshitsuguFujii/herdr-memo
 cd herdr-memo
 go build -o bin/herdr-memo ./cmd/herdr-memo
 herdr plugin link .
@@ -46,21 +46,21 @@ command = "herdr-memo.toggle"
 description = "toggle memo"
 
 [[keys.command]]
-key = "prefix+e"
+key = "prefix+i"
 type = "plugin_action"
 command = "herdr-memo.edit"
 description = "edit memo"
 
 [[keys.command]]
-key = "prefix+o"
+key = "prefix+f"
 type = "plugin_action"
 command = "herdr-memo.popup"
 description = "memo popup"
 ```
 
-足したら `herdr server reload-config` を実行します。`prefix+e` と `prefix+o` は、Herdr の既定では `edit_scrollback` と `open_notification_target` のキーです。上の設定を足すと、これらのキーは herdr-memo の操作に変わります。既定の操作も使う場合は、`[keys]` でそれらを別のキーに割り当てるか、ここで別のキーを選んでください。
+足したら `herdr server reload-config` を実行します。どのキーも、Herdr の既定では使われていません。`m` は memo、`i` は insert（書き込む）、`f` は floating（浮かぶ窓）の頭文字です。
 
-`prefix+e` は、キーボードをメモのペインに移します。メモのペインが閉じていれば開きます。メモのペインでもう一度押すと、元のペインにキーボードを戻します。1 つのキーで行き来できます。
+`prefix+i` は、キーボードをメモのペインに移します。メモのペインが閉じていれば開きます。メモのペインでもう一度押すと、元のペインにキーボードを戻します。1 つのキーで行き来できます。
 
 | 操作 | 内容 |
 |---|---|

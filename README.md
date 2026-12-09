@@ -25,13 +25,13 @@ herdr-memo is an unofficial, community-made plugin. The Herdr project neither ma
 ## Install
 
 ```sh
-herdr plugin install <owner>/herdr-memo
+herdr plugin install YoshitsuguFujii/herdr-memo
 ```
 
 Herdr clones the repository and runs `go build`. To use a local checkout instead:
 
 ```sh
-git clone https://github.com/<owner>/herdr-memo
+git clone https://github.com/YoshitsuguFujii/herdr-memo
 cd herdr-memo
 go build -o bin/herdr-memo ./cmd/herdr-memo
 herdr plugin link .
@@ -49,23 +49,22 @@ command = "herdr-memo.toggle"
 description = "toggle memo"
 
 [[keys.command]]
-key = "prefix+e"
+key = "prefix+i"
 type = "plugin_action"
 command = "herdr-memo.edit"
 description = "edit memo"
 
 [[keys.command]]
-key = "prefix+o"
+key = "prefix+f"
 type = "plugin_action"
 command = "herdr-memo.popup"
 description = "memo popup"
 ```
 
-Then run `herdr server reload-config`. `prefix+e` and `prefix+o` are Herdr's default keys for
-`edit_scrollback` and `open_notification_target`; these bindings take their place. If you use those
-actions, bind them to other keys in `[keys]`, or choose other keys here.
+Then run `herdr server reload-config`. These keys are free in Herdr's default bindings. To remember
+them: `m` for memo, `i` for insert, `f` for floating.
 
-`prefix+e` moves the keyboard into the memo pane, opening it if it is closed. Pressed again in the
+`prefix+i` moves the keyboard into the memo pane, opening it if it is closed. Pressed again in the
 memo pane, it moves the keyboard back to the pane you came from, so one key goes back and forth.
 
 | Action | What it does |
