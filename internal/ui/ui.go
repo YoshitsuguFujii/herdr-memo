@@ -54,7 +54,7 @@ type Screen struct {
 	quitting bool
 	// notice is shown on the bottom row until the next key.
 	notice string
-	// closeAgain is set by a close the popup refused because the memo could not be saved.
+	// closeAgain is set by a close the popup refused because the memo could not be saved, until the text changes.
 	closeAgain bool
 }
 
@@ -142,8 +142,7 @@ func (s *Screen) handle(ev tcell.Event) {
 		s.endPaste()
 		s.pasting, s.pasteSeen = ev.Start(), ev.When()
 	case *tcell.EventKey:
-		closeAgain := s.closeAgain
-		s.notice, s.closeAgain = "", false
+		s.notice = ""
 		if s.pasting {
 			s.pasteSeen = ev.When()
 			s.collect(ev)
@@ -153,7 +152,7 @@ func (s *Screen) handle(ev tcell.Event) {
 			m := s.PopupKeys.Feed(keys.FromEvent(ev))
 			if m.Release {
 				for _, held := range s.held {
-					s.editKey(held, closeAgain)
+					s.editKey(held)
 				}
 				s.held = nil
 			}
@@ -165,21 +164,22 @@ func (s *Screen) handle(ev tcell.Event) {
 				s.held = nil
 				// The memo is shown already.
 				if m.Action != dock.ActionID(dock.Show) {
-					s.finishEditing(closeAgain)
+					s.finishEditing()
 				}
 				return
 			}
 		}
-		s.editKey(ev, closeAgain)
+		s.editKey(ev)
 	}
 }
 
-func (s *Screen) editKey(ev *tcell.EventKey, closeAgain bool) {
+func (s *Screen) editKey(ev *tcell.EventKey) {
 	if ev.Key() == tcell.KeyEscape {
-		s.finishEditing(closeAgain)
+		s.finishEditing()
 		return
 	}
 	if s.edit(ev) {
+		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
 }
@@ -202,6 +202,7 @@ func (s *Screen) endPaste() {
 	s.pasting = false
 	if s.pasted.Len() > 0 {
 		s.buf.Insert(s.pasted.String())
+		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
 	s.pasted.Reset()
@@ -293,10 +294,10 @@ func (s *Screen) saveBeforeExit() error {
 }
 
 // A popup that cannot save its memo stays open on the first close, so the bottom row can say so.
-func (s *Screen) finishEditing(closeAgain bool) {
+func (s *Screen) finishEditing() {
 	s.saver.Flush()
 	if s.Placement == Popup {
-		if s.saver.Failed() != nil && !closeAgain {
+		if s.saver.Failed() != nil && !s.closeAgain {
 			s.notice, s.closeAgain = "Close again to keep a copy beside the memo", true
 			return
 		}

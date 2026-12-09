@@ -357,3 +357,32 @@ func TestKeysHeldAsAPrefixGoToTheEditorWhenNoBindingFollows(t *testing.T) {
 		t.Fatalf("memo = %q", got)
 	}
 }
+
+func TestAPopupThatCannotSaveClosesOnTheSecondPressOfTheToggleKey(t *testing.T) {
+	s, store, k := popupWithKeys(t, "memo")
+	unsavable(t, store, k)
+	typeInto(s, "typed")
+	s.handle(ctrlB)
+	typeInto(s, "m")
+	if s.quitting {
+		t.Fatal("the popup closed with the memo unsaved")
+	}
+	s.handle(ctrlB)
+	typeInto(s, "m")
+	if !s.quitting {
+		t.Fatal("pressing the toggle key again did not close the popup")
+	}
+}
+
+func TestAPopupThatCannotSaveRefusesToCloseAgainAfterMoreTyping(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, _ := openScreen(t, store, k, 80, 10)
+	unsavable(t, store, k)
+	typeInto(s, "typed")
+	press(s, tcell.KeyEscape, tcell.KeyLeft)
+	typeInto(s, "more")
+	press(s, tcell.KeyEscape)
+	if s.quitting {
+		t.Fatal("the popup closed without telling that the new text is not saved either")
+	}
+}
