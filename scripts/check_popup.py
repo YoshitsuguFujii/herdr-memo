@@ -1,5 +1,6 @@
 # In a tab too narrow for the memo pane, the toggle key opens a popup; typing goes into the memo and the
-# same toggle key (typed through the client, so it reaches the popup) closes it. Also checks Esc.
+# same toggle key (typed through the client, so it reaches the popup) closes it. Also checks Esc, and
+# that popup --tab and toggle --tab, run for another tab, open that tab's memo, not the shown tab's.
 # usage: check_popup.py <herdr wrapper> <plugin state dir> <client key fifo>
 #   Herdr's config must bind prefix+m (prefix ctrl+b) to herdr-memo.toggle.
 import json, os, socket, subprocess, sys, time
@@ -8,6 +9,7 @@ import isolated
 
 herdr, state_dir, fifo = sys.argv[1:4]
 isolated.require(herdr)
+binary = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "herdr-memo")
 
 
 def h(*args):
@@ -24,13 +26,21 @@ def type_bytes(data, pause=0.05):
 def popup_open():
     # No API reports an open popup. popup.close fails with popup_not_open when none is open,
     # so success means it was still open (and closes it).
-    socket_path = subprocess.run([herdr, "status", "server"], capture_output=True, text=True).stdout
-    path = [l.split(": ", 1)[1] for l in socket_path.splitlines() if l.startswith("socket:")][0]
     s = socket.socket(socket.AF_UNIX)
-    s.connect(path)
+    s.connect(socket_path())
     s.sendall(b'{"id":"probe","method":"popup.close","params":{}}\n')
     reply = json.loads(s.makefile().readline())
     return "result" in reply  # closing succeeded, so it was open
+
+
+def socket_path():
+    status = subprocess.run([herdr, "status", "server"], capture_output=True, text=True).stdout
+    return [l.split(": ", 1)[1] for l in status.splitlines() if l.startswith("socket:")][0]
+
+
+# The CLI as a shell outside Herdr runs it, against the isolated server.
+memo_env = {k: v for k, v in os.environ.items() if not k.startswith("HERDR_")}
+memo_env.update(HERDR_SOCKET_PATH=socket_path(), HERDR_PLUGIN_STATE_DIR=state_dir)
 
 
 def memo_text(tab):
@@ -70,5 +80,26 @@ result = {
     "layout_unchanged": panes_before == panes_after,
     "focus_back_on": [p["pane_id"] for p in h("pane", "list", "--workspace", ws["workspace"]["workspace_id"])["panes"] if p["focused"]],
 }
+
+# Another tab, as narrow, in the background; the shown tab keeps the keyboard.
+other = h("tab", "create", "--workspace", ws["workspace"]["workspace_id"])
+other_tab, other_root = other["tab"]["tab_id"], other["root_pane"]["pane_id"]
+h("pane", "split", other_root, "--direction", "right", "--ratio", "0.5")
+h("tab", "focus", tab)
+time.sleep(0.5)
+shown_before = memo_text(tab)
+by_tab = {}
+for command in ("popup", "toggle"):
+    started = time.monotonic()
+    run = subprocess.run([binary, command, "--tab", other_tab], capture_output=True, text=True, env=memo_env)
+    elapsed = round((time.monotonic() - started) * 1000)
+    time.sleep(1.0)
+    for ch in command:
+        type_bytes(ch.encode(), 0.01)
+    time.sleep(0.4)
+    type_bytes(b"\x1b", 1.0)
+    by_tab[command] = {"exit": run.returncode, "ms": elapsed, "closed_by_esc": not popup_open(),
+                       "other_tab_memo": memo_text(other_tab)}
+result["with_tab"] = {"commands": by_tab, "shown_tab_memo_unchanged": memo_text(tab) == shown_before}
 h("workspace", "close", ws["workspace"]["workspace_id"])
 print(json.dumps(result, ensure_ascii=False, indent=1))
