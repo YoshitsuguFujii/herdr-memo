@@ -23,90 +23,139 @@ type Sequence []Key
 
 type config struct {
 	Keys struct {
-		Prefix  string `toml:"prefix"`
+		Prefix  keyList `toml:"prefix"`
 		Command []struct {
-			Key     string `toml:"key"`
-			Type    string `toml:"type"`
-			Command string `toml:"command"`
+			Key     keyList `toml:"key"`
+			Type    string  `toml:"type"`
+			Command string  `toml:"command"`
 		} `toml:"command"`
 	} `toml:"keys"`
 }
 
-// A missing or unreadable config yields no bindings.
+// keyList is a key setting, which Herdr takes as one string or a list of them.
+type keyList []string
+
+func (l *keyList) UnmarshalTOML(v any) error {
+	switch v := v.(type) {
+	case string:
+		*l = keyList{v}
+	case []any:
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				*l = append(*l, s)
+			}
+		}
+	}
+	return nil
+}
+
 func Bindings(configPath string, actions ...string) []Sequence {
 	var cfg config
 	if _, err := toml.DecodeFile(configPath, &cfg); err != nil {
 		return nil
 	}
-	prefix := cfg.Keys.Prefix
-	if prefix == "" {
-		prefix = "ctrl+b"
+	var prefixes []Key
+	for _, spec := range cfg.Keys.Prefix {
+		if k, ok := parseKey(spec); ok {
+			prefixes = append(prefixes, k)
+		}
+	}
+	if len(prefixes) == 0 {
+		prefixes = []Key{{Ctrl: true, Name: "b"}}
 	}
 	var out []Sequence
 	for _, c := range cfg.Keys.Command {
 		if c.Type != "plugin_action" || !slices.Contains(actions, c.Command) {
 			continue
 		}
-		if seq, ok := parseBinding(c.Key, prefix); ok {
-			out = append(out, seq)
+		for _, spec := range c.Key {
+			out = append(out, parseBinding(spec, prefixes)...)
 		}
 	}
 	return out
 }
 
-func parseBinding(spec, prefix string) (Sequence, bool) {
-	rest, hasPrefix := strings.CutPrefix(strings.ToLower(strings.TrimSpace(spec)), "prefix+")
+func parseBinding(spec string, prefixes []Key) []Sequence {
+	rest, hasPrefix := strings.CutPrefix(strings.TrimSpace(spec), "prefix+")
 	key, ok := parseKey(rest)
 	if !ok {
-		return nil, false
+		return nil
 	}
 	if !hasPrefix {
-		return Sequence{key}, true
+		return []Sequence{{key}}
 	}
-	p, ok := parseKey(prefix)
-	if !ok {
-		return nil, false
+	var out []Sequence
+	for _, p := range prefixes {
+		out = append(out, Sequence{p, key})
 	}
-	return Sequence{p, key}, true
+	return out
 }
 
-// Herdr's names for punctuation keys.
-var punctuation = map[string]string{
-	"minus": "-", "plus": "+", "comma": ",", "period": ".", "dot": ".", "slash": "/", "backslash": "\\",
-	"semicolon": ";", "colon": ":", "quote": "'", "apostrophe": "'", "backtick": "`", "grave": "`",
-	"equal": "=", "equals": "=", "ampersand": "&", "asterisk": "*", "question": "?", "space": " ",
-	"escape": "esc",
+// Herdr's names for keys that are not a single character.
+var names = map[string]string{
+	"space": " ", "enter": "enter", "return": "enter", "esc": "esc", "escape": "esc", "tab": "tab",
+	"backspace": "backspace", "bs": "backspace", "left": "left", "right": "right", "up": "up", "down": "down",
+	"minus": "-", "comma": ",", "period": ".", "slash": "/", "backslash": "\\", "quote": "'",
+	"double_quote": "\"", "double-quote": "\"", "semicolon": ";", "colon": ":", "percent": "%",
+	"ampersand": "&", "backtick": "`", "plus": "+",
 }
 
+// parseKey reads a key the way Herdr's config does: modifiers in any case, an uppercase letter as
+// shift and that letter, other names in any case.
 func parseKey(spec string) (Key, bool) {
-	spec = strings.ToLower(strings.TrimSpace(spec))
-	mods, name := "", spec
-	switch i := strings.LastIndexByte(spec, '+'); {
-	case strings.HasSuffix(spec, "++"):
-		mods, name = spec[:len(spec)-2], "+"
-	case spec == "+":
-	case i >= 0:
-		mods, name = spec[:i], spec[i+1:]
-	}
+	spec = strings.TrimSpace(spec)
 	var k Key
-	for _, m := range strings.Split(mods, "+") {
-		switch m {
+	name := ""
+	switch {
+	case spec == "+":
+		return Key{Name: "+"}, true
+	case strings.HasSuffix(spec, "++"):
+		spec, name = spec[:len(spec)-2], "+"
+	}
+	for _, part := range strings.Split(spec, "+") {
+		part = strings.TrimSpace(part)
+		switch strings.ToLower(part) {
 		case "":
+			return Key{}, false
 		case "ctrl", "control":
 			k.Ctrl = true
 		case "alt", "option", "meta":
 			k.Alt = true
 		case "shift":
 			k.Shift = true
-		default:
+		case "cmd", "command", "super", "hyper":
+			// Valid in Herdr, but a terminal program never sees these modifiers.
 			return Key{}, false
+		default:
+			if name != "" {
+				return Key{}, false
+			}
+			name = part
 		}
 	}
-	if p, ok := punctuation[name]; ok {
-		name = p
+	switch r := []rune(name); {
+	case name == "":
+		return Key{}, false
+	case names[strings.ToLower(name)] != "":
+		name = names[strings.ToLower(name)]
+	case len(r) == 1 && r[0] >= 'A' && r[0] <= 'Z':
+		k.Shift, name = true, strings.ToLower(name)
+	case len(r) == 1:
+	case isFunctionKey(strings.ToLower(name)):
+		name = strings.ToLower(name)
+	default:
+		return Key{}, false
+	}
+	if name == "tab" && k.Shift {
+		k.Shift, name = false, "backtab"
 	}
 	k.Name = name
-	return k, name != ""
+	return k, true
+}
+
+func isFunctionKey(name string) bool {
+	n, err := strconv.ParseUint(strings.TrimPrefix(name, "f"), 10, 8)
+	return strings.HasPrefix(name, "f") && err == nil && n > 0
 }
 
 // FromEvent names a key press the way Herdr's config does.
@@ -114,6 +163,10 @@ func FromEvent(ev *tcell.EventKey) Key {
 	mods := ev.Modifiers()
 	k := Key{Ctrl: mods&tcell.ModCtrl != 0, Alt: mods&tcell.ModAlt != 0, Shift: mods&tcell.ModShift != 0}
 	switch key := ev.Key(); {
+	case key == tcell.KeyBackspace || key == tcell.KeyBackspace2:
+		k.Name = "backspace"
+	case key == tcell.KeyBacktab:
+		k.Shift, k.Name = false, "backtab"
 	case key == tcell.KeyRune:
 		r := ev.Rune()
 		if unicode.IsUpper(r) {
@@ -152,8 +205,18 @@ const (
 	Matched
 )
 
+// A key that breaks off a sequence is tried again on its own, as the start of another binding.
 func (m *Matcher) Feed(k Key) Result {
+	broken := len(m.typed) > 0
 	m.typed = append(m.typed, k)
+	if r := m.match(); r != NoMatch || !broken {
+		return r
+	}
+	m.typed = Sequence{k}
+	return m.match()
+}
+
+func (m *Matcher) match() Result {
 	partial := false
 	for _, b := range m.bindings {
 		if len(b) < len(m.typed) || !equal(b[:len(m.typed)], m.typed) {

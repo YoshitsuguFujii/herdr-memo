@@ -120,3 +120,93 @@ func TestWithoutAReadableConfigNothingIsBound(t *testing.T) {
 		t.Fatalf("bindings from broken config %v", got)
 	}
 }
+
+func TestAKeyThatBreaksOffAPrefixSequenceStillMatchesItsOwnBinding(t *testing.T) {
+	cfg := writeConfig(t, `
+[[keys.command]]
+key = "prefix+m"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+
+[[keys.command]]
+key = "f12"
+type = "plugin_action"
+command = "herdr-memo.popup"
+`)
+	matcher := NewMatcher(Bindings(cfg, "herdr-memo.toggle", "herdr-memo.popup"))
+	if r := feedAll(matcher, ctrlB, tcell.NewEventKey(tcell.KeyF12, 0, 0)); r != Matched {
+		t.Fatalf("prefix then f12: %v", r)
+	}
+	if r := feedAll(matcher, ctrlB, ctrlB, m); r != Matched {
+		t.Fatalf("prefix twice then m: %v", r)
+	}
+}
+
+// Herdr reads an uppercase letter as shift and that letter; "Prefix+" is not the prefix.
+func TestAnUppercaseLetterInABindingMeansShiftLikeInHerdr(t *testing.T) {
+	cfg := writeConfig(t, `
+[[keys.command]]
+key = "prefix+M"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+
+[[keys.command]]
+key = "Prefix+x"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+`)
+	matcher := NewMatcher(Bindings(cfg, "herdr-memo.toggle"))
+	if r := feedAll(matcher, ctrlB, tcell.NewEventKey(tcell.KeyRune, 'M', tcell.ModShift)); r != Matched {
+		t.Fatalf("prefix then M: %v", r)
+	}
+	if r := feedAll(matcher, ctrlB, m); r != NoMatch {
+		t.Fatalf("prefix then m: %v", r)
+	}
+	if r := feedAll(matcher, ctrlB, tcell.NewEventKey(tcell.KeyRune, 'x', 0)); r != NoMatch {
+		t.Fatalf("a binding Herdr rejects: %v", r)
+	}
+}
+
+func TestPrefixesAndKeysGivenAsListsAreAllRecognized(t *testing.T) {
+	cfg := writeConfig(t, `
+[keys]
+prefix = ["ctrl+a", "ctrl+b"]
+
+[[keys.command]]
+key = ["prefix+m", "alt+m"]
+type = "plugin_action"
+command = "herdr-memo.toggle"
+`)
+	matcher := NewMatcher(Bindings(cfg, "herdr-memo.toggle"))
+	ctrlA := tcell.NewEventKey(tcell.KeyCtrlA, 0, tcell.ModCtrl)
+	for name, keys := range map[string][]*tcell.EventKey{
+		"first prefix":  {ctrlA, m},
+		"second prefix": {ctrlB, m},
+		"second key":    {tcell.NewEventKey(tcell.KeyRune, 'm', tcell.ModAlt)},
+	} {
+		if r := feedAll(matcher, keys...); r != Matched {
+			t.Errorf("%s: %v", name, r)
+		}
+	}
+}
+
+func TestHerdrsKeyNamesAreRecognized(t *testing.T) {
+	cfg := writeConfig(t, `
+[[keys.command]]
+key = "prefix+percent"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+
+[[keys.command]]
+key = "prefix+return"
+type = "plugin_action"
+command = "herdr-memo.toggle"
+`)
+	matcher := NewMatcher(Bindings(cfg, "herdr-memo.toggle"))
+	if r := feedAll(matcher, ctrlB, tcell.NewEventKey(tcell.KeyRune, '%', 0)); r != Matched {
+		t.Fatalf("prefix then %%: %v", r)
+	}
+	if r := feedAll(matcher, ctrlB, tcell.NewEventKey(tcell.KeyEnter, 0, 0)); r != Matched {
+		t.Fatalf("prefix then enter: %v", r)
+	}
+}
