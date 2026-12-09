@@ -342,12 +342,16 @@ func (s *Screen) sync() {
 	if u.notice != "" {
 		s.notice = u.notice
 	}
-	if u.to != nil && s.buf.String() == u.from {
-		s.buf.SetText(*u.to)
-		s.saver.Adopt(u.from, *u.to)
-		if s.Vim != nil {
-			s.Vim.Forget(s.buf)
-		}
+	if u.to == nil || s.buf.String() != u.from {
+		return
+	}
+	s.saver.Adopt(u.from, *u.to)
+	if *u.to == u.from {
+		return
+	}
+	s.buf.SetText(*u.to)
+	if s.Vim != nil {
+		s.Vim.Forget(s.buf)
 	}
 }
 

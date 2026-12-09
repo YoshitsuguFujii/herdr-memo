@@ -294,3 +294,21 @@ func TestAHalfTypedCommandEndsWithAKeyThatIsNoCommandAPasteOrAChangeFromOutside(
 		})
 	}
 }
+
+func TestUndoStillWorksAfterAClearFromOutsideThatTheTypedTextOverwrote(t *testing.T) {
+	store, k := savedMemo(t, "ab")
+	s, sim := openVimScreen(t, store, k, 60, 10)
+	typeInto(s, "x")
+	if err := store.Save(k, ""); err != nil {
+		t.Fatal(err)
+	}
+	settle(s)
+	if warning := lastRow(s, sim); !strings.Contains(warning, "Cleared") {
+		t.Fatalf("bottom row = %q", warning)
+	}
+	typeInto(s, "u")
+	settle(s)
+	if got := onDisk(t, store, k); got != "ab" {
+		t.Fatalf("memo = %q, want the x taken back", got)
+	}
+}
