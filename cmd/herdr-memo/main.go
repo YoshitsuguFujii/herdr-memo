@@ -1,26 +1,230 @@
 package main
 
 import (
+	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
+
+	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/memo"
 )
 
-const usage = `usage: herdr-memo <command> [arguments]
+const usage = `usage: herdr-memo <command> [--tab <tab_id>] [arguments]
 
 commands:
-  help    show this help
+  append <text>   add text as a new line at the end of this tab's memo
+  clear           empty this tab's memo
+  list            list the memos of this Herdr session
+  path            print the file path of this tab's memo
+  purge [--yes]   delete every memo of every session (asks first unless --yes)
+  help            show this help
+
+Without --tab, the command acts on the tab it runs in.
 `
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	a := newApp(herdr.ReadEnv(os.Getenv), os.Stdin, os.Stdout, os.Stderr)
+	os.Exit(a.run(os.Args[1:]))
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+type app struct {
+	env    herdr.Env
+	store  memo.Store
+	client herdr.Client
+	stdin  io.Reader
+	stdout io.Writer
+	stderr io.Writer
+	// interactive reports whether stdin is a terminal a person can answer on.
+	interactive bool
+}
+
+func newApp(env herdr.Env, stdin *os.File, stdout, stderr io.Writer) *app {
+	info, err := stdin.Stat()
+	return &app{
+		env:         env,
+		store:       memo.Store{Root: env.StateDir},
+		client:      herdr.Client{SocketPath: env.SocketPath},
+		stdin:       stdin,
+		stdout:      stdout,
+		stderr:      stderr,
+		interactive: err == nil && info.Mode()&os.ModeCharDevice != 0,
+	}
+}
+
+type invocation struct {
+	tab        string
+	yes        bool
+	positional []string
+}
+
+func parseArgs(args []string) (invocation, error) {
+	var inv invocation
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--tab":
+			if i+1 >= len(args) {
+				return inv, errors.New("--tab needs a tab id")
+			}
+			i++
+			inv.tab = args[i]
+		case "--yes", "-y":
+			inv.yes = true
+		default:
+			inv.positional = append(inv.positional, args[i])
+		}
+	}
+	return inv, nil
+}
+
+func (a *app) run(args []string) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprint(stdout, usage)
+		fmt.Fprint(a.stdout, usage)
 		return 0
 	}
-	fmt.Fprintf(stderr, "herdr-memo: unknown command %q\n\n%s", args[0], usage)
-	return 2
+	inv, err := parseArgs(args[1:])
+	if err == nil {
+		err = a.dispatch(args[0], inv)
+	}
+	var usageErr usageError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &usageErr):
+		fmt.Fprintf(a.stderr, "herdr-memo: %v\n\n%s", err, usage)
+		return 2
+	default:
+		fmt.Fprintf(a.stderr, "herdr-memo: %v\n", err)
+		return 1
+	}
+}
+
+type usageError string
+
+func (e usageError) Error() string { return string(e) }
+
+func (a *app) dispatch(command string, inv invocation) error {
+	switch command {
+	case "path":
+		k, err := a.key(inv.tab)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(a.stdout, a.store.MemoPath(k))
+		return nil
+	case "append":
+		if len(inv.positional) == 0 {
+			return usageError("append needs the text to add")
+		}
+		k, err := a.key(inv.tab)
+		if err != nil {
+			return err
+		}
+		return a.store.Append(k, strings.Join(inv.positional, " "))
+	case "clear":
+		k, err := a.key(inv.tab)
+		if err != nil {
+			return err
+		}
+		return a.store.Save(k, "")
+	case "list":
+		return a.list()
+	case "purge":
+		return a.purge(inv.yes)
+	}
+	return usageError(fmt.Sprintf("unknown command %q", command))
+}
+
+// key resolves the tab to act on: --tab, then the tab Herdr passed to this plugin command,
+// then the tab that now holds the calling pane (it changes when the pane moves), then HERDR_TAB_ID.
+func (a *app) key(tab string) (memo.Key, error) {
+	if tab == "" {
+		tab = a.env.Context.TabID
+	}
+	if tab == "" && a.env.PaneID != "" {
+		pane, found, err := a.client.Pane(a.env.PaneID)
+		if err == nil && found {
+			tab = pane.TabID
+		}
+	}
+	if tab == "" {
+		tab = a.env.TabID
+	}
+	if tab == "" {
+		return memo.Key{}, errors.New("not running inside a Herdr tab; pass --tab <tab_id>")
+	}
+	return memo.KeyFor(a.env.Instance(), tab)
+}
+
+func (a *app) list() error {
+	keys, err := a.store.Keys(a.env.Instance())
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		body, err := a.store.Load(k)
+		if err != nil {
+			return err
+		}
+		modified := a.store.ModTime(k)
+		if modified.IsZero() {
+			continue
+		}
+		fmt.Fprintf(a.stdout, "%-10s %s  %s\n", k.TabID, modified.Format("2006-01-02 15:04"), firstLine(body))
+	}
+	return nil
+}
+
+func firstLine(body string) string {
+	for _, line := range strings.Split(body, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			return line
+		}
+	}
+	return "(empty)"
+}
+
+func (a *app) purge(yes bool) error {
+	instances, err := a.store.Instances()
+	if err != nil {
+		return err
+	}
+	count := 0
+	for _, inst := range instances {
+		keys, err := a.store.Keys(inst)
+		if err != nil {
+			return err
+		}
+		count += len(keys)
+	}
+	if count == 0 {
+		fmt.Fprintln(a.stdout, "No memos to delete.")
+		return nil
+	}
+	if !yes {
+		if !a.interactive {
+			return errors.New("purge deletes every memo; pass --yes to confirm without a prompt")
+		}
+		fmt.Fprintf(a.stdout, "Delete all %d memos in %d Herdr session(s)? This cannot be undone. [y/N] ", count, len(instances))
+		answer, _ := bufio.NewReader(a.stdin).ReadString('\n')
+		if reply := strings.ToLower(strings.TrimSpace(answer)); reply != "y" && reply != "yes" {
+			fmt.Fprintln(a.stdout, "Nothing deleted.")
+			return nil
+		}
+	}
+	for _, inst := range instances {
+		keys, err := a.store.Keys(inst)
+		if err != nil {
+			return err
+		}
+		for _, k := range keys {
+			if err := a.store.Delete(k); err != nil {
+				return err
+			}
+		}
+	}
+	fmt.Fprintf(a.stdout, "Deleted %d memos.\n", count)
+	return nil
 }
