@@ -142,7 +142,7 @@ func needsCaller(step Step) bool {
 	return step == OpenMemo || step == OpenMemoFocused || step == ReopenMemo || step == FocusMemo
 }
 
-// anyPaneOf stands in for the calling pane: the tab's focused pane, else its first one.
+// anyPaneOf stands in for the calling pane.
 func (c Controller) anyPaneOf(k memo.Key) (string, error) {
 	panes, err := c.Client.Panes(k.WorkspaceID)
 	if err != nil {

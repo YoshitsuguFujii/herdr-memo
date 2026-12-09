@@ -127,8 +127,8 @@ func TestEachCommandLeavesTheTabWithTheMemoShownAsAsked(t *testing.T) {
 }
 
 func TestATabTooNarrowForThePaneShowsThePopupInstead(t *testing.T) {
-	// 77 columns leave the neighbor 39 beside a 38-column memo pane; 78 leave it 40.
-	for width, want := range map[int]after{77: {popups: 1}, 78: {memoPanes: 1}} {
+	narrowest := minNeighbor + DefaultCols + Chrome
+	for width, want := range map[int]after{narrowest - 1: {popups: 1}, narrowest: {memoPanes: 1}} {
 		srv, ctl, k := tabWith(t, width, noMemo)
 		if err := ctl.Run(Toggle, k, userPane); err != nil {
 			t.Fatal(err)

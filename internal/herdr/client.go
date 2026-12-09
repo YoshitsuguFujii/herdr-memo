@@ -126,12 +126,12 @@ type Layout struct {
 	Splits []Split `json:"splits"`
 }
 
-// Ratio is the share of the first (left or top) child.
 type Split struct {
-	ID        string  `json:"id"`
-	Direction string  `json:"direction"`
-	Ratio     float64 `json:"ratio"`
-	Rect      Rect    `json:"rect"`
+	ID        string `json:"id"`
+	Direction string `json:"direction"`
+	// Ratio is the share of the first (left or top) child.
+	Ratio float64 `json:"ratio"`
+	Rect  Rect    `json:"rect"`
 }
 
 func (l Layout) PaneRect(paneID string) (Rect, bool) {
