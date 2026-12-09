@@ -1,0 +1,220 @@
+package ui
+
+import (
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+
+	"herdr-memo/internal/editor"
+	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/memo"
+)
+
+// shapeScreen keeps the cursor shape, which the simulation screen drops.
+type shapeScreen struct {
+	tcell.SimulationScreen
+	shape tcell.CursorStyle
+}
+
+func (s *shapeScreen) SetCursorStyle(cs tcell.CursorStyle, _ ...tcell.Color) { s.shape = cs }
+
+func openVimScreen(t *testing.T, store memo.Store, k memo.Key, width, height int) (*Screen, *shapeScreen) {
+	t.Helper()
+	s := &Screen{Placement: Popup, Key: k, Store: store, Vim: editor.NewVim()}
+	if err := s.load(); err != nil {
+		t.Fatal(err)
+	}
+	sim := &shapeScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
+	if err := s.attach(sim); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sim.Fini)
+	sim.SetSize(width, height)
+	return s, sim
+}
+
+func TestWithVimKeysThePopupOpensInNormalModeAndEscClosesItOnlyFromNormalMode(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "x")
+	settle(s)
+	if got := onDisk(t, store, k); got != "emo" {
+		t.Fatalf("x in normal mode left %q", got)
+	}
+	typeInto(s, "ityped")
+	press(s, tcell.KeyEscape)
+	if s.quitting {
+		t.Fatal("Esc in insert mode closed the popup")
+	}
+	settle(s)
+	if got := onDisk(t, store, k); got != "typedemo" {
+		t.Fatalf("memo = %q", got)
+	}
+	press(s, tcell.KeyEscape)
+	if !s.quitting {
+		t.Fatal("Esc in normal mode did not close the popup")
+	}
+}
+
+func TestWithVimKeysEscInTheMemoPaneLeavesItOnlyFromNormalMode(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	s.Placement, s.PaneID = Docked, "w1:p2"
+	s.Client = herdr.Client{SocketPath: "/absent-herdr.sock"}
+	typeInto(s, "i")
+	press(s, tcell.KeyEscape)
+	if got := lastRow(s, sim); got != "" {
+		t.Fatalf("Esc in insert mode tried to leave: %q", got)
+	}
+	press(s, tcell.KeyEscape)
+	if got := lastRow(s, sim); !strings.HasPrefix(got, syscall.ENOENT.Error()) {
+		t.Fatalf("Esc in normal mode did not try to leave: %q", got)
+	}
+}
+
+func TestWithVimKeysAPopupThatCannotSaveStaysOpenUntilClosedAgain(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, sim := openVimScreen(t, store, k, 80, 10)
+	unsavable(t, store, k)
+	typeInto(s, "ityped")
+	press(s, tcell.KeyEscape, tcell.KeyEscape)
+	if s.quitting {
+		t.Fatal("the popup closed with the memo unsaved")
+	}
+	if warning := lastRow(s, sim); !strings.Contains(warning, "again") {
+		t.Fatalf("bottom row = %q", warning)
+	}
+	press(s, tcell.KeyEscape)
+	if !s.quitting {
+		t.Fatal("closing again did not close the popup")
+	}
+}
+
+func TestComingIntoTheMemoStartsNormalMode(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "Atyped")
+	s.handle(tcell.NewEventFocus(false))
+	s.handle(tcell.NewEventFocus(true))
+	typeInto(s, "x")
+	settle(s)
+	if got := onDisk(t, store, k); got != "memotype" {
+		t.Fatalf("memo = %q, want the x to delete the last typed character", got)
+	}
+}
+
+func TestTheBottomRowShowsInsertModeBeforeTheWarningAndIsKeptInNormalMode(t *testing.T) {
+	store, k := savedMemo(t, "1\n2\n3\n4\n5")
+	s, sim := openVimScreen(t, store, k, 60, 5)
+	if got := lastRow(s, sim); got != "" {
+		t.Fatalf("normal mode bottom row = %q, want it empty and not the memo's last line", got)
+	}
+	typeInto(s, "i")
+	if got := lastRow(s, sim); got != "-- INSERT --" {
+		t.Fatalf("insert mode bottom row = %q", got)
+	}
+	unsavable(t, store, k)
+	typeInto(s, "x")
+	settle(s)
+	if got := lastRow(s, sim); !strings.HasPrefix(got, "-- INSERT -- Not saved") {
+		t.Fatalf("bottom row with a warning = %q", got)
+	}
+}
+
+func TestTheCursorIsABlockInNormalModeAndABarInInsertMode(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	s.draw()
+	if sim.shape != tcell.CursorStyleSteadyBlock {
+		t.Fatalf("normal mode cursor %v", sim.shape)
+	}
+	typeInto(s, "i")
+	s.draw()
+	if sim.shape != tcell.CursorStyleSteadyBar {
+		t.Fatalf("insert mode cursor %v", sim.shape)
+	}
+}
+
+func TestUndoInTheMemoIsSaved(t *testing.T) {
+	store, k := savedMemo(t, "a\nb")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "dd")
+	settle(s)
+	if got := onDisk(t, store, k); got != "b" {
+		t.Fatalf("after dd: %q", got)
+	}
+	typeInto(s, "u")
+	settle(s)
+	if got := onDisk(t, store, k); got != "a\nb" {
+		t.Fatalf("after u: %q", got)
+	}
+}
+
+func TestAChangeFromOutsideCannotBeTakenBackWithUndo(t *testing.T) {
+	store, k := savedMemo(t, "ab")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "x")
+	settle(s)
+	if err := store.Append(k, "from outside"); err != nil {
+		t.Fatal(err)
+	}
+	s.saver.Poll()
+	settle(s)
+	typeInto(s, "u")
+	settle(s)
+	if got := onDisk(t, store, k); got != "b\nfrom outside\n" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+func TestInNormalModeMoveKeysWorkAndKeepTheCursorOnACharacter(t *testing.T) {
+	store, k := savedMemo(t, "abc\ndef")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyCtrlN, tcell.KeyCtrlE)
+	typeInto(s, "x")
+	settle(s)
+	if got := onDisk(t, store, k); got != "abc\nde" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+func TestInNormalModeKeysThatChangeTextWithoutVimDoNothing(t *testing.T) {
+	store, k := savedMemo(t, "abc")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyEnter, tcell.KeyTab, tcell.KeyBackspace2, tcell.KeyCtrlD)
+	settle(s)
+	if got := onDisk(t, store, k); got != "abc" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+func TestTextPastedInNormalModeIsInsertedAsText(t *testing.T) {
+	store, k := savedMemo(t, "abc")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	s.handle(tcell.NewEventPaste(true))
+	typeInto(s, "dd")
+	s.handle(tcell.NewEventPaste(false))
+	settle(s)
+	if got := onDisk(t, store, k); got != "ddabc" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+func TestWithoutVimKeysTheKeysAreTextAndEscClosesThePopup(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, sim := openScreen(t, store, k, 40, 10)
+	typeInto(s, "ddxu")
+	settle(s)
+	if got := onDisk(t, store, k); got != "ddxumemo" {
+		t.Fatalf("memo = %q", got)
+	}
+	if got := lastRow(s, sim); got != "" {
+		t.Fatalf("bottom row = %q", got)
+	}
+	press(s, tcell.KeyEscape)
+	if !s.quitting {
+		t.Fatal("Esc did not close the popup")
+	}
+}

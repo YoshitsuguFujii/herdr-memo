@@ -18,9 +18,14 @@ var (
 func (s *Screen) draw() {
 	s.screen.Clear()
 	w, h := s.screen.Size()
-	if status := s.status(); status != "" && h > 1 {
+	// With vim keys the bottom row is always kept for the mode, so the text does not move as the mode changes.
+	if status := s.status(); (status != "" || s.Vim != nil) && h > 1 {
 		h--
-		s.putText(0, h, status, warning)
+		x := 0
+		if s.Vim != nil && s.Vim.Mode() == editor.Insert {
+			x = s.putText(x, h, "-- INSERT -- ", heading)
+		}
+		s.putText(x, h, status, warning)
 	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
@@ -41,6 +46,9 @@ func (s *Screen) draw() {
 	}
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
 	s.screen.ShowCursor(cursorX, cursorRow-s.top)
+	if s.Vim != nil {
+		s.screen.SetCursorStyle(cursorShapes[s.Vim.Mode()])
+	}
 	s.screen.Show()
 }
 
@@ -51,6 +59,11 @@ func (s *Screen) putText(x, y int, text string, style tcell.Style) int {
 		x += c.Width
 	}
 	return x
+}
+
+var cursorShapes = map[editor.Mode]tcell.CursorStyle{
+	editor.Normal: tcell.CursorStyleSteadyBlock,
+	editor.Insert: tcell.CursorStyleSteadyBar,
 }
 
 func (s *Screen) status() string {

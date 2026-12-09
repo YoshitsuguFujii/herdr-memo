@@ -445,6 +445,23 @@ func TestTheMemoScreenStartedWithoutItsTabRefusesToOpenAnyMemo(t *testing.T) {
 	}
 }
 
+func TestTheMemoScreenUsesVimKeysOnlyWhenThePluginConfigTurnsThemOn(t *testing.T) {
+	for content, want := range map[string]bool{"vim = true\n": true, "": false} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		h := inTab(t, "", map[string]string{herdr.MemoTabVar: "w1:t1", "HERDR_PLUGIN_CONFIG_DIR": dir})
+		s, err := h.app.screen("dock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.Vim != nil; got != want {
+			t.Errorf("config %q: vim keys %v, want %v", content, got, want)
+		}
+	}
+}
+
 // inTab builds the CLI as Herdr runs it, with the given variables besides the socket and state folder.
 func inTab(t *testing.T, socket string, vars map[string]string) harness {
 	t.Helper()

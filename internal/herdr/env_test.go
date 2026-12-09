@@ -44,4 +44,14 @@ func TestOutsideHerdrTheSessionVariableSelectsTheSocketAndInstance(t *testing.T)
 	if e.StateDir != "/h/.local/state/herdr/plugins/herdr-memo" {
 		t.Fatalf("state dir %q", e.StateDir)
 	}
+	if e.PluginConfigDir != "/h/.config/herdr/plugins/config/herdr-memo" {
+		t.Fatalf("plugin config dir %q", e.PluginConfigDir)
+	}
+}
+
+func TestThePluginConfigFolderIsTheOneHerdrGives(t *testing.T) {
+	e := envFrom(map[string]string{"HOME": "/h", "HERDR_PLUGIN_CONFIG_DIR": "/given"})
+	if e.PluginConfigDir != "/given" {
+		t.Fatalf("plugin config dir %q", e.PluginConfigDir)
+	}
 }

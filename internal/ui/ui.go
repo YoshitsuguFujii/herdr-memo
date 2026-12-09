@@ -36,6 +36,8 @@ type Screen struct {
 	PaneID string
 	// PopupKeys recognizes the keys bound to herdr-memo; Herdr passes them to the popup instead of acting on them.
 	PopupKeys *keys.Matcher
+	// Vim reads keys as vim does; nil edits the memo without modes.
+	Vim *editor.Vim
 
 	buf     *editor.Buffer
 	saver   *saver
@@ -115,6 +117,9 @@ func (s *Screen) attach(screen tcell.Screen) error {
 	}
 	s.screen = screen
 	s.screen.EnablePaste()
+	if s.Vim != nil {
+		s.screen.EnableFocus()
+	}
 	return nil
 }
 
@@ -155,6 +160,12 @@ func (s *Screen) handle(ev tcell.Event) {
 		}
 	case *tcell.EventError:
 		s.quitting = true
+	case *tcell.EventFocus:
+		// Coming into the memo starts normal mode. Herdr also reports a focus when the terminal window
+		// itself comes back, which starts it as well.
+		if ev.Focused && s.Vim != nil {
+			s.Vim.Reset(s.buf)
+		}
 	case *tcell.EventPaste:
 		s.endPaste()
 		s.pasting, s.pasteSeen = ev.Start(), ev.When()
@@ -192,13 +203,29 @@ func (s *Screen) handle(ev tcell.Event) {
 
 func (s *Screen) editKey(ev *tcell.EventKey) {
 	if ev.Key() == tcell.KeyEscape {
-		s.finishEditing()
+		if s.Vim == nil || s.Vim.Escape(s.buf) {
+			s.finishEditing()
+		}
 		return
 	}
-	if s.edit(ev) {
+	if s.typeKey(ev) {
 		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
+}
+
+// typeKey reports whether the key changed the text.
+func (s *Screen) typeKey(ev *tcell.EventKey) bool {
+	if s.Vim == nil || s.Vim.Mode() == editor.Insert {
+		return s.edit(ev)
+	}
+	if ev.Key() == tcell.KeyRune {
+		w, _ := s.screen.Size()
+		return s.Vim.Normal(s.buf, ev.Rune(), w)
+	}
+	s.move(ev)
+	s.Vim.Settle(s.buf)
+	return false
 }
 
 func NewPopupKeys(configPath string) *keys.Matcher {
@@ -218,7 +245,12 @@ func (s *Screen) tick(now time.Time) {
 func (s *Screen) endPaste() {
 	s.pasting = false
 	if s.pasted.Len() > 0 {
-		s.buf.Insert(strings.ReplaceAll(strings.ReplaceAll(s.pasted.String(), "\r\n", "\n"), "\r", "\n"))
+		text := strings.ReplaceAll(strings.ReplaceAll(s.pasted.String(), "\r\n", "\n"), "\r", "\n")
+		if s.Vim != nil {
+			s.Vim.Paste(s.buf, text)
+		} else {
+			s.buf.Insert(text)
+		}
 		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
@@ -298,6 +330,9 @@ func (s *Screen) sync() {
 	if u.to != nil && s.buf.String() == u.from {
 		s.buf.SetText(*u.to)
 		s.saver.Adopt(u.from, *u.to)
+		if s.Vim != nil {
+			s.Vim.Forget(s.buf)
+		}
 	}
 }
 

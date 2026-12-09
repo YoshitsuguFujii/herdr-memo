@@ -18,9 +18,11 @@ type Env struct {
 	TabID      string
 	MemoTab    string
 	StateDir   string
-	ConfigPath string
-	Context    Context
-	EventJSON  string
+	// PluginConfigDir holds herdr-memo's own config.toml; ConfigPath is Herdr's.
+	PluginConfigDir string
+	ConfigPath      string
+	Context         Context
+	EventJSON       string
 }
 
 type Context struct {
@@ -30,14 +32,15 @@ type Context struct {
 
 func ReadEnv(getenv func(string) string) Env {
 	e := Env{
-		SocketPath: getenv("HERDR_SOCKET_PATH"),
-		BinPath:    getenv("HERDR_BIN_PATH"),
-		PaneID:     getenv("HERDR_PANE_ID"),
-		TabID:      getenv("HERDR_TAB_ID"),
-		MemoTab:    getenv(MemoTabVar),
-		StateDir:   getenv("HERDR_PLUGIN_STATE_DIR"),
-		ConfigPath: getenv("HERDR_CONFIG_PATH"),
-		EventJSON:  getenv("HERDR_PLUGIN_EVENT_JSON"),
+		SocketPath:      getenv("HERDR_SOCKET_PATH"),
+		BinPath:         getenv("HERDR_BIN_PATH"),
+		PaneID:          getenv("HERDR_PANE_ID"),
+		TabID:           getenv("HERDR_TAB_ID"),
+		MemoTab:         getenv(MemoTabVar),
+		StateDir:        getenv("HERDR_PLUGIN_STATE_DIR"),
+		PluginConfigDir: getenv("HERDR_PLUGIN_CONFIG_DIR"),
+		ConfigPath:      getenv("HERDR_CONFIG_PATH"),
+		EventJSON:       getenv("HERDR_PLUGIN_EVENT_JSON"),
 	}
 	if raw := getenv("HERDR_PLUGIN_CONTEXT_JSON"); raw != "" {
 		_ = json.Unmarshal([]byte(raw), &e.Context)
@@ -51,6 +54,9 @@ func ReadEnv(getenv func(string) string) Env {
 	}
 	if e.StateDir == "" {
 		e.StateDir = filepath.Join(herdrStateDir(getenv), "plugins", "herdr-memo")
+	}
+	if e.PluginConfigDir == "" {
+		e.PluginConfigDir = filepath.Join(configDir, "plugins", "config", "herdr-memo")
 	}
 	if e.ConfigPath == "" {
 		e.ConfigPath = filepath.Join(socketConfigDir(e.SocketPath), "config.toml")

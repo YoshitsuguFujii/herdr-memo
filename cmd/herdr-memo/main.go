@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"herdr-memo/internal/config"
 	"herdr-memo/internal/dock"
 	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
@@ -225,6 +226,9 @@ func (a *app) screen(placement string) (*ui.Screen, error) {
 		return nil, usageError("ui needs dock or popup")
 	}
 	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID}
+	if config.Load(a.env.PluginConfigDir).Vim {
+		s.Vim = editor.NewVim()
+	}
 	if placement == "popup" {
 		s.Placement, s.PaneID = ui.Popup, ""
 		s.PopupKeys = ui.NewPopupKeys(a.env.ConfigPath)
