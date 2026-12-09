@@ -279,8 +279,7 @@ func (s *Screen) sync() {
 	}
 }
 
-// saveBeforeExit writes what is typed before the screen goes away. When the memo cannot be written,
-// the text goes to a copy beside it, and the error says where.
+// When the memo cannot be written, the text goes to a copy beside it, and the error says where.
 func (s *Screen) saveBeforeExit() error {
 	s.endPaste()
 	s.saver.Flush()

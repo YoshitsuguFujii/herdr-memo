@@ -63,8 +63,8 @@ Then run `herdr server reload-config`. Neither key is bound by default in Herdr 
 ## Editing
 
 Typing inserts text. `Enter`, `Backspace`, `Delete`, arrow keys, `Home` / `End` (also `Ctrl-A` /
-`Ctrl-E`) and `PageUp` / `PageDown` work as usual; `Tab` inserts two spaces. Pasted text goes in as
-it is, tabs included. Headings are drawn bold and checked items (`- [x]`) dim; control characters
+`Ctrl-E`) and `PageUp` / `PageDown` work as usual; `Tab` inserts two spaces. Pasted letters, line
+breaks and tabs go in as they are; other control keys in a paste are dropped. Headings are drawn bold and checked items (`- [x]`) dim; control characters
 are drawn as symbols such as `␛`; everything else is shown as written.
 
 `Esc` ends editing: the memo pane stays and the keyboard goes back to the pane you came from. A popup
@@ -76,8 +76,8 @@ key followed by a key bound to none of them goes to the memo as typed.
 Each change is written to the file a moment after you make it, in the background. When the memo
 changes from outside while it is open, for example with `append`, the screen shows the new text.
 If you were typing at that moment, both are kept: lines appended at the end go after your text, and
-any other change is added below a `## Changed outside herdr-memo` heading, with a note on the bottom
-row. If the memo was cleared from outside while you typed, your text is kept, and the bottom row
+any other change is added below a `## Changed outside herdr-memo` heading, with a note on the
+bottom row until your next key. If the memo was cleared from outside while you typed, your text is kept, and the bottom row
 says so. If a save fails, the bottom row says so and the memo keeps trying every second. While the
 memo cannot be saved, a popup stays open on `Esc`; closing it again keeps your text in a copy beside
 the memo. A memo pane closed by Herdr in that state leaves the same copy.

@@ -26,7 +26,7 @@ type Event struct {
 // A created tab or workspace forgets memos left under its id before this server started: Herdr reuses
 // the ids of closed tabs after a restart, and a memo of a closed tab whose close went unnoticed must not
 // appear in the new tab. Memos written after the start belong to the new tab already (the hook runs a
-// moment after creation). A failed look at the start forgets nothing.
+// moment after creation).
 func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 	var ev Event
 	if err := json.Unmarshal([]byte(eventJSON), &ev); err != nil {
@@ -84,7 +84,7 @@ func (c Controller) forgetStale(instance string, match func(memo.Key) bool) erro
 // Startup runs once after Herdr restores its session.
 //
 // Herdr answers API requests only after the restore, so a tab list it returns is the restored one.
-// When the list cannot be read, nothing is deleted: a failed request does not mean the tabs are gone.
+// A failed request does not mean the tabs are gone.
 func (c Controller) Startup(instance string) error {
 	return c.Store.OneAtATime(instance, func() error { return c.startup(instance) })
 }

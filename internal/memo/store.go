@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// Tab and workspace ids repeat across instances (the default session and named sessions),
-// so the instance is part of the key.
+// An instance is a Herdr session: the default one or a named one. Tab and workspace ids repeat
+// across instances, so the instance is part of the key.
 type Key struct {
 	Instance    string
 	WorkspaceID string
