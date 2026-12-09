@@ -171,13 +171,18 @@ func (a *app) dispatch(command string, inv invocation) error {
 }
 
 // The calling pane's current tab comes before HERDR_TAB_ID, which goes stale when the pane moves.
+// HERDR_TAB_ID is used only when Herdr no longer knows the pane: when Herdr does not answer, the
+// pane's tab is unknown, and a memo written to a guessed tab would land in another task's memo.
 func (a *app) key(tab string) (memo.Key, error) {
 	if tab == "" {
 		tab = a.env.Context.TabID
 	}
 	if tab == "" && a.env.PaneID != "" {
 		pane, found, err := a.client.Pane(a.env.PaneID)
-		if err == nil && found {
+		if err != nil {
+			return memo.Key{}, fmt.Errorf("cannot tell this pane's tab: %w", err)
+		}
+		if found {
 			tab = pane.TabID
 		}
 	}

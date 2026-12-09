@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/herdr/herdrtest"
 	"herdr-memo/internal/memo"
 )
 
@@ -186,4 +187,56 @@ func TestPurgeAsksWithTheNumberOfMemosAndTabStatesItDeletes(t *testing.T) {
 	if out := def.stdout.String(); !strings.Contains(out, "Delete 2 memos and 1 tab state(s) in 2 Herdr session(s)?") {
 		t.Fatalf("prompt = %q", out)
 	}
+}
+
+// inPane builds the CLI as Herdr runs it in a pane: HERDR_TAB_ID names the tab the pane was started in.
+func inPane(t *testing.T, socket, startedIn string) harness {
+	t.Helper()
+	state := t.TempDir()
+	vars := map[string]string{"HERDR_SOCKET_PATH": socket, "HERDR_PLUGIN_STATE_DIR": state, "HERDR_PANE_ID": "w1:p1", "HERDR_TAB_ID": startedIn}
+	env := herdr.ReadEnv(func(name string) string { return vars[name] })
+	h := harness{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+	h.app = &app{env: env, store: memo.Store{Root: state}, client: herdr.Client{SocketPath: socket},
+		stdin: strings.NewReader(""), stdout: h.stdout, stderr: h.stderr}
+	return h
+}
+
+func memosIn(t *testing.T, h harness) string {
+	t.Helper()
+	h.run(t, "list")
+	return h.stdout.String()
+}
+
+// The pane may have moved to another tab since it started, so HERDR_TAB_ID is only a fallback.
+func TestAppendWritesToThePanesTabOnlyWhenHerdrSaysWhichOrThatThePaneIsGone(t *testing.T) {
+	t.Run("pane moved", func(t *testing.T) {
+		srv := herdrtest.Start(t)
+		srv.AddPane(herdrtest.Pane{ID: "w1:p1", Tab: "w1:t2"})
+		h := inPane(t, srv.Socket, "w1:t1")
+		if code := h.run(t, "append", "note"); code != 0 {
+			t.Fatalf("exit %d: %s", code, h.stderr)
+		}
+		if out := memosIn(t, h); !strings.HasPrefix(out, "w1:t2") {
+			t.Fatalf("list = %q", out)
+		}
+	})
+	t.Run("pane unknown to Herdr", func(t *testing.T) {
+		srv := herdrtest.Start(t)
+		h := inPane(t, srv.Socket, "w1:t1")
+		if code := h.run(t, "append", "note"); code != 0 {
+			t.Fatalf("exit %d: %s", code, h.stderr)
+		}
+		if out := memosIn(t, h); !strings.HasPrefix(out, "w1:t1") {
+			t.Fatalf("list = %q", out)
+		}
+	})
+	t.Run("Herdr not answering", func(t *testing.T) {
+		h := inPane(t, filepath.Join(t.TempDir(), "absent.sock"), "w1:t1")
+		if code := h.run(t, "append", "note"); code != 1 {
+			t.Fatalf("exit %d", code)
+		}
+		if out := memosIn(t, h); out != "" {
+			t.Fatalf("appended to a tab Herdr did not confirm: %q", out)
+		}
+	})
 }
