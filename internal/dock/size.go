@@ -1,10 +1,12 @@
 package dock
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"os/exec"
 	"strconv"
+	"time"
 
 	"herdr-memo/internal/herdr"
 )
@@ -16,30 +18,32 @@ func SizePane(c herdr.Client, herdrBin, paneID string, rectWidth int) (herdr.Lay
 	if err != nil {
 		return lay, err
 	}
+	rect, found := lay.PaneRect(paneID)
 	split, path, ok := SplitBeside(lay, paneID)
-	if !ok || split.Rect.Width <= 0 {
+	if !found || !ok || split.Rect.Width <= 0 {
 		return lay, fmt.Errorf("pane %s has no left neighbor to share width with", paneID)
 	}
-	err = c.SetSplitRatio(paneID, path, RatioFor(split.Rect.Width, rectWidth))
-	if herdr.IsCode(err, "invalid_request") {
-		err = resizeWithCLI(herdrBin, paneID, lay, split, rectWidth)
-	}
-	if err != nil {
-		return lay, err
+	// Any failure falls back to the CLI: Herdr has retired API methods before, answering
+	// unknown_method or invalid_request.
+	if err := c.SetSplitRatio(paneID, path, RatioFor(split.Rect.Width, rectWidth)); err != nil {
+		if err := resizeWithCLI(herdrBin, paneID, rect.Width, split.Rect.Width, rectWidth); err != nil {
+			return lay, err
+		}
 	}
 	return c.Layout(paneID)
 }
 
 // resizeWithCLI is for a Herdr without layout.set_split_ratio. pane resize moves the ratio by an
 // amount instead of setting it, and a resize toward the right on the rightmost pane narrows it.
-func resizeWithCLI(herdrBin, paneID string, lay herdr.Layout, split herdr.Split, rectWidth int) error {
-	current, _ := lay.PaneRect(paneID)
-	amount := float64(current.Width-rectWidth) / float64(split.Rect.Width)
+func resizeWithCLI(herdrBin, paneID string, current, splitWidth, rectWidth int) error {
+	amount := float64(current-rectWidth) / float64(splitWidth)
 	direction := "right"
 	if amount < 0 {
 		direction = "left"
 	}
-	out, err := exec.Command(herdrBin, "pane", "resize", "--pane", paneID, "--direction", direction,
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, herdrBin, "pane", "resize", "--pane", paneID, "--direction", direction,
 		"--amount", strconv.FormatFloat(math.Abs(amount), 'f', 4, 64)).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("pane resize: %v: %s", err, out)
