@@ -1,0 +1,9 @@
+id = "herdr-memo"
+name = "herdr-memo"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "A per-tab scratch memo that opens in a right-side pane"
+platforms = ["macos", "linux"]
+
+[[build]]
+command = ["go", "build", "-trimpath", "-o", "bin/herdr-memo", "./cmd/herdr-memo"]
