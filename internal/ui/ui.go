@@ -233,8 +233,8 @@ func NewPopupKeys(configPath string) *keys.Matcher {
 		dock.ActionID(dock.Hide), dock.ActionID(dock.Edit), dock.ActionID(dock.Show)))
 }
 
-// A paste whose end never arrived is ended once its input has stopped, so the screen does not keep
-// collecting keys as pasted text.
+// tick retries a failed save, and ends a paste whose end never arrived once its input has stopped,
+// so the screen does not keep collecting keys as pasted text.
 func (s *Screen) tick(now time.Time) {
 	s.saver.Poll()
 	if s.pasting && now.Sub(s.pasteSeen) >= time.Second {

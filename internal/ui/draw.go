@@ -18,7 +18,7 @@ var (
 func (s *Screen) draw() {
 	s.screen.Clear()
 	w, h := s.screen.Size()
-	// With vim keys the bottom row is always kept for the mode, so the text does not move as the mode changes.
+	// With vim keys the bottom row is kept for the mode whenever the screen has more than one row, so the text does not move as the mode changes.
 	if status := s.status(); (status != "" || s.Vim != nil) && h > 1 {
 		h--
 		x := 0

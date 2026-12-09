@@ -15,13 +15,14 @@ import (
 
 	"github.com/BurntSushi/toml"
 
+	"herdr-memo/internal/dock"
 	"herdr-memo/internal/keys"
 )
 
 var keyBindings = []struct{ key, action, description string }{
-	{"prefix+m", "herdr-memo.toggle", "toggle memo"},
-	{"prefix+i", "herdr-memo.edit", "edit memo"},
-	{"prefix+f", "herdr-memo.popup", "memo popup"},
+	{"prefix+m", dock.ActionID(dock.Toggle), "toggle memo"},
+	{"prefix+i", dock.ActionID(dock.Edit), "edit memo"},
+	{"prefix+f", dock.ActionID(dock.Popup), "memo popup"},
 }
 
 // addKeyBindings appends to config.toml without rewriting it, so the user's comments and order stay.
@@ -76,8 +77,7 @@ func printList(a *app, title string, lines []string) {
 	}
 }
 
-// appendToConfig backs config.toml up, then appends block. It returns the backup's path, or "" for a new
-// config.toml.
+// appendToConfig returns the backup's path, or "" when it created config.toml.
 func appendToConfig(path, block string) (backup string, err error) {
 	old, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

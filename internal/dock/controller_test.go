@@ -273,7 +273,7 @@ func TestTheMemoPaneIsKeptWhenHerdrAnswersWithoutTheMemoPanesIDs(t *testing.T) {
 	}
 }
 
-func TestACommandThatChangesNothingWritesNoState(t *testing.T) {
+func TestAPopupWritesNoState(t *testing.T) {
 	_, ctl, k := tabWith(t, 120, noMemo)
 	if err := ctl.Run(Popup, k, userPane); err != nil {
 		t.Fatal(err)

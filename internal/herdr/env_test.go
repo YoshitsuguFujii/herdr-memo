@@ -36,7 +36,7 @@ func TestHerdrConfigIsReadFromTheDirectoryThatOwnsTheSocket(t *testing.T) {
 	}
 }
 
-func TestOutsideHerdrTheSessionVariableSelectsTheSocketAndInstance(t *testing.T) {
+func TestOutsideHerdrTheSessionVariableSelectsTheSocketInstanceAndFolders(t *testing.T) {
 	e := envFrom(map[string]string{"HOME": "/h", "HERDR_SESSION": "work"})
 	if e.SocketPath != "/h/.config/herdr/sessions/work/herdr.sock" || e.Instance() != "work" {
 		t.Fatalf("socket %q instance %q", e.SocketPath, e.Instance())

@@ -24,13 +24,14 @@ type use struct {
 }
 
 // herdrDefaults are the prefix bindings of Herdr's own actions that config.toml does not have to set,
-// from KeysConfig::default in Herdr's src/config/model.rs.
+// from KeysConfig::default in Herdr's src/config/model.rs. switch_tab (prefix+1..9) is left out: it is a
+// range, not a key, and init writes no digit key.
 var herdrDefaults = map[string]string{
 	"help": "prefix+?", "settings": "prefix+s", "new_workspace": "prefix+shift+n",
 	"new_worktree": "prefix+shift+g", "rename_workspace": "prefix+shift+w", "close_workspace": "prefix+shift+d",
 	"workspace_picker": "prefix+w", "goto": "prefix+g", "detach": "prefix+q", "reload_config": "prefix+shift+r",
 	"open_notification_target": "prefix+o", "new_tab": "prefix+c", "rename_tab": "prefix+shift+t",
-	"previous_tab": "prefix+p", "next_tab": "prefix+n", "switch_tab": "prefix+1..9", "close_tab": "prefix+shift+x",
+	"previous_tab": "prefix+p", "next_tab": "prefix+n", "close_tab": "prefix+shift+x",
 	"rename_pane": "prefix+shift+p", "edit_scrollback": "prefix+e", "copy_mode": "prefix+[",
 	"focus_pane_left": "prefix+h", "focus_pane_down": "prefix+j", "focus_pane_up": "prefix+k",
 	"focus_pane_right": "prefix+l", "swap_pane_left": "prefix+shift+h", "swap_pane_down": "prefix+shift+j",

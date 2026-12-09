@@ -30,7 +30,7 @@ func TestHerdrsDefaultKeyStaysUsedUntilTheConfigMovesItsAction(t *testing.T) {
 	}
 }
 
-func TestACommandsKeyIsUsedUnderTheConfiguredPrefixInAnySpelling(t *testing.T) {
+func TestACommandsKeyIsFoundUnderTheConfiguredPrefixInAnySpelling(t *testing.T) {
 	b, err := ReadBound(writeConfig(t, `
 [keys]
 prefix = "ctrl+a"

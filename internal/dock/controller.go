@@ -58,7 +58,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 		}
 	}
 	if callerPane == "" && slices.ContainsFunc(steps, needsCaller) {
-		if callerPane, err = c.anyPaneOf(k); err != nil {
+		if callerPane, err = c.userPaneOf(k); err != nil {
 			return err
 		}
 	}
@@ -206,7 +206,7 @@ func (c Controller) openPopupFrom(k memo.Key, st *memo.TabState, callerPane stri
 	pane := cmp.Or(callerPane, st.PaneID)
 	if pane == "" {
 		var err error
-		if pane, err = c.anyPaneOf(k); err != nil {
+		if pane, err = c.userPaneOf(k); err != nil {
 			return err
 		}
 	}
@@ -255,8 +255,8 @@ func needsCaller(step Step) bool {
 	return step == OpenMemo || step == OpenMemoFocused || step == ReopenMemo || step == FocusMemo
 }
 
-// anyPaneOf stands in for the calling pane.
-func (c Controller) anyPaneOf(k memo.Key) (string, error) {
+// userPaneOf finds a pane of the tab other than the memo, to stand in for the calling pane.
+func (c Controller) userPaneOf(k memo.Key) (string, error) {
 	panes, err := c.Client.Panes(k.WorkspaceID)
 	if err != nil {
 		return "", err

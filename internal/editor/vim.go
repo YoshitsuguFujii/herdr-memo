@@ -198,7 +198,6 @@ func (v *Vim) openLine(b *Buffer, at int) {
 	v.mode = Insert
 }
 
-// cut moves the clusters from the cursor up to end in its line into the register.
 func (v *Vim) cut(b *Buffer, end int) {
 	line := b.lines[b.cur.Line]
 	end = min(end, len(line))
