@@ -87,7 +87,7 @@ func (c Controller) apply(steps []Step, k memo.Key, st *memo.TabState, callerPan
 		case OpenPopup:
 			err = c.openPopupFrom(k, st, callerPane)
 		case LeaveMemo:
-			err = ReturnFocus(c.Client, st.PaneID, st.ReturnPane)
+			err = ReturnFocus(c.Client, k.TabID, st.PaneID, st.ReturnPane)
 		case FocusMemo:
 			if err = c.Client.FocusPluginPane(st.PaneID); err == nil {
 				st.ReturnPane = callerPane
@@ -100,13 +100,19 @@ func (c Controller) apply(steps []Step, k memo.Key, st *memo.TabState, callerPan
 	return nil
 }
 
-// ReturnFocus moves the keyboard from the memo pane to returnPane, or to the memo's left neighbor.
-// Only a pane Herdr refused falls back to the left neighbor: a focus without an answer may have
-// moved the keyboard already, to a pane other than that neighbor.
-func ReturnFocus(c herdr.Client, memoPane, returnPane string) error {
+// ReturnFocus moves the keyboard from the memo pane to returnPane, or to the memo's left neighbor when
+// returnPane is gone, has moved to another tab, or was refused. Without an answer it does not fall back:
+// a focus without an answer may have moved the keyboard already, to a pane other than that neighbor.
+func ReturnFocus(c herdr.Client, tabID, memoPane, returnPane string) error {
 	if returnPane != "" {
-		if err := c.FocusPane(returnPane); !herdr.Refused(err) {
+		pane, found, err := c.Pane(returnPane)
+		if err != nil {
 			return err
+		}
+		if found && pane.TabID == tabID {
+			if err := c.FocusPane(returnPane); !herdr.Refused(err) {
+				return err
+			}
 		}
 	}
 	return c.FocusDirection(memoPane, "left")

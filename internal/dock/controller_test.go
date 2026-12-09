@@ -340,6 +340,39 @@ func TestEditFromTheMemoPaneTakesTheKeyboardBackToThePaneItCameFrom(t *testing.T
 	}
 }
 
+// A pane moved to another tab after the memo was opened from it is no longer where the user came
+// from; going there would switch tabs.
+func TestEditFromTheMemoPaneStaysInTheTabWhenThePaneItCameFromMovedAway(t *testing.T) {
+	srv, ctl, k := tabWith(t, 120, memoOpen)
+	srv.Move(userPane, herdr.Rect{Width: 82, Height: 40})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2", Rect: herdr.Rect{Width: 120, Height: 40}})
+	if err := ctl.Store.UpdateState(k, func(st *memo.TabState) { st.ReturnPane = "w1:p3" }); err != nil {
+		t.Fatal(err)
+	}
+	srv.Focus(oldMemo)
+	if err := ctl.Run(Edit, k, oldMemo); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.Focused(); got != userPane {
+		t.Errorf("focus on %q, want the memo's left neighbor %q", got, userPane)
+	}
+}
+
+// Without an answer about the pane, going to the left neighbor instead could leave the keyboard in
+// another pane than the user expects; the failure is reported instead.
+func TestReturningFocusReportsAPaneLookupWithoutAnAnswer(t *testing.T) {
+	srv, ctl, _ := tabWith(t, 120, memoOpen)
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: tab, Rect: herdr.Rect{Y: 40, Width: 120, Height: 10}})
+	srv.Focus(oldMemo)
+	srv.Silence("pane.get")
+	if err := ReturnFocus(ctl.Client, tab, oldMemo, "w1:p3"); err == nil {
+		t.Error("reported the keyboard back without knowing where the pane is")
+	}
+	if got := srv.Focused(); got != oldMemo {
+		t.Errorf("focus moved to %q", got)
+	}
+}
+
 // Run with --tab, the command has no calling pane; the pane the user is in stands for it.
 func TestWithoutACallingPaneEditRecordsTheFocusedPaneAsTheReturnPane(t *testing.T) {
 	srv, ctl, k := memoTab(t, stacked, "")

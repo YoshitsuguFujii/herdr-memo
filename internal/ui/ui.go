@@ -324,7 +324,7 @@ func (s *Screen) finishEditing() {
 		s.quitting = true
 		return
 	}
-	if err := dock.ReturnFocus(s.Client, s.PaneID, s.Store.LoadState(s.Key).ReturnPane); err != nil {
+	if err := dock.ReturnFocus(s.Client, s.Key.TabID, s.PaneID, s.Store.LoadState(s.Key).ReturnPane); err != nil {
 		s.notice = cause(err) + "; could not leave the memo"
 	}
 }
