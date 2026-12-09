@@ -151,7 +151,6 @@ func (s Store) Rescue(k Key, text string) (string, error) {
 	return f.Name(), errors.Join(err, f.Close())
 }
 
-// UnsavedCopies lists the files Rescue wrote for the tab.
 func (s Store) UnsavedCopies(k Key) ([]string, error) {
 	dir := filepath.Dir(s.MemoPath(k))
 	entries, err := os.ReadDir(dir)

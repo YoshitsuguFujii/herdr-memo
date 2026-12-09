@@ -179,9 +179,9 @@ func TestAfterARestartOnlyAMemoPaneThatWasOpenComesBack(t *testing.T) {
 				if err := os.MkdirAll(filepath.Join(ctl.Store.Root, "tabs", "default"), 0o700); err != nil {
 					t.Fatal(err)
 				}
-				// The state still names the pane the user closed with Herdr's own keys, shown when last opened.
+				// The state still names the pane the user closed with Herdr's own keys.
 				state := filepath.Join(ctl.Store.Root, "tabs", "default", "w1_t1.json")
-				if err := os.WriteFile(state, []byte(`{"visible":true,"pane_id":"w1:p2"}`), 0o600); err != nil {
+				if err := os.WriteFile(state, []byte(`{"pane_id":"w1:p2"}`), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
