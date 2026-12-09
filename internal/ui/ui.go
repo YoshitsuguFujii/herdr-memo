@@ -223,11 +223,11 @@ func (s *Screen) sync() {
 	if !ok {
 		return
 	}
-	merged, clean := merge(base, s.buf.String(), theirs)
+	merged, notice := merge(base, s.buf.String(), theirs)
 	s.buf.SetText(merged)
 	s.saver.Resolve(theirs, merged)
-	if !clean {
-		s.notice = "Changed outside while you typed; both versions are kept"
+	if notice != "" {
+		s.notice = notice
 	}
 }
 

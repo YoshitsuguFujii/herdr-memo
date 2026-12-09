@@ -81,23 +81,25 @@ func TestALineAppendedFromOutsideWhileTypingLandsAfterTheTypedText(t *testing.T)
 	}
 }
 
-func TestAnOutsideChangeWhileTypingKeepsBothVersionsAndSaysSo(t *testing.T) {
-	cases := map[string]string{"cleared": "", "rewritten": "rewritten elsewhere\n"}
-	for name, theirs := range cases {
+func TestAnOutsideChangeWhileTypingKeepsTheTypedTextAndSaysSo(t *testing.T) {
+	cases := map[string]struct{ theirs, want, told string }{
+		"cleared":   {"", "a\ntyped", "Cleared"},
+		"rewritten": {"rewritten elsewhere\n", "a\ntyped\n\n" + outsideHeading + "rewritten elsewhere\n", "both"},
+	}
+	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			store, k := savedMemo(t, "a\n")
 			s, sim := openScreen(t, store, k, 60, 10)
 			press(s, tcell.KeyDown)
-			if err := store.Save(k, theirs); err != nil {
+			if err := store.Save(k, c.theirs); err != nil {
 				t.Fatal(err)
 			}
 			typeInto(s, "typed")
 			settle(s)
-			got := onDisk(t, store, k)
-			if !strings.HasPrefix(got, "a\ntyped") || !strings.Contains(got, theirs) {
-				t.Fatalf("memo = %q", got)
+			if got := onDisk(t, store, k); got != c.want {
+				t.Fatalf("memo = %q, want %q", got, c.want)
 			}
-			if warning := lastRow(s, sim); !strings.Contains(warning, "outside") {
+			if warning := lastRow(s, sim); !strings.Contains(warning, c.told) {
 				t.Fatalf("bottom row = %q", warning)
 			}
 		})

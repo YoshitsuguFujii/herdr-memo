@@ -76,7 +76,8 @@ Each change is written to the file a moment after you make it, in the background
 changes from outside while it is open, for example with `append`, the screen shows the new text.
 If you were typing at that moment, both are kept: lines appended at the end go after your text, and
 any other change is added below a `## Changed outside herdr-memo` heading, with a note on the bottom
-row. If a save fails, the bottom row says so and the memo keeps trying every second.
+row. If the memo was cleared from outside while you typed, your text is kept, and the bottom row
+says so. If a save fails, the bottom row says so and the memo keeps trying every second.
 
 Text from an input method is inserted at the terminal cursor, which sits where you type.
 

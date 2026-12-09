@@ -6,18 +6,27 @@ import "strings"
 const outsideHeading = "## Changed outside herdr-memo\n"
 
 // merge combines the text being edited (ours) with a change made outside (theirs) to the memo both
-// started from (base). Nothing either side wrote is lost. clean is false when the user should look.
-func merge(base, ours, theirs string) (merged string, clean bool) {
+// started from (base). Nothing typed is lost. notice is set when the user should look.
+func merge(base, ours, theirs string) (merged, notice string) {
 	switch {
 	case theirs == ours:
-		return ours, true
-	case strings.HasPrefix(theirs, base):
-		// Lines added at the end, as append does.
-		return addLines(ours, strings.TrimPrefix(theirs[len(base):], "\n")), true
+		return ours, ""
+	case ours == base:
+		return theirs, ""
+	case appendedLines(base, theirs):
+		return addLines(ours, strings.TrimPrefix(theirs[len(base):], "\n")), ""
 	case strings.TrimSpace(theirs) == "":
-		return ours, false
+		return ours, "Cleared outside while you typed; your text is kept"
 	}
-	return addLines(ours, "\n"+outsideHeading+theirs), false
+	return addLines(ours, "\n"+outsideHeading+theirs), "Changed outside while you typed; both versions are kept"
+}
+
+// appendedLines reports whether theirs is base with whole lines added at the end, as append writes them.
+func appendedLines(base, theirs string) bool {
+	if !strings.HasPrefix(theirs, base) {
+		return false
+	}
+	return base == "" || strings.HasSuffix(base, "\n") || strings.HasPrefix(theirs[len(base):], "\n")
 }
 
 func addLines(text, lines string) string {
