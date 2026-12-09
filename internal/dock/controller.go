@@ -39,6 +39,8 @@ func (c Controller) Run(cmd Command, k memo.Key, callerPane string) error {
 			st.PaneID, st.Visible = "", false
 		case OpenMemo, OpenMemoFocused:
 			err = c.open(&st, callerPane, step == OpenMemoFocused)
+		case OpenPopup:
+			err = c.openPopup(st.Cols)
 		case FocusMemo:
 			st.ReturnPane = callerPane
 			err = c.Client.FocusPluginPane(st.PaneID)
@@ -92,7 +94,14 @@ func (c Controller) open(st *memo.TabState, callerPane string, focus bool) error
 		return nil
 	}
 	// The popup sits over the whole session and closes with the memo, so it is not remembered as shown.
-	_, err = c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "popup", Placement: "popup",
+	return c.openPopup(cols)
+}
+
+func (c Controller) openPopup(cols int) error {
+	if cols <= 0 {
+		cols = DefaultCols
+	}
+	_, err := c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "popup", Placement: "popup",
 		Width: cols + popupChrome, Height: "70%", Focus: true})
 	return err
 }

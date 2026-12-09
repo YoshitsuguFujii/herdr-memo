@@ -10,6 +10,7 @@ import (
 
 	"herdr-memo/internal/dock"
 	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/keys"
 	"herdr-memo/internal/memo"
 	"herdr-memo/internal/ui"
 )
@@ -21,6 +22,7 @@ commands:
   show            open this tab's memo pane
   hide            close this tab's memo pane
   edit            open this tab's memo pane and type into it (Esc returns to your pane)
+  popup           show this tab's memo in a popup over the session (Esc closes it)
   append <text>   add text as a new line at the end of this tab's memo
   clear           empty this tab's memo
   list            list the memos of this Herdr session
@@ -135,7 +137,7 @@ func (a *app) dispatch(command string, inv invocation) error {
 			return err
 		}
 		return a.store.Save(k, "")
-	case "toggle", "show", "hide", "edit":
+	case "toggle", "show", "hide", "edit", "popup":
 		k, err := a.key(inv.tab)
 		if err != nil {
 			return err
@@ -196,6 +198,8 @@ func (a *app) runScreen(args []string) error {
 	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID}
 	if args[0] == "popup" {
 		s.Placement, s.PaneID = ui.Popup, ""
+		s.CloseKeys = keys.NewMatcher(keys.Bindings(a.env.ConfigPath,
+			"herdr-memo.toggle", "herdr-memo.popup", "herdr-memo.hide", "herdr-memo.edit"))
 	}
 	k, err := a.key("")
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"herdr-memo/internal/dock"
 	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/keys"
 	"herdr-memo/internal/memo"
 )
 
@@ -33,6 +34,8 @@ type Screen struct {
 	HerdrBin  string
 	// PaneID is the memo pane's own id; popups have none.
 	PaneID string
+	// CloseKeys recognizes the keys that close the popup; Herdr passes them to the popup instead of acting on them.
+	CloseKeys *keys.Matcher
 
 	buf      *editor.Buffer
 	saver    *saver
@@ -103,6 +106,15 @@ func (s *Screen) handle(ev tcell.Event) {
 	case *tcell.EventPaste:
 		s.pasting = ev.Start()
 	case *tcell.EventKey:
+		if s.CloseKeys != nil && !s.pasting {
+			switch s.CloseKeys.Feed(keys.FromEvent(ev)) {
+			case keys.Matched:
+				s.finishEditing()
+				return
+			case keys.Partial:
+				return
+			}
+		}
 		if ev.Key() == tcell.KeyEscape && !s.pasting {
 			s.finishEditing()
 			return

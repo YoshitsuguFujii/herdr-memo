@@ -13,6 +13,8 @@ const (
 	Show   Command = "show"
 	Hide   Command = "hide"
 	Edit   Command = "edit"
+	// Popup shows the memo over the session without touching the layout.
+	Popup Command = "popup"
 )
 
 // Observed is the memo pane of a tab as Herdr shows it now.
@@ -38,6 +40,7 @@ const (
 	// OpenMemoFocused is OpenMemo with the keyboard moved into the memo.
 	OpenMemoFocused
 	FocusMemo
+	OpenPopup
 )
 
 var plans = map[Command]map[Observed][]Step{
@@ -45,6 +48,7 @@ var plans = map[Command]map[Observed][]Step{
 	Show:   {Closed: {OpenMemo}, Open: {}, Leftover: {CloseLeftover, OpenMemo}},
 	Hide:   {Closed: {}, Open: {CloseMemo}, Leftover: {CloseLeftover}},
 	Edit:   {Closed: {OpenMemoFocused}, Open: {FocusMemo}, Leftover: {CloseLeftover, OpenMemoFocused}},
+	Popup:  {Closed: {OpenPopup}, Open: {OpenPopup}, Leftover: {OpenPopup}},
 }
 
 // Plan lists the steps that take the tab from what Herdr shows to what the user asked for.

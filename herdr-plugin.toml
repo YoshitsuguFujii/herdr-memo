@@ -28,6 +28,11 @@ id = "edit"
 title = "Edit memo"
 command = ["bin/herdr-memo", "edit"]
 
+[[actions]]
+id = "popup"
+title = "Memo popup"
+command = ["bin/herdr-memo", "popup"]
+
 [[panes]]
 id = "dock"
 title = "herdr-memo"
