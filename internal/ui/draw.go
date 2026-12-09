@@ -20,11 +20,7 @@ func (s *Screen) draw() {
 	w, h := s.screen.Size()
 	if status := s.status(); status != "" && h > 1 {
 		h--
-		x := 0
-		for _, c := range editor.NewBuffer(status).Line(0) {
-			s.screen.Put(x, h, editor.Printable(c.Text), warning)
-			x += c.Width
-		}
+		s.putText(0, h, status, warning)
 	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
@@ -46,6 +42,15 @@ func (s *Screen) draw() {
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
 	s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	s.screen.Show()
+}
+
+// putText writes text on one row from column x and returns the column after it.
+func (s *Screen) putText(x, y int, text string, style tcell.Style) int {
+	for _, c := range editor.NewBuffer(text).Line(0) {
+		s.screen.Put(x, y, editor.Printable(c.Text), style)
+		x += c.Width
+	}
+	return x
 }
 
 func (s *Screen) status() string {
