@@ -239,7 +239,6 @@ func (s *Screen) collect(ev *tcell.EventKey) {
 }
 
 func (s *Screen) edit(ev *tcell.EventKey) bool {
-	w, h := s.screen.Size()
 	switch ev.Key() {
 	case tcell.KeyRune:
 		s.buf.Insert(string(ev.Rune()))
@@ -256,6 +255,14 @@ func (s *Screen) edit(ev *tcell.EventKey) bool {
 	case tcell.KeyDelete, tcell.KeyCtrlD:
 		s.buf.Delete()
 		return true
+	}
+	s.move(ev)
+	return false
+}
+
+func (s *Screen) move(ev *tcell.EventKey) {
+	w, h := s.screen.Size()
+	switch ev.Key() {
 	case tcell.KeyLeft, tcell.KeyCtrlB:
 		s.buf.Left()
 	case tcell.KeyRight, tcell.KeyCtrlF:
@@ -277,7 +284,6 @@ func (s *Screen) edit(ev *tcell.EventKey) bool {
 			s.buf.Down(w)
 		}
 	}
-	return false
 }
 
 // A change from outside while keys are being typed is merged with the typed text by the next save.
