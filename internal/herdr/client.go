@@ -277,23 +277,23 @@ func (c Client) FocusDirection(paneID, direction string) error {
 	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
 }
 
-// An error means the list is unknown, not empty. An answer without the list, or with a tab without
-// an id, is unknown too: a caller deletes the memos of the tabs the list leaves out.
+// An error means the list is unknown. An answer without tabs, or with a tab without an id, is unknown
+// too: a caller deletes the memos of the tabs the list leaves out. A Herdr started by a client has a
+// tab before plugins run, so no tabs is not taken for every tab closed.
 func (c Client) TabIDs() ([]string, error) {
 	var r struct {
-		// A pointer tells an answer without tabs, or with null, from an empty list.
-		Tabs *[]struct {
+		Tabs []struct {
 			TabID string `json:"tab_id"`
 		} `json:"tabs"`
 	}
 	if err := c.call("tab.list", nil, &r); err != nil {
 		return nil, err
 	}
-	if r.Tabs == nil {
-		return nil, errors.New("tab.list answered without a tab list")
+	if len(r.Tabs) == 0 {
+		return nil, errors.New("tab.list answered no tabs")
 	}
-	ids := make([]string, len(*r.Tabs))
-	for i, t := range *r.Tabs {
+	ids := make([]string, len(r.Tabs))
+	for i, t := range r.Tabs {
 		if t.TabID == "" {
 			return nil, errors.New("tab.list answered a tab without an id")
 		}

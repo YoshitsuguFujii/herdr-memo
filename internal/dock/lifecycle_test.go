@@ -82,13 +82,15 @@ func TestStartupForgetsMemosOfTabsThatWereNotRestored(t *testing.T) {
 	}
 }
 
-func TestStartupWithNoTabsRestoredForgetsEveryMemo(t *testing.T) {
+// A Herdr started by a client has a tab before the startup hook runs, so an empty list is not a session
+// whose tabs are all gone. A memo kept here is still forgotten when a new tab takes its id.
+func TestStartupKeepsEveryMemoWhenHerdrListsNoTabs(t *testing.T) {
 	socket := fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list","tabs":[]}}`)
 	c := controllerWithMemos(t, socket, "w1:t1", "w2:t1")
-	if err := c.Startup("default"); err != nil {
-		t.Fatal(err)
+	if err := c.Startup("default"); err == nil {
+		t.Error("startup reported success with an empty tab list")
 	}
-	if got := remaining(t, c); len(got) != 0 {
+	if got := remaining(t, c); len(got) != 2 {
 		t.Fatalf("remaining %v", got)
 	}
 }
