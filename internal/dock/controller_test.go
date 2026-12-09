@@ -341,7 +341,7 @@ func TestEditFromTheMemoPaneTakesTheKeyboardBackToThePaneItCameFrom(t *testing.T
 }
 
 // Run with --tab, the command has no calling pane; the pane the user is in stands for it.
-func TestWithoutACallingPaneEditReturnsToTheFocusedPane(t *testing.T) {
+func TestWithoutACallingPaneEditRecordsTheFocusedPaneAsTheReturnPane(t *testing.T) {
 	srv, ctl, k := memoTab(t, stacked, "")
 	srv.Focus("w1:p3")
 	if err := ctl.Run(Edit, k, ""); err != nil {
@@ -368,10 +368,8 @@ func TestThePopupOpensTheMemoOfTheTabTheCommandIsFor(t *testing.T) {
 	}
 }
 
-// A popup takes 60% of the width and 70% of the height of the screen, but is never narrower than the
-// 36 columns of the memo plus the 3 of its border and scrollbar. The popup opened when the tab is too
-// narrow for the memo pane is sized the same.
-func TestThePopupIsSixtyPercentWideButNoNarrowerThanTheMemo(t *testing.T) {
+// The popup opened when the tab is too narrow for the memo pane is sized the same.
+func TestThePopupTakesAShareOfTheScreenButIsNoNarrowerThanTheMemo(t *testing.T) {
 	cases := []struct {
 		cmd       Command
 		width     int

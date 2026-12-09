@@ -214,7 +214,7 @@ func TestArgumentsACommandDoesNotTakeAreRefused(t *testing.T) {
 	}
 }
 
-func TestPurgeAsksWithTheNumberOfMemosAndTabStatesItDeletes(t *testing.T) {
+func TestPurgeAsksWithTheNumberOfMemosCopiesTabStatesAndSessionsItDeletes(t *testing.T) {
 	state := t.TempDir()
 	def := newHarness(t, state, "", "n\n", true)
 	work := newHarness(t, state, "work", "", false)

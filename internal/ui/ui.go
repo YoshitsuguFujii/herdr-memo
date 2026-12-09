@@ -275,8 +275,8 @@ func (s *Screen) edit(ev *tcell.EventKey) bool {
 	return false
 }
 
-// sync takes in what the saver reported. A memo grown from text typed since is left to the next
-// write, which merges it again.
+// When keys were typed after the write the saver reports, the screen keeps the typed text, and saving
+// it merges the outside change in again.
 func (s *Screen) sync() {
 	u, ok := s.saver.Take()
 	if !ok {
@@ -291,7 +291,8 @@ func (s *Screen) sync() {
 	}
 }
 
-// When the memo cannot be written, the text goes to a copy beside it, and the error says where.
+// When the memo cannot be written, the text goes to a new hidden file in the memo's folder, and the
+// error gives its path.
 func (s *Screen) saveBeforeExit() error {
 	s.endPaste()
 	s.saver.Flush()
