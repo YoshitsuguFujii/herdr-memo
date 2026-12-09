@@ -340,7 +340,7 @@ func (s *Screen) fitWidth(remembered int) {
 	if err != nil {
 		return
 	}
-	s.note(lay)
+	s.rememberLayout(lay)
 }
 
 // followResize tells apart a window resize, which keeps the remembered width, from the user
@@ -356,7 +356,7 @@ func (s *Screen) followResize() {
 	case lay.Area.Width != s.areaW:
 		s.fitWidth(s.Store.LoadState(s.Key).Cols)
 	case rect.Width != s.rectW:
-		s.note(lay)
+		s.rememberLayout(lay)
 		cols, _ := s.screen.Size()
 		if before.ID != "" && s.beside.ID == before.ID && s.beside.Rect == before.Rect && dock.Fits(s.beside.Rect.Width, cols) {
 			_ = s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.Cols = cols })
@@ -364,7 +364,7 @@ func (s *Screen) followResize() {
 	}
 }
 
-func (s *Screen) note(lay herdr.Layout) {
+func (s *Screen) rememberLayout(lay herdr.Layout) {
 	rect, _ := lay.PaneRect(s.PaneID)
 	s.beside, _, _ = dock.SplitBeside(lay, s.PaneID)
 	s.areaW, s.rectW = lay.Area.Width, rect.Width
