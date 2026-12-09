@@ -194,13 +194,36 @@ func TestStaleTemporaryFilesAreRemovedButFreshOnesStay(t *testing.T) {
 }
 
 func TestTabIDsThatCouldEscapeTheMemoFolderAreRejected(t *testing.T) {
-	for _, tab := range []string{"", "w1", "../w1:t1", "w1/t1:x", "w1:t1/../../x", ":t1"} {
+	for _, tab := range []string{"", "w1", "../w1:t1", "w1/t1:x", "w1:t1/../../x", ":t1", "w1:"} {
 		if _, err := KeyFor("default", tab); err == nil {
 			t.Errorf("KeyFor(%q) accepted", tab)
 		}
 	}
 	if _, err := KeyFor("..", "w1:t1"); err == nil {
 		t.Errorf("instance \"..\" accepted")
+	}
+}
+
+// Keys come back from file names, where ':' is written as '_'. An id that would read back as another
+// tab's id is refused, or startup would take a live tab's memo for a closed tab's.
+func TestATabIDIsAcceptedOnlyWhenItComesBackFromTheFileNameUnchanged(t *testing.T) {
+	for _, tab := range []string{"w_1:t1", "w1:t_1", "w1:t1:x"} {
+		if _, err := KeyFor("default", tab); err == nil {
+			t.Errorf("KeyFor(%q) accepted", tab)
+		}
+	}
+	s := newStore(t)
+	for _, tab := range []string{"w1:t1", "wA:t10", "w1X:t2", "w.1:t-1"} {
+		if err := s.Save(mustKey(t, "a-b_1", tab), "memo"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keys, err := s.Keys("a-b_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tabIDs(keys); got != "w.1:t-1 w1:t1 w1X:t2 wA:t10" {
+		t.Fatalf("keys = %q", got)
 	}
 }
 

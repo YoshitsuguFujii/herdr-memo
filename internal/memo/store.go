@@ -22,20 +22,21 @@ type Key struct {
 }
 
 func KeyFor(instance, tabID string) (Key, error) {
-	ws, _, ok := strings.Cut(tabID, ":")
-	if !ok || ws == "" || !validID(tabID) || !validID(instance) {
+	ws, tab, ok := strings.Cut(tabID, ":")
+	if !ok || !validWord(ws, false) || !validWord(tab, false) || !validWord(instance, true) {
 		return Key{}, fmt.Errorf("invalid tab id %q", tabID)
 	}
 	return Key{Instance: instance, WorkspaceID: ws, TabID: tabID}, nil
 }
 
-// Herdr ids are short ASCII words joined by ':'; anything else must not reach a file name.
-func validID(id string) bool {
-	if id == "" || id == "." || id == ".." {
+// Herdr ids are short ASCII words; anything else must not reach a file name. Tab ids may not hold
+// '_', which stands for their ':' in file names, so every file name reads back as the id it came from.
+func validWord(word string, underscore bool) bool {
+	if word == "" || word == "." || word == ".." {
 		return false
 	}
-	for _, r := range id {
-		ok := r == ':' || r == '-' || r == '_' || r == '.' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
+	for _, r := range word {
+		ok := r == '-' || r == '.' || r == '_' && underscore || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
 		if !ok {
 			return false
 		}
@@ -177,7 +178,7 @@ func (s Store) Instances() ([]string, error) {
 			return nil, err
 		}
 		for _, e := range entries {
-			if !e.IsDir() || !validID(e.Name()) {
+			if !e.IsDir() || !validWord(e.Name(), true) {
 				continue
 			}
 			if keys, err := s.Keys(e.Name()); err == nil && len(keys) > 0 {
