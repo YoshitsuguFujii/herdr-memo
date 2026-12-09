@@ -271,7 +271,7 @@ func (s *Screen) draw() {
 		h--
 		x := 0
 		for _, c := range editor.NewBuffer(status).Line(0) {
-			s.screen.Put(x, h, c.Text, warning)
+			s.screen.Put(x, h, editor.Printable(c.Text), warning)
 			x += c.Width
 		}
 	}
@@ -284,8 +284,8 @@ func (s *Screen) draw() {
 		style := lineStyle(line)
 		x := 0
 		for _, c := range line[r.Start:r.End] {
-			text := c.Text
-			if text == "\t" {
+			text := editor.Printable(c.Text)
+			if c.Text == "\t" {
 				text = " "
 			}
 			s.screen.Put(x, y, text, style)

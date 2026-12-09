@@ -130,3 +130,12 @@ func TestPurgeDeletesEverySessionsMemosOnlyAfterConfirmation(t *testing.T) {
 		})
 	}
 }
+
+func TestListShowsControlCharactersAsVisibleSymbols(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "\x1b]0;title\a done")
+	h.run(t, "list")
+	if out := h.stdout.String(); strings.ContainsAny(out, "\x1b\a") || !strings.Contains(out, "␛]0;title␇ done") {
+		t.Fatalf("list = %q", out)
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"herdr-memo/internal/dock"
+	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/keys"
 	"herdr-memo/internal/memo"
@@ -239,7 +240,7 @@ func (a *app) list() error {
 func firstLine(body string) string {
 	for _, line := range strings.Split(body, "\n") {
 		if line = strings.TrimSpace(line); line != "" {
-			return line
+			return editor.Printable(line)
 		}
 	}
 	return "(empty)"

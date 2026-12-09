@@ -27,6 +27,23 @@ func clusters(s string) []Cluster {
 	return out
 }
 
+// Printable replaces control characters with visible symbols, so text written to a terminal cannot
+// move the cursor, change colors or set the window title. Each symbol takes the one cell the
+// buffer gives a control character.
+func Printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r < 0x20:
+			return 0x2400 + r // Unicode's control pictures: ␀ … ␟
+		case r == 0x7f:
+			return '␡'
+		case r >= 0x80 && r < 0xa0:
+			return '�'
+		}
+		return r
+	}, s)
+}
+
 // Positions are (line, cluster index), never byte offsets.
 type Buffer struct {
 	lines [][]Cluster

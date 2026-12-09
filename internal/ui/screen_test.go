@@ -143,3 +143,19 @@ func TestAMemoDeletedWhileOpenIsNotWrittenBackWhenThePaneCloses(t *testing.T) {
 		t.Fatalf("memo file came back: %v", err)
 	}
 }
+
+func TestControlCharactersInTheMemoAreDrawnAsVisibleSymbols(t *testing.T) {
+	text := "\x1b[31mred\a\r\n\u009b2J\x7f"
+	store, k := savedMemo(t, text)
+	s, sim := openScreen(t, store, k, 40, 10)
+	s.draw()
+	if got := row(sim, 0); got != "␛[31mred␇␍" {
+		t.Errorf("first row = %q", got)
+	}
+	if got := row(sim, 1); got != "�2J␡" {
+		t.Errorf("second row = %q", got)
+	}
+	if got := onDisk(t, store, k); got != text {
+		t.Errorf("memo changed to %q", got)
+	}
+}
