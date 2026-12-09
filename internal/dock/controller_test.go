@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"herdr-memo/internal/herdr"
@@ -311,19 +312,90 @@ var stacked = []herdrtest.Pane{
 	{ID: "w1:p3", Tab: tab, Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}},
 }
 
-// The memo pane may be all that is left of the tab; closing it or opening the popup needs no other pane.
-func TestTheMemoClosesAndThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
-	for _, cmd := range []Command{Hide, Toggle, Popup} {
-		srv, ctl, k := tabWithPanes(t, nil, userPane)
-		srv.Focus(oldMemo)
-		if err := ctl.Run(cmd, k, oldMemo); err != nil {
-			t.Errorf("%s: %v", cmd, err)
-			continue
-		}
-		open, popups := len(srv.Panes()), len(srv.Popups())
-		if cmd == Popup && (open != 1 || popups != 1) || cmd != Popup && (open != 0 || popups != 0) {
-			t.Errorf("%s: %d panes, %d popups", cmd, open, popups)
-		}
+// tabOfOnly builds a tab whose one pane is the memo pane or its leftover, as when the user's shell beside
+// it exited. Another tab of the workspace still has a pane.
+func tabOfOnly(t *testing.T, b before) (*herdrtest.Server, Controller, memo.Key) {
+	t.Helper()
+	srv, c, k := tabWithPanes(t, []herdrtest.Pane{{ID: "w1:p3", Tab: "w1:t2", Rect: herdr.Rect{Width: 120, Height: 40}}}, "")
+	srv.SetTabs(tab, "w1:t2")
+	argv := herdrtest.MemoArgv
+	if b == leftoverShell {
+		argv = [][]string{{"/bin/bash"}}
+	}
+	srv.AddPane(herdrtest.Pane{ID: oldMemo, Tab: tab, Label: PaneTitle, Argv: argv, Rect: herdr.Rect{Width: 120, Height: 40}})
+	srv.Focus(oldMemo)
+	if err := c.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID, st.ReturnPane = oldMemo, userPane }); err != nil {
+		t.Fatal(err)
+	}
+	return srv, c, k
+}
+
+// Herdr closes a tab with its last pane, and the closed tab takes its memo with it.
+func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
+	cases := []struct {
+		cmd    Command
+		before before
+	}{
+		{Hide, memoOpen},
+		{Toggle, memoOpen},
+		{Hide, leftoverShell},
+		{Toggle, leftoverShell},
+		{Show, leftoverShell},
+		{Edit, leftoverShell},
+		{Restore, leftoverShell},
+	}
+	names := []string{"no memo", "the memo pane", "the leftover shell"}
+	for _, c := range cases {
+		t.Run(string(c.cmd)+" with only "+names[c.before], func(t *testing.T) {
+			srv, ctl, k := tabOfOnly(t, c.before)
+			var err error
+			if c.cmd == Restore {
+				err = ctl.Startup("default")
+			} else {
+				err = ctl.Run(c.cmd, k, oldMemo)
+			}
+			if err == nil || !strings.Contains(err.Error(), "last pane in the tab") {
+				t.Errorf("error %v, want one saying the memo pane is the last pane in the tab", err)
+			}
+			if got := observe(t, srv, ctl, k); got.memoPanes+got.leftoverShells != 1 {
+				t.Errorf("got %+v, want %s left open", got, oldMemo)
+			}
+			if got := ctl.Store.LoadState(k); got != (memo.TabState{PaneID: oldMemo, ReturnPane: userPane}) {
+				t.Errorf("state %+v changed", got)
+			}
+		})
+	}
+}
+
+// The popup sits over the session, not in the tab, so it needs no other pane.
+func TestThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
+	srv, ctl, k := tabOfOnly(t, memoOpen)
+	if err := ctl.Run(Popup, k, oldMemo); err != nil {
+		t.Fatal(err)
+	}
+	if got := observe(t, srv, ctl, k); got != (after{memoPanes: 1, popups: 1, inMemo: true, returnsToUser: true}) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// Without the tab's full pane list, the memo pane may be the last pane of the tab.
+func TestTheMemoPaneIsNotClosedWhenHerdrAnswersWithoutTheTabsPanes(t *testing.T) {
+	answers := map[string]string{
+		"no pane list":       `{"type":"pane_list"}`,
+		"null pane list":     `{"type":"pane_list","panes":null}`,
+		"pane without a tab": `{"type":"pane_list","panes":[{"pane_id":"w1:p1","workspace_id":"w1"}]}`,
+	}
+	for answer, result := range answers {
+		t.Run(answer, func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, memoOpen)
+			srv.Answer("pane.list", result)
+			if err := ctl.Run(Hide, k, userPane); err == nil {
+				t.Error("reported the memo pane closed without knowing the tab's panes")
+			}
+			if got := observe(t, srv, ctl, k); got.memoPanes != 1 || ctl.Store.LoadState(k).PaneID != oldMemo {
+				t.Errorf("memo pane %s closed or forgotten: %+v", oldMemo, got)
+			}
+		})
 	}
 }
 

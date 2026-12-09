@@ -52,6 +52,11 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 		}
 	}
 	steps := Plan(cmd, now)
+	if slices.ContainsFunc(steps, closes) {
+		if err := c.refuseLastPane(k, st.PaneID); err != nil {
+			return err
+		}
+	}
 	if callerPane == "" && slices.ContainsFunc(steps, needsCaller) {
 		if callerPane, err = c.anyPaneOf(k); err != nil {
 			return err
@@ -231,6 +236,20 @@ const (
 	// popupChrome is the columns a popup spends on its border and scrollbar.
 	popupChrome = 3
 )
+
+func closes(step Step) bool { return step == CloseMemo || step == CloseLeftover }
+
+// Herdr closes a tab with its last pane, and the memo of a closed tab is forgotten.
+func (c Controller) refuseLastPane(k memo.Key, paneID string) error {
+	panes, err := c.Client.Panes(k.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(panes, func(p herdr.Pane) bool { return p.TabID == k.TabID && p.PaneID != paneID }) {
+		return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
+	}
+	return nil
+}
 
 func needsCaller(step Step) bool {
 	return step == OpenMemo || step == OpenMemoFocused || step == ReopenMemo || step == FocusMemo
