@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gdamore/tcell/v2"
+
 	"herdr-memo/internal/memo"
 )
 
@@ -30,19 +32,60 @@ func onDisk(t *testing.T, store memo.Store, k memo.Key) string {
 	return body
 }
 
-func TestTypingDoesNotOverwriteALineAppendedFromOutside(t *testing.T) {
+func TestAWriteThatMeetsAnOutsideChangeSavesBothInThatWrite(t *testing.T) {
 	store, k := savedMemo(t, "a\n")
-	sv := newSaver(store, k, "a\n")
+	s, _ := openScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyDown)
+	typeInto(s, "typed")
 	if err := store.Append(k, "from the agent"); err != nil {
 		t.Fatal(err)
 	}
-	sv.Save("a\ntyped")
-	sv.Flush()
-	if got := onDisk(t, store, k); got != "a\nfrom the agent\n" {
+	s.saver.Flush()
+	if got := onDisk(t, store, k); got != "a\ntyped\nfrom the agent\n" {
 		t.Fatalf("memo = %q", got)
 	}
-	if _, theirs, ok := sv.Outside(); !ok || theirs != "a\nfrom the agent\n" {
-		t.Fatalf("outside change not reported: %q %v", theirs, ok)
+}
+
+// The screen takes in a merged memo a moment after it was written; typing in that moment must not
+// add the outside change a second time.
+func TestTypingBeforeTheScreenShowsAMergedMemoAddsTheOutsideChangeOnce(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, _ := openScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyDown)
+	typeInto(s, "x")
+	if err := store.Append(k, "from the agent"); err != nil {
+		t.Fatal(err)
+	}
+	s.saver.Flush()
+	typeInto(s, "y")
+	settle(s)
+	if got := onDisk(t, store, k); got != "a\nxy\nfrom the agent\n" {
+		t.Fatalf("memo = %q", got)
+	}
+	if got := s.buf.String(); got != "a\nxy\nfrom the agent\n" {
+		t.Fatalf("screen shows %q", got)
+	}
+	typeInto(s, "z")
+	settle(s)
+	if got := onDisk(t, store, k); got != "a\nxyz\nfrom the agent\n" {
+		t.Fatalf("memo after typing on = %q", got)
+	}
+}
+
+func TestWithNothingTypedAnOutsideChangeIsShown(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, _ := openScreen(t, store, k, 40, 10)
+	if err := store.Append(k, "b"); err != nil {
+		t.Fatal(err)
+	}
+	settle(s)
+	if got := s.buf.String(); got != "a\nb\n" {
+		t.Fatalf("screen shows %q", got)
+	}
+	typeInto(s, "c")
+	settle(s)
+	if got := onDisk(t, store, k); got != "ca\nb\n" {
+		t.Fatalf("memo = %q", got)
 	}
 }
 
@@ -62,36 +105,11 @@ func TestAFailedSaveKeepsTheTextAndWritesItOnRetry(t *testing.T) {
 	if err := os.Remove(root); err != nil {
 		t.Fatal(err)
 	}
-	sv.Retry()
 	sv.Flush()
 	if got := onDisk(t, store, k); got != "typed" {
 		t.Fatalf("memo after retry = %q", got)
 	}
 	if err := sv.Failed(); err != nil {
 		t.Fatalf("still reported as failed: %v", err)
-	}
-}
-
-func TestUnsavedTextIsNotReplacedByTheFileOnDisk(t *testing.T) {
-	store, k := savedMemo(t, "a\n")
-	sv := newSaver(store, k, "a\n")
-	if err := store.Save(k, "rewritten outside\n"); err != nil {
-		t.Fatal(err)
-	}
-	sv.Save("a\ntyped")
-	sv.Flush() // finds the outside change and holds the typed text back
-	if body, changed := sv.Reload(); changed {
-		t.Fatalf("reloaded %q over unsaved text", body)
-	}
-}
-
-func TestWithNothingUnsavedAnOutsideChangeIsReloaded(t *testing.T) {
-	store, k := savedMemo(t, "a\n")
-	sv := newSaver(store, k, "a\n")
-	if err := store.Append(k, "b"); err != nil {
-		t.Fatal(err)
-	}
-	if body, changed := sv.Reload(); !changed || body != "a\nb\n" {
-		t.Fatalf("reload = %q %v", body, changed)
 	}
 }

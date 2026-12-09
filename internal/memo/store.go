@@ -89,46 +89,36 @@ func (s Store) Load(k Key) (string, error) {
 }
 
 func (s Store) Save(k Key, body string) error {
-	return s.withLock(k, func() error { return s.saveLocked(k, body) })
+	return s.Update(k, func(string, bool) (string, error) { return body, nil })
 }
 
-// ErrChanged reports that the memo no longer holds the text a save started from.
-var ErrChanged = errors.New("memo changed outside this editor")
-
-// Replace saves body only while the memo still holds base, so a change made from outside is never
-// overwritten unseen. Otherwise it returns ErrChanged with what the memo holds now; gone reports
-// that the file was deleted.
-func (s Store) Replace(k Key, base, body string) (now string, gone bool, err error) {
-	err = s.withLock(k, func() error {
-		data, err := os.ReadFile(s.MemoPath(k))
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			if base != "" {
-				gone = true
-				return ErrChanged
-			}
-		case err != nil:
-			return err
-		case string(data) != base:
-			now = string(data)
-			return ErrChanged
-		}
-		return s.saveLocked(k, body)
-	})
-	return now, gone, err
-}
-
-func (s Store) Append(k Key, text string) error {
+// Update replaces the memo with what change makes of it, under the store lock, so no other write
+// lands between reading the memo and writing it. exists is false when there is no memo file; it stays
+// missing when change returns "". An error from change leaves the memo as it is and is returned.
+func (s Store) Update(k Key, change func(cur string, exists bool) (string, error)) error {
 	return s.withLock(k, func() error {
-		body, err := s.Load(k)
+		data, err := os.ReadFile(s.MemoPath(k))
+		exists := err == nil
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		next, err := change(string(data), exists)
 		if err != nil {
 			return err
 		}
+		if next == string(data) {
+			return nil
+		}
+		return writeAtomic(s.MemoPath(k), []byte(next))
+	})
+}
+
+func (s Store) Append(k Key, text string) error {
+	return s.Update(k, func(body string, _ bool) (string, error) {
 		if body != "" && !strings.HasSuffix(body, "\n") {
 			body += "\n"
 		}
-		body += strings.TrimRight(text, "\n") + "\n"
-		return s.saveLocked(k, body)
+		return body + strings.TrimRight(text, "\n") + "\n", nil
 	})
 }
 
@@ -281,10 +271,6 @@ func (s Store) RemoveStaleTemps(instance string, olderThan time.Duration) {
 			}
 		}
 	}
-}
-
-func (s Store) saveLocked(k Key, body string) error {
-	return writeAtomic(s.MemoPath(k), []byte(body))
 }
 
 func (s Store) withLock(k Key, fn func() error) error {

@@ -42,7 +42,6 @@ func typeInto(s *Screen, text string) {
 func settle(s *Screen) {
 	s.saver.Flush()
 	s.sync()
-	s.saver.Flush()
 }
 
 func row(sim tcell.SimulationScreen, y int) string {
@@ -122,7 +121,6 @@ func TestAFailedSaveIsShownUntilASaveSucceeds(t *testing.T) {
 	if err := os.Remove(root); err != nil {
 		t.Fatal(err)
 	}
-	s.saver.Retry()
 	settle(s)
 	if warning := lastRow(s, sim); warning != "" {
 		t.Fatalf("bottom row after the save = %q", warning)

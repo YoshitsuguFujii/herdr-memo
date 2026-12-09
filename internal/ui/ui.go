@@ -55,6 +55,7 @@ func (s *Screen) Run() error {
 	if err := s.load(); err != nil {
 		return err
 	}
+	go s.saver.run()
 	defer s.persist()
 	if s.Placement == Docked {
 		// Sizing before the first output makes Herdr draw the neighbor once, at its final width.
@@ -96,8 +97,8 @@ func (s *Screen) loop() error {
 	signal.Notify(hangup, syscall.SIGHUP, syscall.SIGTERM)
 	events := make(chan tcell.Event, 16)
 	go s.screen.ChannelEvents(events, nil)
-	reload := time.NewTicker(time.Second)
-	defer reload.Stop()
+	poll := time.NewTicker(time.Second)
+	defer poll.Stop()
 
 	s.draw()
 	for !s.quitting {
@@ -108,11 +109,8 @@ func (s *Screen) loop() error {
 			s.handle(ev)
 		case <-s.saver.News():
 			s.sync()
-		case <-reload.C:
-			s.saver.Retry()
-			if body, changed := s.saver.Reload(); changed {
-				s.buf.SetText(body)
-			}
+		case <-poll.C:
+			s.saver.Poll()
 		}
 		if !s.quitting && !s.pasting {
 			s.draw()
@@ -213,34 +211,25 @@ func (s *Screen) edit(ev *tcell.EventKey) bool {
 	return false
 }
 
-// sync takes in what the background write reported: a change made outside is merged into the text
-// being edited and saved with it.
+// sync takes in what the saver reported. A memo grown from text typed since is left to the next
+// write, which merges it again.
 func (s *Screen) sync() {
-	if s.saver.Deleted() {
-		s.notice = "Deleted outside; typing saves it again"
-	}
-	base, theirs, ok := s.saver.Outside()
+	u, ok := s.saver.Take()
 	if !ok {
 		return
 	}
-	merged, notice := merge(base, s.buf.String(), theirs)
-	s.buf.SetText(merged)
-	s.saver.Resolve(theirs, merged)
-	if notice != "" {
-		s.notice = notice
+	if u.notice != "" {
+		s.notice = u.notice
+	}
+	if u.to != nil && s.buf.String() == u.from {
+		s.buf.SetText(*u.to)
+		s.saver.Adopt(u.from, *u.to)
 	}
 }
 
-// persist writes what is typed before the screen goes away. A change made outside at that moment
-// is merged first; the bound only stops a file that keeps changing from holding the exit up.
+// persist writes what is typed before the screen goes away.
 func (s *Screen) persist() {
-	for range 3 {
-		s.saver.Flush()
-		if _, _, ok := s.saver.Outside(); !ok {
-			return
-		}
-		s.sync()
-	}
+	s.saver.Flush()
 }
 
 func (s *Screen) finishEditing() {

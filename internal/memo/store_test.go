@@ -1,6 +1,7 @@
 package memo
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,6 +66,57 @@ func TestAppendAddsTextAsTheLastLine(t *testing.T) {
 		if got, _ := s.Load(k); got != c.want {
 			t.Errorf("before %q append %q: got %q, want %q", c.before, c.text, got, c.want)
 		}
+	}
+}
+
+// A memo cleared from outside is an empty file; one deleted with its tab is no file. Update tells them apart.
+func TestUpdateTellsAClearedMemoFromADeletedOne(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	seen := func() (string, bool) {
+		t.Helper()
+		var cur string
+		var exists bool
+		if err := s.Update(k, func(c string, e bool) (string, error) {
+			cur, exists = c, e
+			return c, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return cur, exists
+	}
+	if err := s.Save(k, "a\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(k, ""); err != nil {
+		t.Fatal(err)
+	}
+	if cur, exists := seen(); cur != "" || !exists {
+		t.Errorf("cleared memo seen as %q, exists %v", cur, exists)
+	}
+	if err := s.Delete(k); err != nil {
+		t.Fatal(err)
+	}
+	if cur, exists := seen(); cur != "" || exists {
+		t.Errorf("deleted memo seen as %q, exists %v", cur, exists)
+	}
+	if _, err := os.Stat(s.MemoPath(k)); !os.IsNotExist(err) {
+		t.Errorf("looking at a deleted memo created it again: %v", err)
+	}
+}
+
+func TestAnUpdateThatGivesUpLeavesTheMemoAsItWas(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.Save(k, "kept\n"); err != nil {
+		t.Fatal(err)
+	}
+	stop := errors.New("stop")
+	if err := s.Update(k, func(string, bool) (string, error) { return "replaced", stop }); !errors.Is(err, stop) {
+		t.Fatalf("Update = %v", err)
+	}
+	if got, _ := s.Load(k); got != "kept\n" {
+		t.Fatalf("memo = %q", got)
 	}
 }
 
