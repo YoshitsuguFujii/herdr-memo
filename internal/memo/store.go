@@ -22,17 +22,29 @@ type Key struct {
 }
 
 func KeyFor(instance, tabID string) (Key, error) {
+	if err := checkInstance(instance); err != nil {
+		return Key{}, err
+	}
 	ws, tab, ok := strings.Cut(tabID, ":")
-	if !ok || !validWord(ws, false) || !validWord(tab, false) || !validWord(instance, true) {
+	if !ok || !validWord(ws, false) || !validWord(tab, false) {
 		return Key{}, fmt.Errorf("invalid tab id %q", tabID)
 	}
 	return Key{Instance: instance, WorkspaceID: ws, TabID: tabID}, nil
 }
 
+// The instance is a folder name; glob characters in it would reach other instances' files.
+func checkInstance(instance string) error {
+	if !validWord(instance, true) {
+		return fmt.Errorf("invalid session name %q", instance)
+	}
+	return nil
+}
+
 // Herdr ids are short ASCII words; anything else must not reach a file name. Tab ids may not hold
 // '_', which stands for their ':' in file names, so every file name reads back as the id it came from.
+// A leading dot would hide the file among scratch files.
 func validWord(word string, underscore bool) bool {
-	if word == "" || word == "." || word == ".." {
+	if word == "" || word[0] == '.' {
 		return false
 	}
 	for _, r := range word {
@@ -147,6 +159,9 @@ func (s Store) Delete(k Key) error {
 }
 
 func (s Store) Keys(instance string) ([]Key, error) {
+	if err := checkInstance(instance); err != nil {
+		return nil, err
+	}
 	seen := map[Key]bool{}
 	for _, dir := range []string{"memos", "tabs"} {
 		entries, err := os.ReadDir(filepath.Join(s.Root, dir, instance))
@@ -261,6 +276,9 @@ func (s Store) ModTime(k Key) time.Time {
 }
 
 func (s Store) RemoveStaleTemps(instance string, olderThan time.Duration) {
+	if checkInstance(instance) != nil {
+		return
+	}
 	for _, dir := range []string{"memos", "tabs"} {
 		matches, _ := filepath.Glob(filepath.Join(s.Root, dir, instance, ".*.tmp-*"))
 		for _, m := range matches {
@@ -277,6 +295,9 @@ func (s Store) withLock(k Key, fn func() error) error {
 
 // A separate lock from the one around writes, so fn may save memos and tab states.
 func (s Store) OneAtATime(instance string, fn func() error) error {
+	if err := checkInstance(instance); err != nil {
+		return err
+	}
 	return lockFile(filepath.Join(s.Root, "tabs", instance, ".lock"), fn)
 }
 

@@ -256,6 +256,49 @@ func TestTabIDsThatCouldEscapeTheMemoFolderAreRejected(t *testing.T) {
 	}
 }
 
+// Names starting with a dot are skipped as scratch files, so a memo under one would never be listed or forgotten.
+func TestIDsStartingWithADotAreRejected(t *testing.T) {
+	for _, tab := range []string{".w1:t1", "w1:.t1"} {
+		if _, err := KeyFor("default", tab); err == nil || !strings.Contains(err.Error(), "tab id") {
+			t.Errorf("KeyFor(%q) = %v", tab, err)
+		}
+	}
+	if _, err := KeyFor(".work", "w1:t1"); err == nil || !strings.Contains(err.Error(), "session") {
+		t.Errorf("session \".work\" = %v", err)
+	}
+}
+
+// A session name is a folder name. One with glob characters must not reach another session's files.
+func TestASessionNameThatCouldReachAnotherSessionIsRejected(t *testing.T) {
+	s := newStore(t)
+	other := filepath.Join(s.Root, "memos", "default", ".w1_t1.md.tmp-1")
+	if err := ensureDir(filepath.Dir(other)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(other, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(other, old, old); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"*", "def?ult", "[d]efault"} {
+		if _, err := KeyFor(name, "w1:t1"); err == nil {
+			t.Errorf("KeyFor accepted session %q", name)
+		}
+		if _, err := s.Keys(name); err == nil {
+			t.Errorf("Keys accepted session %q", name)
+		}
+		if err := s.OneAtATime(name, func() error { return nil }); err == nil {
+			t.Errorf("OneAtATime accepted session %q", name)
+		}
+		s.RemoveStaleTemps(name, time.Minute)
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Fatalf("another session's file was removed: %v", err)
+	}
+}
+
 // Keys come back from file names, where ':' is written as '_'. An id that would read back as another
 // tab's id is refused, or startup would take a live tab's memo for a closed tab's.
 func TestATabIDIsAcceptedOnlyWhenItComesBackFromTheFileNameUnchanged(t *testing.T) {
