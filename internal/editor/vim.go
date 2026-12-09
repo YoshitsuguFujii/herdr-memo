@@ -96,7 +96,7 @@ func (v *Vim) Normal(b *Buffer, r rune, width int) (changed bool) {
 		v.change = &before
 		return changed
 	}
-	v.Settle(b)
+	v.settle(b)
 	if changed {
 		v.history = append(v.history, before)
 	}
@@ -140,7 +140,7 @@ func (v *Vim) toNormal(b *Buffer) {
 	v.change = nil
 	v.mode = Normal
 	b.cur.Col = max(b.cur.Col-1, 0)
-	v.Settle(b)
+	v.settle(b)
 }
 
 // Paste inserts pasted text; in normal mode it is a step of its own for u.
@@ -153,7 +153,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	before := snapshot{b.String(), b.cur}
 	b.Insert(text)
 	v.history = append(v.history, before)
-	v.Settle(b)
+	v.settle(b)
 }
 
 // Forget drops the steps u could take back, for text replaced from outside: taking them back would
@@ -165,7 +165,7 @@ func (v *Vim) Forget(b *Buffer) {
 		v.change = &snapshot{b.String(), b.cur}
 	}
 	if v.mode == Normal {
-		v.Settle(b)
+		v.settle(b)
 	}
 }
 
@@ -173,11 +173,11 @@ func (v *Vim) Forget(b *Buffer) {
 // command half typed.
 func (v *Vim) Moved(b *Buffer) {
 	v.pending = ""
-	v.Settle(b)
+	v.settle(b)
 }
 
-// Settle keeps a normal mode cursor on a character, as vim does: never past the end of a line that has one.
-func (v *Vim) Settle(b *Buffer) {
+// settle keeps a normal mode cursor on a character, as vim does: never past the end of a line that has one.
+func (v *Vim) settle(b *Buffer) {
 	if n := len(b.lines[b.cur.Line]); b.cur.Col >= n {
 		b.cur.Col = max(n-1, 0)
 	}
@@ -192,7 +192,7 @@ func (v *Vim) undo(b *Buffer) bool {
 	b.SetText(last.text)
 	b.cur = last.cur
 	b.clampCursor()
-	v.Settle(b)
+	v.settle(b)
 	return true
 }
 
