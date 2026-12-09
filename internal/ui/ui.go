@@ -46,27 +46,46 @@ type Screen struct {
 }
 
 func (s *Screen) Run() error {
-	body, err := s.Store.Load(s.Key)
-	if err != nil {
+	if err := s.load(); err != nil {
 		return err
 	}
-	s.buf = editor.NewBuffer(body)
-	s.saver = newSaver(s.Store, s.Key, body)
 	defer s.saver.Flush()
 	if s.Placement == Docked {
 		// Sizing before the first output makes Herdr draw the neighbor once, at its final width.
 		// Drawing first would resize the neighbor twice: to half the width and then to the final width.
 		s.fitWidth(s.Store.LoadState(s.Key).Cols)
 	}
-	if s.screen, err = tcell.NewScreen(); err != nil {
+	screen, err := tcell.NewScreen()
+	if err != nil {
 		return err
 	}
-	if err := s.screen.Init(); err != nil {
+	if err := s.attach(screen); err != nil {
 		return err
 	}
 	defer s.screen.Fini()
-	s.screen.EnablePaste()
+	return s.loop()
+}
 
+func (s *Screen) load() error {
+	body, err := s.Store.Load(s.Key)
+	if err != nil {
+		return err
+	}
+	s.buf = editor.NewBuffer(body)
+	s.saver = newSaver(s.Store, s.Key, body)
+	return nil
+}
+
+func (s *Screen) attach(screen tcell.Screen) error {
+	if err := screen.Init(); err != nil {
+		return err
+	}
+	s.screen = screen
+	s.screen.EnablePaste()
+	return nil
+}
+
+func (s *Screen) loop() error {
 	hangup := make(chan os.Signal, 1)
 	signal.Notify(hangup, syscall.SIGHUP, syscall.SIGTERM)
 	events := make(chan tcell.Event, 16)
