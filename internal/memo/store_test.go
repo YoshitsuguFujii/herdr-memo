@@ -115,7 +115,7 @@ func TestDeleteRemovesOnlyThatTab(t *testing.T) {
 		if err := s.Save(k, "memo"); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SaveState(k, TabState{Visible: true, Cols: 40}); err != nil {
+		if err := s.UpdateState(k, func(st *TabState) { *st = TabState{Visible: true, Cols: 40} }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -178,7 +178,7 @@ func TestKeysListTabsWithAMemoOrAStateAndIgnoreScratchFiles(t *testing.T) {
 	if err := s.Save(mustKey(t, "default", "w1:t1"), "memo"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveState(mustKey(t, "default", "w2:t3"), TabState{Visible: true}); err != nil {
+	if err := s.UpdateState(mustKey(t, "default", "w2:t3"), func(st *TabState) { st.Visible = true }); err != nil {
 		t.Fatal(err)
 	}
 	leftover := filepath.Join(s.Root, "memos", "default", ".w9_t9.md.tmp-123")

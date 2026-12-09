@@ -205,12 +205,18 @@ func (s Store) LoadState(k Key) TabState {
 	return st
 }
 
-func (s Store) SaveState(k Key, st TabState) error {
-	data, err := json.Marshal(st)
-	if err != nil {
-		return err
-	}
-	return s.withLock(k, func() error { return writeAtomic(s.statePath(k), append(data, '\n')) })
+// UpdateState changes the tab state under the store lock, so the memo pane and an action
+// changing different fields at the same moment do not undo each other.
+func (s Store) UpdateState(k Key, change func(*TabState)) error {
+	return s.withLock(k, func() error {
+		st := s.LoadState(k)
+		change(&st)
+		data, err := json.Marshal(st)
+		if err != nil {
+			return err
+		}
+		return writeAtomic(s.statePath(k), append(data, '\n'))
+	})
 }
 
 // ModTime reports when the memo file last changed; the zero time means there is no memo.
