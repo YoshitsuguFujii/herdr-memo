@@ -208,7 +208,8 @@ type PaneOpen struct {
 	Env        map[string]string `json:"env,omitempty"`
 }
 
-// Popups have no pane id.
+// Popups have no pane id. Any other placement answered without the pane's id is an error: a caller
+// that records no pane opens a second one.
 func (c Client) OpenPluginPane(p PaneOpen) (string, error) {
 	var r struct {
 		PluginPane struct {
@@ -217,8 +218,13 @@ func (c Client) OpenPluginPane(p PaneOpen) (string, error) {
 			} `json:"pane"`
 		} `json:"plugin_pane"`
 	}
-	err := c.call("plugin.pane.open", p, &r)
-	return r.PluginPane.Pane.PaneID, err
+	if err := c.call("plugin.pane.open", p, &r); err != nil {
+		return "", err
+	}
+	if p.Placement != "popup" && r.PluginPane.Pane.PaneID == "" {
+		return "", errors.New("plugin.pane.open answered without the pane's id")
+	}
+	return r.PluginPane.Pane.PaneID, nil
 }
 
 func (c Client) ClosePluginPane(paneID string) error {

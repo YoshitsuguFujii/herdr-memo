@@ -399,3 +399,21 @@ func TestThePopupIsSixtyPercentWideButNoNarrowerThanTheMemo(t *testing.T) {
 		}
 	}
 }
+
+// Without the new pane's id the state would name no pane, and the next toggle would open a second one.
+func TestAnOpenAnsweredWithoutThePanesIDIsReportedAsFailed(t *testing.T) {
+	answers := map[string]string{
+		"no plugin pane":      `{"type":"plugin_pane_opened"}`,
+		"no pane":             `{"type":"plugin_pane_opened","plugin_pane":{}}`,
+		"pane without its id": `{"type":"plugin_pane_opened","plugin_pane":{"pane":{}}}`,
+	}
+	for answer, result := range answers {
+		t.Run(answer, func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, noMemo)
+			srv.Answer("plugin.pane.open", result)
+			if err := ctl.Run(Toggle, k, userPane); err == nil {
+				t.Error("reported the memo pane open without knowing which pane it is")
+			}
+		})
+	}
+}
