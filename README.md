@@ -88,8 +88,7 @@ than 40 columns is not kept, and neither is a width the pane gets because its ne
 pane on the rows you are on. If that would leave the neighbor with fewer than 40 columns, the memo
 opens as a popup instead.
 
-Showing or hiding the pane resizes the neighbor once, as resizing a terminal window would. herdr-memo
-sizes the pane before drawing anything, so the neighbor redraws once, not twice.
+Showing or hiding the pane resizes the neighbor once, as resizing a terminal window would.
 
 ## Command line
 

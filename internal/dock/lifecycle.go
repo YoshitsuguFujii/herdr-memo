@@ -73,7 +73,6 @@ func (c Controller) forget(instance string, match func(memo.Key) bool) error {
 	return errors.Join(errs...)
 }
 
-// forgetStale needs the start time the startup hook recorded; without it nothing is old enough to forget.
 func (c Controller) forgetStale(instance string, match func(memo.Key) bool) error {
 	started, ok := c.Store.ServerStart(instance)
 	if !ok {

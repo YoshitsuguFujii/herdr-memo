@@ -17,7 +17,7 @@ const (
 	oldMemo  = "w1:p2"
 )
 
-// Before is what the tab holds when the command runs.
+// before is what the tab holds when the command runs.
 type before int
 
 const (
