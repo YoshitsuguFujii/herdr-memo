@@ -185,13 +185,32 @@ func TestListShowsControlCharactersAsVisibleSymbols(t *testing.T) {
 
 func TestTextAfterADoubleDashIsAppendedAsWritten(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
-	if code := h.run(t, "append", "--tab", "w1:t1", "--", "--yes", "-y", "--tab", "x"); code != 0 {
+	if code := h.run(t, "append", "--tab", "w1:t1", "--", "--yes", "-y", "--tab", "x", "--tab=w1:t2"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.stderr)
 	}
 	h.run(t, "path", "--tab", "w1:t1")
 	raw, _ := os.ReadFile(strings.TrimSpace(h.stdout.String()))
-	if string(raw) != "--yes -y --tab x\n" {
+	if string(raw) != "--yes -y --tab x --tab=w1:t2\n" {
 		t.Fatalf("memo = %q", raw)
+	}
+}
+
+// Taken as text, --tab=w1:t2 would go into the memo of the tab the command runs in, not of w1:t2.
+func TestATabGivenWithAnEqualsSignIsRefusedAndNoMemoChanges(t *testing.T) {
+	for _, args := range [][]string{
+		{"append", "--tab=w1:t2", "note"},
+		{"append", "note", "--tab=w1:t2"},
+	} {
+		h := inTab(t, "", map[string]string{"HERDR_PLUGIN_CONTEXT_JSON": `{"tab_id":"w1:t1"}`})
+		h.run(t, "append", "kept")
+		if code := h.run(t, args...); code != 2 {
+			t.Errorf("%v: exit %d, stderr %q", args, code, h.stderr)
+		}
+		k, _ := memo.KeyFor("default", "w1:t1")
+		body, _ := h.app.store.Load(k)
+		if out := memosIn(t, h); body != "kept\n" || strings.Count(out, "\n") != 1 {
+			t.Errorf("%v changed the memos: w1:t1 = %q, list = %q", args, body, out)
+		}
 	}
 }
 

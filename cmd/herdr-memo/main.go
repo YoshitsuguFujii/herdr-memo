@@ -93,6 +93,8 @@ func parseArgs(command string, args []string) (invocation, error) {
 		case a == "--":
 			inv.positional = append(inv.positional, args[i+1:]...)
 			i = len(args)
+		case strings.HasPrefix(a, "--tab="):
+			return inv, usageError("write --tab <tab_id>, not --tab=<tab_id>")
 		case a == "--tab" && t.tab:
 			if i+1 >= len(args) {
 				return inv, usageError("--tab needs a tab id")
