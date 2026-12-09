@@ -417,3 +417,28 @@ func TestAnOpenAnsweredWithoutThePanesIDIsReportedAsFailed(t *testing.T) {
 		})
 	}
 }
+
+// Without the screen's width a command cannot tell whether the memo pane fits, and would open a popup in
+// a tab with room for the pane.
+func TestACommandThatCannotReadTheLayoutOpensNothing(t *testing.T) {
+	answers := map[string]string{
+		"no layout":           `{"type":"pane_layout"}`,
+		"null layout":         `{"type":"pane_layout","layout":null}`,
+		"layout without area": `{"type":"pane_layout","layout":{"panes":[],"splits":[]}}`,
+		"area without width":  `{"type":"pane_layout","layout":{"area":{"x":0,"y":0,"width":0,"height":40},"panes":[],"splits":[]}}`,
+	}
+	for answer, result := range answers {
+		for _, cmd := range []Command{Toggle, Popup} {
+			t.Run(string(cmd)+" with "+answer, func(t *testing.T) {
+				srv, ctl, k := tabWith(t, 120, noMemo)
+				srv.Answer("pane.layout", result)
+				if err := ctl.Run(cmd, k, userPane); err == nil {
+					t.Error("reported success without knowing the screen's width")
+				}
+				if got := observe(t, srv, ctl, k); got != (after{}) {
+					t.Errorf("opened %+v", got)
+				}
+			})
+		}
+	}
+}
