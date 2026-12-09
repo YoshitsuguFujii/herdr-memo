@@ -389,7 +389,7 @@ command = "herdr-memo.show"
 
 var ctrlB = tcell.NewEventKey(tcell.KeyCtrlB, 0, tcell.ModCtrl)
 
-func TestTheShowKeyInsideThePopupNeitherClosesItNorTypes(t *testing.T) {
+func TestTheShowKeyInsideThePopupNeitherClosesItNorTypesAndTheToggleKeyStillClosesIt(t *testing.T) {
 	s, store, k := popupWithKeys(t, "memo")
 	s.handle(ctrlB)
 	typeInto(s, "s")
