@@ -77,7 +77,9 @@ changes from outside while it is open, for example with `append`, the screen sho
 If you were typing at that moment, both are kept: lines appended at the end go after your text, and
 any other change is added below a `## Changed outside herdr-memo` heading, with a note on the bottom
 row. If the memo was cleared from outside while you typed, your text is kept, and the bottom row
-says so. If a save fails, the bottom row says so and the memo keeps trying every second.
+says so. If a save fails, the bottom row says so and the memo keeps trying every second. While the
+memo cannot be saved, a popup stays open on `Esc`; closing it again keeps your text in a copy beside
+the memo. A memo pane closed by Herdr in that state leaves the same copy.
 
 Text from an input method is inserted at the terminal cursor, which sits where you type.
 
@@ -110,6 +112,7 @@ pane's tab, or pass `--tab <tab_id>`.
 ```
 $XDG_STATE_HOME/herdr/plugins/herdr-memo/   (default ~/.local/state/herdr/plugins/herdr-memo/)
   memos/<session>/<workspace>_<tab>.md      the memo, as you wrote it
+  memos/<session>/.<workspace>_<tab>.unsaved-*.md   text that could not be saved as the memo
   tabs/<session>/<workspace>_<tab>.json     the memo pane's id and width
 ```
 

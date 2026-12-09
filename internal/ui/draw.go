@@ -49,10 +49,14 @@ func (s *Screen) draw() {
 }
 
 func (s *Screen) status() string {
-	if err := s.saver.Failed(); err != nil {
+	err := s.saver.Failed()
+	switch {
+	case err == nil:
+		return s.notice
+	case s.notice == "":
 		return "Not saved: " + err.Error()
 	}
-	return s.notice
+	return s.notice + ". Not saved: " + err.Error()
 }
 
 func scrollTop(top, cursorRow, height int) int {

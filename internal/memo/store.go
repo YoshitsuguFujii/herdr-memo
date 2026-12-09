@@ -122,6 +122,24 @@ func (s Store) Append(k Key, text string) error {
 	})
 }
 
+// Rescue writes text that could not be saved as the memo to a new file beside it and returns its path.
+// The name starts with a dot, so the file is never taken for a tab's memo, listed or purged.
+func (s Store) Rescue(k Key, text string) (string, error) {
+	dir := filepath.Dir(s.MemoPath(k))
+	if err := ensureDir(dir); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, "."+k.stem()+".unsaved-*.md")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.WriteString(text)
+	if err == nil {
+		err = syscall.Fsync(int(f.Fd()))
+	}
+	return f.Name(), errors.Join(err, f.Close())
+}
+
 func (s Store) Delete(k Key) error {
 	return s.withLock(k, func() error {
 		return errors.Join(removeIfExists(s.MemoPath(k)), removeIfExists(s.statePath(k)))

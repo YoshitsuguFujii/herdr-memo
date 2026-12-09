@@ -2,6 +2,8 @@
 package ui
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"strings"
@@ -49,14 +51,16 @@ type Screen struct {
 	quitting bool
 	// notice is shown on the bottom row until the next key.
 	notice string
+	// closeAgain is set by a close the popup refused because the memo could not be saved.
+	closeAgain bool
 }
 
-func (s *Screen) Run() error {
+func (s *Screen) Run() (err error) {
 	if err := s.load(); err != nil {
 		return err
 	}
 	go s.saver.run()
-	defer s.persist()
+	defer func() { err = errors.Join(err, s.saveBeforeExit()) }()
 	if s.Placement == Docked {
 		// Sizing before the first output makes Herdr draw the neighbor once, at its final width.
 		// Drawing first would resize the neighbor twice: to half the width and then to the final width.
@@ -134,7 +138,8 @@ func (s *Screen) handle(ev tcell.Event) {
 		}
 		s.pasted.Reset()
 	case *tcell.EventKey:
-		s.notice = ""
+		closeAgain := s.closeAgain
+		s.notice, s.closeAgain = "", false
 		if s.pasting {
 			s.collect(ev)
 			return
@@ -142,14 +147,14 @@ func (s *Screen) handle(ev tcell.Event) {
 		if s.CloseKeys != nil {
 			switch s.CloseKeys.Feed(keys.FromEvent(ev)) {
 			case keys.Matched:
-				s.finishEditing()
+				s.finishEditing(closeAgain)
 				return
 			case keys.Partial:
 				return
 			}
 		}
 		if ev.Key() == tcell.KeyEscape {
-			s.finishEditing()
+			s.finishEditing(closeAgain)
 			return
 		}
 		if s.edit(ev) {
@@ -227,14 +232,30 @@ func (s *Screen) sync() {
 	}
 }
 
-// persist writes what is typed before the screen goes away.
-func (s *Screen) persist() {
+// saveBeforeExit writes what is typed before the screen goes away. When the memo cannot be written,
+// the text goes to a copy beside it, and the error says where.
+func (s *Screen) saveBeforeExit() error {
 	s.saver.Flush()
+	err := s.saver.Failed()
+	if err == nil {
+		return nil
+	}
+	text := s.buf.String()
+	path, copyErr := s.Store.Rescue(s.Key, text)
+	if copyErr != nil {
+		return fmt.Errorf("memo not saved: %w; no copy either: %v; the text was:\n%s", err, copyErr, printableLines(text))
+	}
+	return fmt.Errorf("memo not saved: %w; the text is in %s", err, path)
 }
 
-func (s *Screen) finishEditing() {
-	s.persist()
+// A popup that cannot save its memo stays open on the first close, so the bottom row can say so.
+func (s *Screen) finishEditing(closeAgain bool) {
+	s.saver.Flush()
 	if s.Placement == Popup {
+		if s.saver.Failed() != nil && !closeAgain {
+			s.notice, s.closeAgain = "Close again to keep a copy beside the memo", true
+			return
+		}
 		s.quitting = true
 		return
 	}
@@ -277,4 +298,12 @@ func (s *Screen) note(lay herdr.Layout) {
 	rect, _ := lay.PaneRect(s.PaneID)
 	s.beside, _, _ = dock.SplitBeside(lay, s.PaneID)
 	s.areaW, s.rectW = lay.Area.Width, rect.Width
+}
+
+func printableLines(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		lines[i] = editor.Printable(line)
+	}
+	return strings.Join(lines, "\n")
 }

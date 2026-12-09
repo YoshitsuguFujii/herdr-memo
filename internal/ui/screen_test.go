@@ -130,6 +130,71 @@ func TestAFailedSaveIsShownUntilASaveSucceeds(t *testing.T) {
 	}
 }
 
+// unsavable makes the memo file impossible to write while its folder stays writable.
+func unsavable(t *testing.T, store memo.Store, k memo.Key) {
+	t.Helper()
+	if err := os.Remove(store.MemoPath(k)); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(store.MemoPath(k), 0o700); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAPopupStaysOpenWhileItsMemoCannotBeSavedUntilClosedAgain(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, sim := openScreen(t, store, k, 80, 10)
+	unsavable(t, store, k)
+	typeInto(s, "typed")
+	press(s, tcell.KeyEscape)
+	if s.quitting {
+		t.Fatal("the popup closed with the memo unsaved")
+	}
+	if warning := lastRow(s, sim); !strings.Contains(warning, "Not saved") || !strings.Contains(warning, "again") {
+		t.Fatalf("bottom row = %q", warning)
+	}
+	press(s, tcell.KeyEscape)
+	if !s.quitting {
+		t.Fatal("closing again did not close the popup")
+	}
+}
+
+func TestAMemoThatCannotBeSavedOnExitIsKeptInACopyBesideIt(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, _ := openScreen(t, store, k, 40, 10)
+	unsavable(t, store, k)
+	typeInto(s, "typed")
+	err := s.saveBeforeExit()
+	if err == nil {
+		t.Fatal("the lost save was not reported")
+	}
+	copies, _ := filepath.Glob(filepath.Join(filepath.Dir(store.MemoPath(k)), ".*unsaved*"))
+	if len(copies) != 1 || !strings.Contains(err.Error(), copies[0]) {
+		t.Fatalf("copies %v, error %v", copies, err)
+	}
+	if got, _ := os.ReadFile(copies[0]); string(got) != "typeda\n" {
+		t.Fatalf("copy holds %q", got)
+	}
+	if keys, _ := store.Keys("default"); len(keys) != 0 {
+		t.Fatalf("the copy is listed as a tab's memo: %v", keys)
+	}
+}
+
+func TestASavedMemoLeavesNoCopyOnExit(t *testing.T) {
+	store, k := savedMemo(t, "a\n")
+	s, _ := openScreen(t, store, k, 40, 10)
+	typeInto(s, "typed")
+	if err := s.saveBeforeExit(); err != nil {
+		t.Fatal(err)
+	}
+	if got := onDisk(t, store, k); got != "typeda\n" {
+		t.Fatalf("memo = %q", got)
+	}
+	if copies, _ := filepath.Glob(filepath.Join(filepath.Dir(store.MemoPath(k)), ".*unsaved*")); len(copies) != 0 {
+		t.Fatalf("copies %v", copies)
+	}
+}
+
 // Closing a tab deletes its memo and hangs up the memo pane; the pane's last save must not bring it back.
 func TestAMemoDeletedWhileOpenIsNotWrittenBackWhenThePaneCloses(t *testing.T) {
 	store, k := savedMemo(t, "a\n")
@@ -138,7 +203,9 @@ func TestAMemoDeletedWhileOpenIsNotWrittenBackWhenThePaneCloses(t *testing.T) {
 	if err := store.Delete(k); err != nil {
 		t.Fatal(err)
 	}
-	s.persist()
+	if err := s.saveBeforeExit(); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := os.Stat(store.MemoPath(k)); !os.IsNotExist(err) {
 		t.Fatalf("memo file came back: %v", err)
 	}
