@@ -103,6 +103,7 @@ func (s Store) Save(k Key, body string) error {
 	return s.Update(k, func(string, bool) (string, error) { return body, nil })
 }
 
+// Runs under the store lock, so no other write lands between reading the memo and writing it.
 // exists is false when there is no memo file; it stays missing when change returns "". An error from
 // change leaves the memo as it is and is returned.
 func (s Store) Update(k Key, change func(cur string, exists bool) (string, error)) error {
