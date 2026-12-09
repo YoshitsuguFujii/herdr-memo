@@ -15,7 +15,7 @@ Herdr gives a popup every key, so the popup reads your `config.toml` to recogniz
 that close it.
 
 - A key bound to `herdr-memo.show` does nothing there
-- A prefix key followed by a key bound to none of them goes to the memo as typed
+- A prefix key followed by a key bound to no herdr-memo action goes to the memo as typed
 
 ## Changes from outside
 
