@@ -105,8 +105,7 @@ func (c Client) ServerStarted() (time.Time, error) {
 	return info.ModTime(), nil
 }
 
-// An answer without the pane, or with a pane without its id or tab id, is an error: a caller takes an
-// empty tab for a pane Herdr does not know.
+// Passed on, a pane without its tab id would read to a caller as a pane Herdr does not know.
 func (c Client) Pane(paneID string) (pane Pane, found bool, err error) {
 	var r struct {
 		Pane *Pane `json:"pane"`
@@ -158,8 +157,8 @@ func (l Layout) PaneRect(paneID string) (Rect, bool) {
 	return Rect{}, false
 }
 
-// An answer without the layout, with an area of no width, or without the pane asked about is an error:
-// a caller that finds no room, or no pane to open beside, opens a popup where the memo pane fits.
+// Passed on, an incomplete layout would leave a caller no room or no pane to open beside, and it would
+// open a popup where the memo pane fits.
 func (c Client) Layout(paneID string) (Layout, error) {
 	var r struct {
 		Layout *Layout `json:"layout"`
@@ -180,7 +179,7 @@ func (c Client) SetSplitRatio(paneID string, path []bool, ratio float64) error {
 	return c.call("layout.set_split_ratio", map[string]any{"pane_id": paneID, "path": path, "ratio": ratio}, nil)
 }
 
-// An answer that names no foreground process is an error: a caller closes a pane whose processes it does
+// Passed on, an answer that names no process would make a caller close a pane whose processes it does
 // not recognize. A process without its argv comes back with an empty one.
 func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
 	var r struct {
@@ -215,8 +214,8 @@ type PaneOpen struct {
 	Env        map[string]string `json:"env,omitempty"`
 }
 
-// Popups have no pane id. Any other placement answered without the pane's id is an error: a caller
-// that records no pane opens a second one.
+// Popups have no pane id. Passed on, a split without its id would go unrecorded, and a caller would open
+// a second one.
 func (c Client) OpenPluginPane(p PaneOpen) (string, error) {
 	var r struct {
 		PluginPane struct {
@@ -250,8 +249,7 @@ func (c Client) FocusPane(paneID string) error {
 	return c.call("pane.focus", map[string]string{"pane_id": paneID}, nil)
 }
 
-// An answer without the list, or with a pane without its id or tab id, is an error: a caller that misses
-// the memo pane in the list opens a second one.
+// Passed on, an incomplete list would make a caller miss the memo pane and open a second one.
 func (c Client) Panes(workspaceID string) ([]Pane, error) {
 	var r struct {
 		Panes *[]Pane `json:"panes"`
@@ -274,9 +272,8 @@ func (c Client) FocusDirection(paneID, direction string) error {
 	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
 }
 
-// An error means the list is unknown. An answer without tabs, or with a tab without an id, is unknown
-// too: a caller deletes the memos of the tabs the list leaves out. A Herdr started by a client has a
-// tab before plugins run, so no tabs is not taken for every tab closed.
+// Passed on, an incomplete list would make a caller delete the memos of the tabs it leaves out. A Herdr
+// started by a client has a tab before plugins run, so no tabs is not taken for every tab closed.
 func (c Client) TabIDs() ([]string, error) {
 	var r struct {
 		Tabs []struct {
