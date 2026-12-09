@@ -293,7 +293,7 @@ func (a *app) purge(yes bool) error {
 		}
 		sessions[k.Instance] = append(sessions[k.Instance], k)
 	}
-	if len(tabs) == 0 {
+	if memos+copies+states == 0 {
 		fmt.Fprintln(a.stdout, "No memos to delete.")
 		return nil
 	}

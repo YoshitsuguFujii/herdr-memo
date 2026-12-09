@@ -253,6 +253,20 @@ func TestPurgeAsksWithTheNumberOfMemosCopiesTabStatesAndSessionsItDeletes(t *tes
 	}
 }
 
+// The record of a memo pane that may be open outlives a purge, and is not something purge deletes.
+func TestPurgeWithOnlyTheRecordOfAnOpenMemoPaneLeftSaysThereIsNothingToDelete(t *testing.T) {
+	for _, args := range [][]string{{"purge"}, {"purge", "--yes"}} {
+		h := newHarness(t, t.TempDir(), "", "y\n", true)
+		k, _ := memo.KeyFor("default", "w1:t1")
+		if err := h.app.store.UpdateState(k, func(st *memo.TabState) { st.PaneID = "w1:p2" }); err != nil {
+			t.Fatal(err)
+		}
+		if code := h.run(t, args...); code != 0 || h.stdout.String() != "No memos to delete.\n" {
+			t.Errorf("%v: exit %d, stdout %q", args, code, h.stdout)
+		}
+	}
+}
+
 // inPane builds the CLI as Herdr runs it in a pane: HERDR_TAB_ID names the tab the pane was started in.
 func inPane(t *testing.T, socket, startedIn string) harness {
 	t.Helper()
