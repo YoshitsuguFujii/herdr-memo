@@ -158,8 +158,8 @@ func (l Layout) PaneRect(paneID string) (Rect, bool) {
 	return Rect{}, false
 }
 
-// An answer without the layout, or with an area of no width, is an error: a caller that takes the
-// screen for zero columns wide opens a popup where the memo pane fits.
+// An answer without the layout, with an area of no width, or without the pane asked about is an error:
+// a caller that finds no room, or no pane to open beside, opens a popup where the memo pane fits.
 func (c Client) Layout(paneID string) (Layout, error) {
 	var r struct {
 		Layout *Layout `json:"layout"`
@@ -169,6 +169,9 @@ func (c Client) Layout(paneID string) (Layout, error) {
 	}
 	if r.Layout == nil || r.Layout.Area.Width == 0 {
 		return Layout{}, errors.New("pane.layout answered without the screen's width")
+	}
+	if _, found := r.Layout.PaneRect(paneID); !found {
+		return Layout{}, errors.New("pane.layout answered without the pane asked about")
 	}
 	return *r.Layout, nil
 }

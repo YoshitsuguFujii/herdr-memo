@@ -416,14 +416,16 @@ func TestAnOpenAnsweredWithoutThePanesIDIsReportedAsFailed(t *testing.T) {
 	}
 }
 
-// Without the screen's width a command cannot tell whether the memo pane fits, and would open a popup in
-// a tab with room for the pane.
+// Without the screen's width, or the pane's place on it, a command cannot tell whether the memo pane
+// fits, and would open a popup in a tab with room for the pane.
 func TestACommandThatCannotReadTheLayoutOpensNothing(t *testing.T) {
 	answers := map[string]string{
 		"no layout":           `{"type":"pane_layout"}`,
 		"null layout":         `{"type":"pane_layout","layout":null}`,
 		"layout without area": `{"type":"pane_layout","layout":{"panes":[],"splits":[]}}`,
 		"area without width":  `{"type":"pane_layout","layout":{"area":{"x":0,"y":0,"width":0,"height":40},"panes":[],"splits":[]}}`,
+		"no panes":            `{"type":"pane_layout","layout":{"area":{"x":0,"y":0,"width":120,"height":40},"panes":[],"splits":[]}}`,
+		"another pane only":   `{"type":"pane_layout","layout":{"area":{"x":0,"y":0,"width":120,"height":40},"panes":[{"pane_id":"w1:p9","rect":{"x":0,"y":0,"width":120,"height":40}}],"splits":[]}}`,
 	}
 	for answer, result := range answers {
 		for _, cmd := range []Command{Toggle, Popup} {
@@ -498,5 +500,20 @@ func TestTheMemoIsNotShownAgainWhenHerdrAnswersWithoutThePaneList(t *testing.T) 
 				t.Errorf("%d memo panes, %d popups", memoPanes, popups)
 			}
 		})
+	}
+}
+
+// Before a client attaches, the tab may look too narrow for the memo pane, and a popup would cover a
+// session nobody sees yet.
+func TestAMemoPaneComingBackAfterARestartNeverOpensAsAPopup(t *testing.T) {
+	srv, ctl, k := tabWith(t, 120, leftoverShell)
+	// No pane reaches the right edge, so there is no pane to open the memo beside.
+	srv.Answer("pane.layout", `{"type":"pane_layout","layout":{"area":{"x":0,"y":0,"width":120,"height":40},`+
+		`"panes":[{"pane_id":"w1:p1","rect":{"x":0,"y":0,"width":60,"height":40}}],"splits":[]}}`)
+	if err := ctl.Startup("default"); err == nil {
+		t.Error("reported the memo pane back without a pane to open it beside")
+	}
+	if got := observe(t, srv, ctl, k); got.popups != 0 || got.memoPanes != 0 {
+		t.Errorf("got %+v, want nothing opened", got)
 	}
 }

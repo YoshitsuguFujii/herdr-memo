@@ -157,7 +157,11 @@ func (c Controller) open(k memo.Key, st *memo.TabState, callerPane string, focus
 	if err != nil {
 		return err
 	}
-	if target, width, ok := Target(lay, callerPane); ok && (splitOnly || Fits(width, cols)) {
+	target, width, ok := Target(lay, callerPane)
+	if !ok && splitOnly {
+		return fmt.Errorf("tab %s has no pane to open the memo beside", k.TabID)
+	}
+	if ok && (splitOnly || Fits(width, cols)) {
 		id, err := c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "dock", Placement: "split",
 			TargetPane: target, Direction: "right", Focus: focus, Env: tabEnv(k)})
 		if err != nil {
