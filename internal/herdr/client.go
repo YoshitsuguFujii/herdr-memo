@@ -180,8 +180,8 @@ func (c Client) SetSplitRatio(paneID string, path []bool, ratio float64) error {
 	return c.call("layout.set_split_ratio", map[string]any{"pane_id": paneID, "path": path, "ratio": ratio}, nil)
 }
 
-// An answer that names no foreground process, or a process without its argv, is an error: a caller
-// closes a pane whose processes it does not recognize.
+// An answer that names no foreground process is an error: a caller closes a pane whose processes it does
+// not recognize. A process without its argv comes back with an empty one.
 func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
 	var r struct {
 		ProcessInfo struct {
@@ -198,9 +198,6 @@ func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
 	}
 	argvs := make([][]string, len(r.ProcessInfo.Foreground))
 	for i, p := range r.ProcessInfo.Foreground {
-		if len(p.Argv) == 0 {
-			return nil, errors.New("pane.process_info answered a process without its argv")
-		}
 		argvs[i] = p.Argv
 	}
 	return argvs, nil

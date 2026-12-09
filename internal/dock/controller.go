@@ -128,11 +128,24 @@ func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 	}
 	var foreground [][]string
 	if found && pane.TabID == k.TabID && pane.Label == PaneTitle {
-		if foreground, err = c.Client.ForegroundArgv(st.PaneID); err != nil {
+		if foreground, err = c.foreground(st.PaneID); err != nil {
 			return Closed, err
 		}
 	}
 	return Classify(found, pane.TabID, k.TabID, pane.Label, foreground), nil
+}
+
+// A process whose argv Herdr did not give may be the memo, so the pane is unknown unless another
+// process is the memo.
+func (c Controller) foreground(paneID string) ([][]string, error) {
+	argvs, err := c.Client.ForegroundArgv(paneID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(argvs, runsMemo) && slices.ContainsFunc(argvs, func(argv []string) bool { return len(argv) == 0 }) {
+		return nil, errors.New("pane.process_info answered a process without its argv")
+	}
+	return argvs, nil
 }
 
 // unrecordedMemoPane finds a memo pane running in the tab that the state does not name: one whose open
@@ -146,7 +159,7 @@ func (c Controller) unrecordedMemoPane(k memo.Key) (string, error) {
 		if p.TabID != k.TabID || p.Label != PaneTitle {
 			continue
 		}
-		foreground, err := c.Client.ForegroundArgv(p.PaneID)
+		foreground, err := c.foreground(p.PaneID)
 		if err != nil {
 			return "", err
 		}

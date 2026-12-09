@@ -214,6 +214,8 @@ func TestTheMemoPaneStaysOpenWhenHerdrDoesNotSayWhatRunsInIt(t *testing.T) {
 		"null foreground list":  `{"process_info":{"pane_id":"w1:p2","foreground_processes":null}}`,
 		"empty foreground list": `{"process_info":{"pane_id":"w1:p2","foreground_processes":[]}}`,
 		"process without argv":  `{"process_info":{"pane_id":"w1:p2","foreground_processes":[{"pid":1,"name":"herdr-memo","argv":null}]}}`,
+		"shell and a process without argv": `{"process_info":{"pane_id":"w1:p2","foreground_processes":[` +
+			`{"pid":1,"name":"bash","argv":["/bin/bash"]},{"pid":2,"name":"herdr-memo"}]}}`,
 	}
 	run := map[string]func(Controller, memo.Key) error{
 		"toggle":  func(c Controller, k memo.Key) error { return c.Run(Toggle, k, userPane) },
@@ -235,6 +237,19 @@ func TestTheMemoPaneStaysOpenWhenHerdrDoesNotSayWhatRunsInIt(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Another foreground process whose argv Herdr could not read does not hide the memo that runs beside it.
+func TestTheMemoPaneClosesWhenTheMemoRunsBesideAProcessWithoutArgv(t *testing.T) {
+	srv, ctl, k := tabWith(t, 120, memoOpen)
+	srv.Answer("pane.process_info", `{"process_info":{"pane_id":"w1:p2","foreground_processes":[`+
+		`{"pid":1,"name":"helper"},{"pid":2,"name":"herdr-memo","argv":["/plugins/herdr-memo/bin/herdr-memo","ui","dock"]}]}}`)
+	if err := ctl.Run(Toggle, k, userPane); err != nil {
+		t.Fatal(err)
+	}
+	if got := observe(t, srv, ctl, k); got.memoPanes != 0 || got.leftovers != 0 {
+		t.Errorf("got %+v, want the memo pane closed", got)
 	}
 }
 

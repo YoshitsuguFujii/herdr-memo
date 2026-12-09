@@ -66,10 +66,12 @@ func Classify(found bool, paneTab, tab, label string, foreground [][]string) Obs
 	if !found || paneTab != tab || label != PaneTitle {
 		return Closed
 	}
-	for _, argv := range foreground {
-		if len(argv) >= 2 && filepath.Base(argv[0]) == binaryName && slices.Contains(argv[1:], "ui") {
-			return Open
-		}
+	if slices.ContainsFunc(foreground, runsMemo) {
+		return Open
 	}
 	return Leftover
+}
+
+func runsMemo(argv []string) bool {
+	return len(argv) >= 2 && filepath.Base(argv[0]) == binaryName && slices.Contains(argv[1:], "ui")
 }
