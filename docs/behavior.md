@@ -11,9 +11,9 @@ Details the [README](../README.md) leaves out: what happens in less common cases
 
 ## Keys in a popup
 
-Herdr gives a popup every key, so the popup reads your `config.toml` to recognize the herdr-memo keys.
+Herdr gives a popup every key, so the popup reads your `config.toml` to recognize the herdr-memo keys
+that close it.
 
-- A key bound to `herdr-memo.toggle`, `herdr-memo.popup`, `herdr-memo.hide` or `herdr-memo.edit` closes the popup
 - A key bound to `herdr-memo.show` does nothing there
 - A prefix key followed by a key bound to none of them goes to the memo as typed
 

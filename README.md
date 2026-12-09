@@ -98,7 +98,7 @@ see [docs/behavior.md](docs/behavior.md).
   that width for the next time
 - It opens to the right of the rightmost pane on the rows you are on. If that would leave the neighbor
   fewer than 40 columns, the memo opens as a popup instead
-- A popup is 60% of the screen wide and 70% high
+- A popup is 60% of the screen wide and 70% high, but never narrower than the memo pane
 
 ## Command line
 
@@ -127,8 +127,7 @@ $XDG_STATE_HOME/herdr/plugins/herdr-memo/   (default ~/.local/state/herdr/plugin
 
 - `<session>` is `default` or the name of a named Herdr session, so sessions never share memos
 - Files are created `0600` and folders `0700`
-- Every save writes a temporary file and renames it over the memo, so a crash leaves the previous or
-  the new text, never a broken file
+- A crash while saving never leaves a broken file: the memo keeps the previous or the new text
 
 A memo is deleted:
 
@@ -168,10 +167,9 @@ Remove the key bindings from `config.toml`.
 go test ./...
 ```
 
-`scripts/` holds checks that drive an isolated Herdr server (its own `XDG_CONFIG_HOME` and
-`XDG_STATE_HOME`) with a terminal client attached: one SIGWINCH per show and hide, remembered width,
-editing, popup, restart, crash and rapid toggling. Each script's header says how to run it. A script
-does nothing unless the wrapper it is given keeps the server's socket inside the wrapper's own folder.
+`scripts/` holds checks that drive an isolated Herdr server; each script's header says how to run it.
+A script does nothing unless the wrapper it is given keeps the server's socket inside the wrapper's
+own folder.
 
 ## License
 

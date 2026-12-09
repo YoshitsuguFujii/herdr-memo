@@ -11,9 +11,8 @@
 
 ## popup でのキー
 
-Herdr は popup にすべてのキーを渡すので、popup は `config.toml` を読んで herdr-memo のキーを見分けます。
+Herdr は popup にすべてのキーを渡すので、popup は `config.toml` を読んで、閉じるための herdr-memo のキーを見分けます。
 
-- `herdr-memo.toggle`・`herdr-memo.popup`・`herdr-memo.hide`・`herdr-memo.edit` に割り当てたキーで閉じます
 - `herdr-memo.show` に割り当てたキーは、popup では何もしません
 - prefix キーのあとに、これらのどれにも割り当てていないキーを押すと、そのキーはメモに入ります
 
