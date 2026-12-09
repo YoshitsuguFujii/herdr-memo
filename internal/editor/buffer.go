@@ -2,6 +2,7 @@ package editor
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/rivo/uniseg"
 )
@@ -27,9 +28,10 @@ func clusters(s string) []Cluster {
 	return out
 }
 
-// Printable replaces control characters with visible symbols, so text written to a terminal cannot
-// move the cursor, change colors or set the window title. Each symbol takes the one cell the
-// buffer gives a control character.
+// Printable replaces control and text direction characters with visible symbols, so text written to a
+// terminal cannot move the cursor, change colors, set the window title or reorder what follows. Each
+// symbol is narrow in East Asian terminals too, so it fills exactly the one cell the buffer gives a
+// control character; U+FFFD would not, as it is East Asian ambiguous.
 func Printable(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch {
@@ -37,8 +39,8 @@ func Printable(s string) string {
 			return 0x2400 + r // Unicode's control pictures: ␀ … ␟
 		case r == 0x7f:
 			return '␡'
-		case r >= 0x80 && r < 0xa0:
-			return '�'
+		case r >= 0x80 && r < 0xa0, unicode.Is(unicode.Bidi_Control, r):
+			return '␦'
 		}
 		return r
 	}, s)
