@@ -239,7 +239,6 @@ func TestTheMemoPaneStaysOpenWhenHerdrDoesNotSayWhatRunsInIt(t *testing.T) {
 	}
 }
 
-// Another foreground process whose argv Herdr could not read does not hide the memo that runs beside it.
 func TestTheMemoPaneClosesWhenTheMemoRunsBesideAProcessWithoutArgv(t *testing.T) {
 	srv, ctl, k := tabWith(t, 120, memoOpen)
 	srv.Answer("pane.process_info", `{"process_info":{"pane_id":"w1:p2","foreground_processes":[`+
@@ -414,7 +413,7 @@ func TestThePopupOpensTheMemoOfTheTabTheCommandIsFor(t *testing.T) {
 	}
 }
 
-// The popup opened when the tab is too narrow for the memo pane is sized the same.
+// A toggle in a tab too narrow for the memo pane opens a popup of the same size as the popup command.
 func TestThePopupTakesAShareOfTheScreenButIsNoNarrowerThanTheMemo(t *testing.T) {
 	cases := []struct {
 		cmd       Command

@@ -403,7 +403,7 @@ func writeAtomic(path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
-// Existing directories are tightened too, not only new ones.
+// MkdirAll leaves the mode of an existing directory as it is, so it is set here as well.
 func ensureDir(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
