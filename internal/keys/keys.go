@@ -59,15 +59,7 @@ func Bindings(configPath string, actions ...string) []Binding {
 	if _, err := toml.DecodeFile(configPath, &cfg); err != nil {
 		return nil
 	}
-	var prefixes []Key
-	for _, spec := range cfg.Keys.Prefix {
-		if k, ok := parseKey(spec); ok {
-			prefixes = append(prefixes, k)
-		}
-	}
-	if len(prefixes) == 0 {
-		prefixes = []Key{{Ctrl: true, Name: "b"}}
-	}
+	prefixes := cfg.prefixes()
 	var out []Binding
 	for _, c := range cfg.Keys.Command {
 		if c.Type != "plugin_action" || !slices.Contains(actions, c.Command) {
@@ -80,6 +72,19 @@ func Bindings(configPath string, actions ...string) []Binding {
 		}
 	}
 	return out
+}
+
+func (cfg config) prefixes() []Key {
+	var prefixes []Key
+	for _, spec := range cfg.Keys.Prefix {
+		if k, ok := parseKey(spec); ok {
+			prefixes = append(prefixes, k)
+		}
+	}
+	if len(prefixes) == 0 {
+		prefixes = []Key{{Ctrl: true, Name: "b"}}
+	}
+	return prefixes
 }
 
 func parseBinding(spec string, prefixes []Key) []Sequence {
