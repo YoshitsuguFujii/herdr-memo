@@ -1,7 +1,6 @@
 package memo
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -88,8 +87,7 @@ func (s Store) Load(k Key) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, body := splitFrontMatter(data)
-	return body, nil
+	return string(data), nil
 }
 
 func (s Store) Save(k Key, body string) error {
@@ -246,14 +244,7 @@ func (s Store) RemoveStaleTemps(instance string, olderThan time.Duration) {
 }
 
 func (s Store) saveLocked(k Key, body string) error {
-	created := s.now()
-	if data, err := os.ReadFile(s.MemoPath(k)); err == nil {
-		if fm, _ := splitFrontMatter(data); !fm.Created.IsZero() {
-			created = fm.Created
-		}
-	}
-	fm := frontMatter{Instance: k.Instance, WorkspaceID: k.WorkspaceID, TabID: k.TabID, Created: created}
-	return writeAtomic(s.MemoPath(k), append(fm.render(), body...))
+	return writeAtomic(s.MemoPath(k), []byte(body))
 }
 
 func (s Store) withLock(k Key, fn func() error) error {
@@ -327,41 +318,4 @@ func removeIfExists(path string) error {
 		return err
 	}
 	return nil
-}
-
-type frontMatter struct {
-	Instance, WorkspaceID, TabID string
-	Created                      time.Time
-}
-
-func (fm frontMatter) render() []byte {
-	return fmt.Appendf(nil, "---\nherdr_memo: 1\ninstance: %s\nworkspace_id: %s\ntab_id: %q\ncreated: %s\n---\n",
-		fm.Instance, fm.WorkspaceID, fm.TabID, fm.Created.Format(time.RFC3339))
-}
-
-// Text without a closed front matter is all body: the user may have written the file by hand.
-func splitFrontMatter(data []byte) (frontMatter, string) {
-	var fm frontMatter
-	if !bytes.HasPrefix(data, []byte("---\n")) {
-		return fm, string(data)
-	}
-	head, body, ok := bytes.Cut(data[4:], []byte("\n---\n"))
-	if !ok {
-		return fm, string(data)
-	}
-	for _, line := range strings.Split(string(head), "\n") {
-		name, value, _ := strings.Cut(line, ":")
-		value = strings.Trim(strings.TrimSpace(value), `"`)
-		switch strings.TrimSpace(name) {
-		case "instance":
-			fm.Instance = value
-		case "workspace_id":
-			fm.WorkspaceID = value
-		case "tab_id":
-			fm.TabID = value
-		case "created":
-			fm.Created, _ = time.Parse(time.RFC3339, value)
-		}
-	}
-	return fm, string(body)
 }

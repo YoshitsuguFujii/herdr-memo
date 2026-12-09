@@ -36,30 +36,12 @@ func TestSavedMemoIsPlainMarkdownReadableOnlyByOwner(t *testing.T) {
 		t.Fatalf("Load = %q, %v", body, err)
 	}
 	raw, _ := os.ReadFile(s.MemoPath(k))
-	if !strings.HasPrefix(string(raw), "---\n") || !strings.HasSuffix(string(raw), "---\n## Next\n- [ ] 日本語のメモ\n") {
-		t.Fatalf("file is not front matter + Markdown body:\n%s", raw)
+	if string(raw) != "## Next\n- [ ] 日本語のメモ\n" {
+		t.Fatalf("file holds more than the memo:\n%s", raw)
 	}
 	assertMode(t, s.MemoPath(k), 0o600)
 	assertMode(t, filepath.Dir(s.MemoPath(k)), 0o700)
 	assertMode(t, filepath.Join(s.Root, "memos"), 0o700)
-}
-
-func TestSavingAgainKeepsTheCreationTime(t *testing.T) {
-	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	now := first
-	s := Store{Root: t.TempDir(), Now: func() time.Time { return now }}
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "a"); err != nil {
-		t.Fatal(err)
-	}
-	now = first.Add(48 * time.Hour)
-	if err := s.Save(k, "b"); err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := os.ReadFile(s.MemoPath(k))
-	if !strings.Contains(string(raw), "created: 2026-12-01T09:00:00Z") {
-		t.Fatalf("creation time changed:\n%s", raw)
-	}
 }
 
 func TestAppendAddsTextAsTheLastLine(t *testing.T) {
@@ -94,15 +76,22 @@ func TestMissingMemoLoadsAsEmpty(t *testing.T) {
 	}
 }
 
-func TestHandWrittenFileWithoutFrontMatterKeepsAllItsText(t *testing.T) {
+func TestAHandWrittenMemoKeepsAllItsTextThroughALoadAndSave(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	for _, text := range []string{"just text\n", "---\nunclosed front matter\n"} {
+	for _, text := range []string{"just text\n", "---\nunclosed rule\n", "---\ntitle: notes\n---\nbody\n"} {
 		if err := writeAtomic(s.MemoPath(k), []byte(text)); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := s.Load(k); got != text {
+		got, _ := s.Load(k)
+		if got != text {
 			t.Errorf("Load = %q, want %q", got, text)
+		}
+		if err := s.Save(k, got); err != nil {
+			t.Fatal(err)
+		}
+		if raw, _ := os.ReadFile(s.MemoPath(k)); string(raw) != text {
+			t.Errorf("saved file = %q, want %q", raw, text)
 		}
 	}
 }

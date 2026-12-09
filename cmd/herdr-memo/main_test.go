@@ -52,7 +52,7 @@ func TestAppendedTextAppearsInTheTabsMemoFileAndList(t *testing.T) {
 	}
 	h.run(t, "path", "--tab", "w1:t2")
 	raw, err := os.ReadFile(strings.TrimSpace(h.stdout.String()))
-	if err != nil || !strings.HasSuffix(string(raw), "---\nレビュー待ち #123\n") {
+	if err != nil || string(raw) != "レビュー待ち #123\n" {
 		t.Fatalf("memo file = %q, %v", raw, err)
 	}
 	h.run(t, "list")

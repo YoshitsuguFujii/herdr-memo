@@ -99,7 +99,7 @@ pane's tab, or pass `--tab <tab_id>`.
 
 ```
 $XDG_STATE_HOME/herdr/plugins/herdr-memo/   (default ~/.local/state/herdr/plugins/herdr-memo/)
-  memos/<session>/<workspace>_<tab>.md      the memo: front matter, then your Markdown
+  memos/<session>/<workspace>_<tab>.md      the memo, as you wrote it
   tabs/<session>/<workspace>_<tab>.json     shown or hidden, width
 ```
 
