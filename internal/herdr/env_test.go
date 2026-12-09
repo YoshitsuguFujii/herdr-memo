@@ -20,7 +20,7 @@ func TestInstanceIsTheSessionThatOwnsTheSocket(t *testing.T) {
 	}
 }
 
-func TestHerdrConfigIsReadFromTheDirectoryThatOwnsTheSocket(t *testing.T) {
+func TestHerdrConfigIsTheConfigOfTheSocketsHerdrFolderUnlessHerdrConfigPathNamesOne(t *testing.T) {
 	cases := map[string]string{
 		"/Users/u/.config/herdr/herdr.sock":               "/Users/u/.config/herdr/config.toml",
 		"/Users/u/.config/herdr/sessions/work/herdr.sock": "/Users/u/.config/herdr/config.toml",

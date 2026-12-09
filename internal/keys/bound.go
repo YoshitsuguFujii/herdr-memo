@@ -25,7 +25,7 @@ type use struct {
 
 // herdrDefaults are the prefix bindings of Herdr's own actions that config.toml does not have to set,
 // from KeysConfig::default in Herdr's src/config/model.rs. switch_tab (prefix+1..9) is left out: it is a
-// range, not a key, and init writes no digit key.
+// range, not a key.
 var herdrDefaults = map[string]string{
 	"help": "prefix+?", "settings": "prefix+s", "new_workspace": "prefix+shift+n",
 	"new_worktree": "prefix+shift+g", "rename_workspace": "prefix+shift+w", "close_workspace": "prefix+shift+d",

@@ -58,7 +58,7 @@ func TestWithVimKeysThePopupOpensInNormalModeAndEscClosesItOnlyFromNormalMode(t 
 	}
 }
 
-func TestWithVimKeysEscInTheMemoPaneLeavesItOnlyFromNormalMode(t *testing.T) {
+func TestWithVimKeysEscInTheMemoPaneTriesToLeaveItOnlyFromNormalMode(t *testing.T) {
 	store, k := savedMemo(t, "memo")
 	s, sim := openVimScreen(t, store, k, 40, 10)
 	s.Placement, s.PaneID = Docked, "w1:p2"
@@ -83,8 +83,8 @@ func TestWithVimKeysAPopupThatCannotSaveStaysOpenUntilClosedAgain(t *testing.T) 
 	if s.quitting {
 		t.Fatal("the popup closed with the memo unsaved")
 	}
-	if warning := lastRow(s, sim); !strings.Contains(warning, "again") {
-		t.Fatalf("bottom row = %q", warning)
+	if bottom := lastRow(s, sim); !strings.Contains(bottom, "again") {
+		t.Fatalf("bottom row = %q", bottom)
 	}
 	press(s, tcell.KeyEscape)
 	if !s.quitting {
@@ -303,8 +303,8 @@ func TestUndoStillWorksAfterAClearFromOutsideThatTheTypedTextOverwrote(t *testin
 		t.Fatal(err)
 	}
 	settle(s)
-	if warning := lastRow(s, sim); !strings.Contains(warning, "Cleared") {
-		t.Fatalf("bottom row = %q", warning)
+	if bottom := lastRow(s, sim); !strings.Contains(bottom, "Cleared") {
+		t.Fatalf("bottom row = %q", bottom)
 	}
 	typeInto(s, "u")
 	settle(s)
