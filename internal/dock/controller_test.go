@@ -56,10 +56,10 @@ func tabWith(t *testing.T, width int, b before) (*herdrtest.Server, Controller, 
 
 // after is what the user sees once the command has run.
 type after struct {
-	memoPanes int  // memo panes running in the tab
-	leftovers int  // leftover shells in the tab
-	popups    int  // popups opened
-	inMemo    bool // the keyboard is in the memo pane
+	memoPanes      int
+	leftoverShells int
+	popups         int
+	inMemo         bool
 	// returnsToUser: Esc in the memo pane takes the keyboard back to the user's pane.
 	returnsToUser bool
 }
@@ -73,7 +73,7 @@ func observe(t *testing.T, srv *herdrtest.Server, c Controller, k memo.Key) afte
 			continue
 		}
 		if p.Argv[0][0] == "/bin/bash" {
-			a.leftovers++
+			a.leftoverShells++
 			leftover = p.ID
 		} else {
 			a.memoPanes++
@@ -111,7 +111,7 @@ func TestEachCommandLeavesTheTabWithTheMemoShownAsAsked(t *testing.T) {
 		{Edit, leftoverShell, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
 		{Popup, noMemo, after{popups: 1}},
 		{Popup, memoOpen, after{memoPanes: 1, popups: 1, returnsToUser: true}},
-		{Popup, leftoverShell, after{leftovers: 1, popups: 1, returnsToUser: true}},
+		{Popup, leftoverShell, after{leftoverShells: 1, popups: 1, returnsToUser: true}},
 	}
 	names := []string{"no memo", "memo open", "leftover shell"}
 	for _, c := range cases {
@@ -247,7 +247,7 @@ func TestTheMemoPaneClosesWhenTheMemoRunsBesideAProcessWithoutArgv(t *testing.T)
 	if err := ctl.Run(Toggle, k, userPane); err != nil {
 		t.Fatal(err)
 	}
-	if got := observe(t, srv, ctl, k); got.memoPanes != 0 || got.leftovers != 0 {
+	if got := observe(t, srv, ctl, k); got.memoPanes != 0 || got.leftoverShells != 0 {
 		t.Errorf("got %+v, want the memo pane closed", got)
 	}
 }
@@ -284,8 +284,8 @@ func TestACommandThatChangesNothingWritesNoState(t *testing.T) {
 	}
 }
 
-// memoTab builds a tab whose memo pane is open beside the given user panes; Esc returns to returnPane.
-func memoTab(t *testing.T, users []herdrtest.Pane, returnPane string) (*herdrtest.Server, Controller, memo.Key) {
+// tabWithPanes builds a tab of the given user panes. A returnPane also opens the memo pane, with Esc returning there.
+func tabWithPanes(t *testing.T, users []herdrtest.Pane, returnPane string) (*herdrtest.Server, Controller, memo.Key) {
 	t.Helper()
 	srv := herdrtest.Start(t)
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
@@ -317,7 +317,7 @@ var stacked = []herdrtest.Pane{
 // The memo pane may be all that is left of the tab; closing it or opening the popup needs no other pane.
 func TestTheMemoClosesAndThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
 	for _, cmd := range []Command{Hide, Toggle, Popup} {
-		srv, ctl, k := memoTab(t, nil, userPane)
+		srv, ctl, k := tabWithPanes(t, nil, userPane)
 		srv.Focus(oldMemo)
 		if err := ctl.Run(cmd, k, oldMemo); err != nil {
 			t.Errorf("%s: %v", cmd, err)
@@ -389,7 +389,7 @@ func TestReturningFocusReportsAPaneLookupWithoutAnAnswer(t *testing.T) {
 
 // Run with --tab, the command has no calling pane; the pane the user is in stands for it.
 func TestWithoutACallingPaneEditRecordsTheFocusedPaneAsTheReturnPane(t *testing.T) {
-	srv, ctl, k := memoTab(t, stacked, "")
+	srv, ctl, k := tabWithPanes(t, stacked, "")
 	srv.Focus("w1:p3")
 	if err := ctl.Run(Edit, k, ""); err != nil {
 		t.Fatal(err)

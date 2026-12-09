@@ -88,8 +88,7 @@ func pane(id string, x, y, w, h int) struct {
 	}{id, herdr.Rect{X: x, Y: y, Width: w, Height: h}}
 }
 
-// Left pane p1, right column split into p2 (top) and p3 (bottom); 94 columns wide, 40 rows.
-func threePanes() herdr.Layout {
+func onePaneBesideTwoStacked() herdr.Layout {
 	l := herdr.Layout{Area: herdr.Rect{Width: 94, Height: 40}}
 	l.Panes = append(l.Panes, pane("w1:p1", 0, 0, 47, 40), pane("w1:p2", 47, 0, 47, 20), pane("w1:p3", 47, 20, 47, 20))
 	l.Splits = []herdr.Split{
@@ -100,7 +99,7 @@ func threePanes() herdr.Layout {
 }
 
 func TestTheMemoOpensRightOfThePaneOnTheRowsTheUserIsOn(t *testing.T) {
-	l := threePanes()
+	l := onePaneBesideTwoStacked()
 	cases := map[string]string{"w1:p1": "w1:p2", "w1:p2": "w1:p2", "w1:p3": "w1:p3"}
 	for focused, want := range cases {
 		if got, _, _ := Target(l, focused); got != want {
@@ -109,12 +108,12 @@ func TestTheMemoOpensRightOfThePaneOnTheRowsTheUserIsOn(t *testing.T) {
 	}
 }
 
-func TestTheMemoFitsOnlyWhenTheNeighborKeepsFortyColumns(t *testing.T) {
+func TestTheMemoFitsOnlyWhenTheNeighborKeepsItsMinimumWidth(t *testing.T) {
 	if !Fits(78, 36) {
-		t.Error("neighbor of exactly 40 columns should fit")
+		t.Error("a neighbor left with exactly its minimum width should fit")
 	}
 	if Fits(77, 36) {
-		t.Error("neighbor of 39 columns should not fit")
+		t.Error("a neighbor left one column short of its minimum width should not fit")
 	}
 }
 
@@ -132,7 +131,7 @@ func TestSplitBesideFindsTheInnermostSplitSharingTheRightEdge(t *testing.T) {
 	if _, path, _ := SplitBeside(l, "w1:p2"); path != nil {
 		t.Errorf("a pane with a neighbor only on its right has no split to size: %v", path)
 	}
-	root, rootPath, _ := SplitBeside(threePanes(), "w1:p2")
+	root, rootPath, _ := SplitBeside(onePaneBesideTwoStacked(), "w1:p2")
 	if root.ID != "split_1_root" || len(rootPath) != 0 {
 		t.Errorf("root split: %s %v", root.ID, rootPath)
 	}
