@@ -128,8 +128,7 @@ func TestEachCommandLeavesTheTabWithTheMemoShownAsAsked(t *testing.T) {
 }
 
 func TestATabTooNarrowForThePaneShowsThePopupInstead(t *testing.T) {
-	narrowest := minNeighbor + DefaultCols + Chrome
-	for width, want := range map[int]after{narrowest - 1: {popups: 1}, narrowest: {memoPanes: 1}} {
+	for width, want := range map[int]after{77: {popups: 1}, 78: {memoPanes: 1}} {
 		srv, ctl, k := tabWith(t, width, noMemo)
 		if err := ctl.Run(Toggle, k, userPane); err != nil {
 			t.Fatal(err)
@@ -402,9 +401,8 @@ func TestWithoutACallingPaneEditRecordsTheFocusedPaneAsTheReturnPane(t *testing.
 
 // A command run with --tab opens the popup for the tab it names, not for the tab the user is in.
 func TestThePopupOpensTheMemoOfTheTabTheCommandIsFor(t *testing.T) {
-	narrow := minNeighbor + DefaultCols + Chrome - 1
 	for _, cmd := range []Command{Popup, Toggle, Show, Edit} {
-		srv, ctl, k := tabWith(t, narrow, noMemo)
+		srv, ctl, k := tabWith(t, 77, noMemo)
 		if err := ctl.Run(cmd, k, ""); err != nil {
 			t.Errorf("%s: %v", cmd, err)
 			continue
