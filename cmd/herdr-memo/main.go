@@ -197,7 +197,7 @@ func (a *app) runScreen(args []string) error {
 	if args[0] == "popup" {
 		s.Placement, s.PaneID = ui.Popup, ""
 		s.CloseKeys = keys.NewMatcher(keys.Bindings(a.env.ConfigPath,
-			"herdr-memo.toggle", "herdr-memo.popup", "herdr-memo.hide", "herdr-memo.edit"))
+			dock.ActionID(dock.Toggle), dock.ActionID(dock.Popup), dock.ActionID(dock.Hide), dock.ActionID(dock.Edit)))
 	}
 	k, err := a.key("")
 	if err != nil {
@@ -218,11 +218,11 @@ func (a *app) hook(args []string) error {
 }
 
 func (a *app) list() error {
-	keys, err := a.store.Keys(a.env.Instance())
+	tabs, err := a.store.Keys(a.env.Instance())
 	if err != nil {
 		return err
 	}
-	for _, k := range keys {
+	for _, k := range tabs {
 		body, err := a.store.Load(k)
 		if err != nil {
 			return err
@@ -252,11 +252,11 @@ func (a *app) purge(yes bool) error {
 	}
 	count := 0
 	for _, inst := range instances {
-		keys, err := a.store.Keys(inst)
+		tabs, err := a.store.Keys(inst)
 		if err != nil {
 			return err
 		}
-		count += len(keys)
+		count += len(tabs)
 	}
 	if count == 0 {
 		fmt.Fprintln(a.stdout, "No memos to delete.")
@@ -274,11 +274,11 @@ func (a *app) purge(yes bool) error {
 		}
 	}
 	for _, inst := range instances {
-		keys, err := a.store.Keys(inst)
+		tabs, err := a.store.Keys(inst)
 		if err != nil {
 			return err
 		}
-		for _, k := range keys {
+		for _, k := range tabs {
 			if err := a.store.Delete(k); err != nil {
 				return err
 			}

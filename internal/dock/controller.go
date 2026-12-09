@@ -9,6 +9,9 @@ import (
 
 const PluginID = "herdr-memo"
 
+// ActionID is the id Herdr's config uses to bind a key to the command.
+func ActionID(cmd Command) string { return PluginID + "." + string(cmd) }
+
 type Controller struct {
 	Client herdr.Client
 	Store  memo.Store
@@ -44,7 +47,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 		case ReopenMemo:
 			err = c.open(&st, callerPane, false, true)
 		case OpenPopup:
-			err = c.openPopup(st.Cols)
+			err = c.openPopup(Cols(st.Cols))
 		case FocusMemo:
 			st.ReturnPane = callerPane
 			err = c.Client.FocusPluginPane(st.PaneID)
@@ -76,10 +79,7 @@ func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 }
 
 func (c Controller) open(st *memo.TabState, callerPane string, focus, splitOnly bool) error {
-	cols := st.Cols
-	if cols <= 0 {
-		cols = DefaultCols
-	}
+	cols := Cols(st.Cols)
 	lay, err := c.Client.Layout(callerPane)
 	if err != nil {
 		return err
@@ -101,9 +101,6 @@ func (c Controller) open(st *memo.TabState, callerPane string, focus, splitOnly 
 }
 
 func (c Controller) openPopup(cols int) error {
-	if cols <= 0 {
-		cols = DefaultCols
-	}
 	_, err := c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "popup", Placement: "popup",
 		Width: cols + popupChrome, Height: "70%", Focus: true})
 	return err

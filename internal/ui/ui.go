@@ -176,15 +176,13 @@ func (s *Screen) finishEditing() {
 	_ = s.Client.FocusDirection(s.PaneID, "left")
 }
 
-func (s *Screen) fitWidth(cols int) {
-	if cols <= 0 {
-		cols = dock.DefaultCols
-	}
-	lay, err := dock.SizePane(s.Client, s.HerdrBin, s.PaneID, cols+dock.Chrome)
+func (s *Screen) fitWidth(remembered int) {
+	lay, err := dock.SizePane(s.Client, s.HerdrBin, s.PaneID, dock.Cols(remembered)+dock.Chrome)
 	if err != nil {
 		return
 	}
-	s.areaW, s.rectW = lay.Area.Width, paneWidth(lay, s.PaneID)
+	rect, _ := lay.PaneRect(s.PaneID)
+	s.areaW, s.rectW = lay.Area.Width, rect.Width
 }
 
 // followResize tells apart a window resize, which keeps the remembered width, from the user
@@ -194,23 +192,14 @@ func (s *Screen) followResize() {
 	if err != nil {
 		return
 	}
-	switch rect := paneWidth(lay, s.PaneID); {
+	switch rect, _ := lay.PaneRect(s.PaneID); {
 	case lay.Area.Width != s.areaW:
 		s.fitWidth(s.Store.LoadState(s.Key).Cols)
-	case rect != s.rectW:
-		s.rectW = rect
+	case rect.Width != s.rectW:
+		s.rectW = rect.Width
 		cols, _ := s.screen.Size()
 		_ = s.Store.UpdateState(s.Key, func(st *memo.TabState) { st.Cols = cols })
 	}
-}
-
-func paneWidth(lay herdr.Layout, paneID string) int {
-	for _, p := range lay.Panes {
-		if p.PaneID == paneID {
-			return p.Rect.Width
-		}
-	}
-	return 0
 }
 
 var (

@@ -33,13 +33,8 @@ func SizePane(c herdr.Client, herdrBin, paneID string, rectWidth int) (herdr.Lay
 // resizeWithCLI is for a Herdr without layout.set_split_ratio. pane resize moves the ratio by an
 // amount instead of setting it, and a resize toward the right on the rightmost pane narrows it.
 func resizeWithCLI(herdrBin, paneID string, lay herdr.Layout, split herdr.Split, rectWidth int) error {
-	current := 0
-	for _, p := range lay.Panes {
-		if p.PaneID == paneID {
-			current = p.Rect.Width
-		}
-	}
-	amount := float64(current-rectWidth) / float64(split.Rect.Width)
+	current, _ := lay.PaneRect(paneID)
+	amount := float64(current.Width-rectWidth) / float64(split.Rect.Width)
 	direction := "right"
 	if amount < 0 {
 		direction = "left"

@@ -55,11 +55,9 @@ func ReadEnv(getenv func(string) string) Env {
 	return e
 }
 
-// Named sessions keep their socket at <config>/sessions/<name>/herdr.sock.
 func (e Env) Instance() string {
-	dir := filepath.Dir(e.SocketPath)
-	if filepath.Base(filepath.Dir(dir)) == "sessions" {
-		return filepath.Base(dir)
+	if name, ok := namedSession(e.SocketPath); ok {
+		return name
 	}
 	return "default"
 }
@@ -67,10 +65,19 @@ func (e Env) Instance() string {
 // The directory that holds the socket also holds config.toml.
 func socketConfigDir(socketPath string) string {
 	dir := filepath.Dir(socketPath)
-	if filepath.Base(filepath.Dir(dir)) == "sessions" {
+	if _, ok := namedSession(socketPath); ok {
 		return filepath.Dir(filepath.Dir(dir))
 	}
 	return dir
+}
+
+// Named sessions keep their socket at <config>/sessions/<name>/herdr.sock.
+func namedSession(socketPath string) (name string, ok bool) {
+	dir := filepath.Dir(socketPath)
+	if filepath.Base(filepath.Dir(dir)) != "sessions" {
+		return "", false
+	}
+	return filepath.Base(dir), true
 }
 
 func herdrConfigDir(getenv func(string) string) string {

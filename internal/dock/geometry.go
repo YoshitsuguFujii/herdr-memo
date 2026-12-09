@@ -16,6 +16,14 @@ const (
 	minNeighbor = 40
 )
 
+// Cols is the memo's inner width: the remembered one, or DefaultCols when none is remembered.
+func Cols(remembered int) int {
+	if remembered <= 0 {
+		return DefaultCols
+	}
+	return remembered
+}
+
 func Fits(targetWidth, cols int) bool {
 	return targetWidth-(cols+Chrome) >= minNeighbor
 }
@@ -24,12 +32,7 @@ func Fits(targetWidth, cols int) bool {
 // the right of what the user is looking at.
 func Target(l herdr.Layout, focused string) (paneID string, width int, ok bool) {
 	right := l.Area.X + l.Area.Width
-	var focusRect herdr.Rect
-	for _, p := range l.Panes {
-		if p.PaneID == focused {
-			focusRect = p.Rect
-		}
-	}
+	focusRect, _ := l.PaneRect(focused)
 	best, bestOverlaps := -1, false
 	for i, p := range l.Panes {
 		if p.Rect.X+p.Rect.Width != right {
@@ -51,13 +54,7 @@ func rowsOverlap(a, b herdr.Rect) bool { return a.Y < b.Y+b.Height && b.Y < a.Y+
 // SplitBeside finds the split that sets the pane's width against its left neighbor: the innermost
 // left-right split whose right edge is the pane's right edge. path addresses it for layout.set_split_ratio.
 func SplitBeside(l herdr.Layout, paneID string) (split herdr.Split, path []bool, ok bool) {
-	var rect herdr.Rect
-	found := false
-	for _, p := range l.Panes {
-		if p.PaneID == paneID {
-			rect, found = p.Rect, true
-		}
-	}
+	rect, found := l.PaneRect(paneID)
 	if !found {
 		return herdr.Split{}, nil, false
 	}

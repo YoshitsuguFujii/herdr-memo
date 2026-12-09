@@ -124,6 +124,15 @@ type Split struct {
 	Rect      Rect    `json:"rect"`
 }
 
+func (l Layout) PaneRect(paneID string) (Rect, bool) {
+	for _, p := range l.Panes {
+		if p.PaneID == paneID {
+			return p.Rect, true
+		}
+	}
+	return Rect{}, false
+}
+
 func (c Client) Layout(paneID string) (Layout, error) {
 	var r struct {
 		Layout Layout `json:"layout"`
