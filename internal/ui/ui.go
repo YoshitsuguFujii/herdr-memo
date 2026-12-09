@@ -176,29 +176,33 @@ func (s *Screen) handle(ev tcell.Event) {
 			s.collect(ev)
 			return
 		}
-		if s.PopupKeys != nil {
-			m := s.PopupKeys.Feed(keys.FromEvent(ev))
-			if m.Release {
-				for _, held := range s.held {
-					s.editKey(held)
-				}
-				s.held = nil
-			}
-			switch m.Result {
-			case keys.Partial:
-				s.held = append(s.held, ev)
-				return
-			case keys.Matched:
-				s.held = nil
-				// The memo is shown already.
-				if m.Action != dock.ActionID(dock.Show) {
-					s.finishEditing()
-				}
-				return
-			}
-		}
-		s.editKey(ev)
+		s.pressKey(ev)
 	}
+}
+
+func (s *Screen) pressKey(ev *tcell.EventKey) {
+	if s.PopupKeys != nil {
+		m := s.PopupKeys.Feed(keys.FromEvent(ev))
+		if m.Release {
+			for _, held := range s.held {
+				s.editKey(held)
+			}
+			s.held = nil
+		}
+		switch m.Result {
+		case keys.Partial:
+			s.held = append(s.held, ev)
+			return
+		case keys.Matched:
+			s.held = nil
+			// The memo is shown already.
+			if m.Action != dock.ActionID(dock.Show) {
+				s.finishEditing()
+			}
+			return
+		}
+	}
+	s.editKey(ev)
 }
 
 func (s *Screen) editKey(ev *tcell.EventKey) {
