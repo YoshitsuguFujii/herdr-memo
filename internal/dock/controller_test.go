@@ -238,6 +238,28 @@ func TestTheMemoPaneStaysOpenWhenHerdrDoesNotSayWhatRunsInIt(t *testing.T) {
 	}
 }
 
+func TestTheMemoPaneIsKeptWhenHerdrAnswersWithoutTheMemoPanesIDs(t *testing.T) {
+	answers := map[string]string{
+		"no pane":             `{"type":"pane_info"}`,
+		"null pane":           `{"type":"pane_info","pane":null}`,
+		"pane without its id": `{"type":"pane_info","pane":{"tab_id":"w1:t1","workspace_id":"w1","label":"herdr-memo"}}`,
+		"pane without a tab":  `{"type":"pane_info","pane":{"pane_id":"w1:p2","workspace_id":"w1","label":"herdr-memo"}}`,
+		"pane with empty tab": `{"type":"pane_info","pane":{"pane_id":"w1:p2","tab_id":"","workspace_id":"w1","label":"herdr-memo"}}`,
+	}
+	for answer, result := range answers {
+		t.Run("toggle with "+answer, func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, memoOpen)
+			srv.Answer("pane.get", result)
+			if err := ctl.Run(Toggle, k, userPane); err == nil {
+				t.Error("reported success without knowing where the memo pane is")
+			}
+			if got := observe(t, srv, ctl, k); got.memoPanes != 1 || ctl.Store.LoadState(k).PaneID != oldMemo {
+				t.Errorf("memo pane %s closed, doubled or forgotten: %+v", oldMemo, got)
+			}
+		})
+	}
+}
+
 func TestACommandThatChangesNothingWritesNoState(t *testing.T) {
 	_, ctl, k := tabWith(t, 120, noMemo)
 	if err := ctl.Run(Popup, k, userPane); err != nil {

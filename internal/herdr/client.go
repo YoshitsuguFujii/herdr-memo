@@ -105,15 +105,23 @@ func (c Client) ServerStarted() (time.Time, error) {
 	return info.ModTime(), nil
 }
 
+// An answer without the pane, or with a pane without its id or tab id, is an error: a caller takes an
+// empty tab for a pane Herdr does not know.
 func (c Client) Pane(paneID string) (pane Pane, found bool, err error) {
 	var r struct {
-		Pane Pane `json:"pane"`
+		Pane *Pane `json:"pane"`
 	}
 	err = c.call("pane.get", map[string]string{"pane_id": paneID}, &r)
 	if IsCode(err, "pane_not_found") {
 		return Pane{}, false, nil
 	}
-	return r.Pane, err == nil, err
+	if err != nil {
+		return Pane{}, false, err
+	}
+	if r.Pane == nil || r.Pane.PaneID == "" || r.Pane.TabID == "" {
+		return Pane{}, false, errors.New("pane.get answered without the pane's id or tab id")
+	}
+	return *r.Pane, true, nil
 }
 
 // Rect is a cell rectangle; widths include pane borders.

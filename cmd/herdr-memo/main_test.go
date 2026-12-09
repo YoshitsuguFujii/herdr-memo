@@ -279,6 +279,36 @@ func TestAppendWritesToThePanesTabOnlyWhenHerdrSaysWhichOrThatThePaneIsGone(t *t
 	})
 }
 
+// An answer that does not name the pane's tab leaves the tab unknown: falling back to HERDR_TAB_ID would
+// write to the tab the pane started in, which may be another task's.
+func TestAppendAndClearRefuseWhenHerdrAnswersWithoutThePanesTab(t *testing.T) {
+	answers := map[string]string{
+		"no pane":             `{"type":"pane_info"}`,
+		"null pane":           `{"type":"pane_info","pane":null}`,
+		"pane without its id": `{"type":"pane_info","pane":{"tab_id":"w1:t2","workspace_id":"w1"}}`,
+		"pane without a tab":  `{"type":"pane_info","pane":{"pane_id":"w1:p1","workspace_id":"w1"}}`,
+		"pane with empty tab": `{"type":"pane_info","pane":{"pane_id":"w1:p1","tab_id":"","workspace_id":"w1"}}`,
+	}
+	commands := [][]string{{"append", "note"}, {"clear"}}
+	for answer, result := range answers {
+		for _, command := range commands {
+			t.Run(command[0]+" with "+answer, func(t *testing.T) {
+				srv := herdrtest.Start(t)
+				srv.Answer("pane.get", result)
+				h := inPane(t, srv.Socket, "w1:t1")
+				h.run(t, "append", "--tab", "w1:t1", "kept")
+				if code := h.run(t, command...); code != 1 {
+					t.Errorf("exit %d without knowing the pane's tab", code)
+				}
+				k, _ := memo.KeyFor("default", "w1:t1")
+				if body, _ := h.app.store.Load(k); body != "kept\n" {
+					t.Errorf("memo of the tab the pane started in = %q", body)
+				}
+			})
+		}
+	}
+}
+
 func TestAMemoThatCannotBeReadDoesNotHideTheOthersFromList(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "unreadable")
