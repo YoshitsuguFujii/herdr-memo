@@ -87,7 +87,8 @@ type Row struct {
 	Line, Start, End int
 }
 
-// A cluster wider than the row still gets a row of its own.
+// A cluster wider than the row still gets a row of its own. A cursor at the end of a line whose last
+// row is full gets an empty row after it, so it never sits past the screen's right edge.
 func (b *Buffer) Rows(width int) []Row {
 	if width < 2 {
 		width = 2
@@ -103,6 +104,9 @@ func (b *Buffer) Rows(width int) []Row {
 			used += c.Width
 		}
 		rows = append(rows, Row{Line: li, Start: start, End: len(line)})
+		if used >= width && b.cur == (Cursor{Line: li, Col: len(line)}) {
+			rows = append(rows, Row{Line: li, Start: len(line), End: len(line)})
+		}
 	}
 	return rows
 }

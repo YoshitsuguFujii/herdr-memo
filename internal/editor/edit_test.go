@@ -112,3 +112,22 @@ func TestReplacingTheTextKeepsTheCursorInside(t *testing.T) {
 		t.Fatalf("got %q", b.String())
 	}
 }
+
+// The terminal cursor must stay inside the screen, or the input method's window has nowhere to appear.
+func TestTheCursorAfterARowThatFillsTheWidthMovesToTheNextRow(t *testing.T) {
+	b := NewBuffer("あいう\nx")
+	if rows := len(b.Rows(6)); rows != 2 {
+		t.Fatalf("before the cursor gets there: %d rows", rows)
+	}
+	b.LineEnd()
+	if row, x := b.Screen(6); row != 1 || x != 0 {
+		t.Fatalf("at the end of a full row: row %d x %d", row, x)
+	}
+	if rows := b.Rows(6); len(rows) != 3 || rows[2].Line != 1 {
+		t.Fatalf("the next line moves down a row: %+v", rows)
+	}
+	b.Insert("え")
+	if row, x := b.Screen(6); row != 1 || x != 2 {
+		t.Fatalf("typing continues on that row: row %d x %d", row, x)
+	}
+}
