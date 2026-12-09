@@ -48,7 +48,8 @@ If the memo was cleared from outside while you typed, your text is kept, and the
 
 When your other panes have closed and the memo pane is the last pane of its tab, hiding it does
 nothing: Herdr would close the tab with it, and the memo with the tab. The reason goes to the plugin's
-log (`herdr plugin log`).
+log (`herdr plugin log`). When that last pane is the plain shell a memo pane leaves after a restart, it
+stays open and becomes one of your panes: the next show or toggle opens a new memo pane beside it.
 
 ## Restart
 

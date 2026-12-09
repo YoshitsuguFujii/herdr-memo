@@ -338,32 +338,49 @@ func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 	}{
 		{Hide, memoOpen},
 		{Toggle, memoOpen},
-		{Hide, leftoverShell},
-		{Toggle, leftoverShell},
-		{Show, leftoverShell},
-		{Edit, leftoverShell},
-		{Restore, leftoverShell},
 	}
-	names := []string{"no memo", "the memo pane", "the leftover shell"}
 	for _, c := range cases {
-		t.Run(string(c.cmd)+" with only "+names[c.before], func(t *testing.T) {
+		t.Run(string(c.cmd), func(t *testing.T) {
 			srv, ctl, k := tabOfOnly(t, c.before)
-			var err error
-			if c.cmd == Restore {
-				err = ctl.Startup("default")
-			} else {
-				err = ctl.Run(c.cmd, k, oldMemo)
-			}
+			err := ctl.Run(c.cmd, k, oldMemo)
 			if err == nil || !strings.Contains(err.Error(), "last pane in the tab") {
 				t.Errorf("error %v, want one saying the memo pane is the last pane in the tab", err)
 			}
-			if got := observe(t, srv, ctl, k); got.memoPanes+got.leftoverShells != 1 {
+			if got := observe(t, srv, ctl, k); got.memoPanes != 1 {
 				t.Errorf("got %+v, want %s left open", got, oldMemo)
 			}
 			if got := ctl.Store.LoadState(k); got != (memo.TabState{PaneID: oldMemo, ReturnPane: userPane}) {
 				t.Errorf("state %+v changed", got)
 			}
 		})
+	}
+}
+
+// A user who works on in the shell left from the memo pane, and splits it, must not lose it to the next
+// command as the memo's leftover.
+func TestALeftoverShellThatIsTheLastPaneOfTheTabStaysAsTheUsersPane(t *testing.T) {
+	for _, cmd := range []Command{Hide, Toggle, Show, Edit, Restore} {
+		for _, next := range []Command{Show, Toggle} {
+			t.Run(string(cmd)+" then "+string(next), func(t *testing.T) {
+				srv, ctl, k := tabOfOnly(t, leftoverShell)
+				var err error
+				if cmd == Restore {
+					err = ctl.Startup("default")
+				} else {
+					err = ctl.Run(cmd, k, oldMemo)
+				}
+				if err == nil || !strings.Contains(err.Error(), "last pane in the tab") {
+					t.Errorf("error %v, want one saying the shell is the last pane in the tab", err)
+				}
+				srv.AddPane(herdrtest.Pane{ID: "w1:p4", Tab: tab, Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}})
+				if err := ctl.Run(next, k, oldMemo); err != nil {
+					t.Fatalf("%s after the shell was kept: %v", next, err)
+				}
+				if got := observe(t, srv, ctl, k); got.memoPanes != 1 || got.leftoverShells != 1 {
+					t.Errorf("got %+v, want the memo pane opened beside the kept shell", got)
+				}
+			})
+		}
 	}
 }
 

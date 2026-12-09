@@ -58,7 +58,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 			return err
 		}
 		if last {
-			return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
+			return c.keepLastPane(k, now)
 		}
 	}
 	if callerPane == "" && slices.ContainsFunc(steps, needsCaller) {
@@ -244,6 +244,18 @@ const (
 func closes(step Step) bool { return step == CloseMemo || step == CloseLeftover }
 
 // Herdr closes a tab with its last pane, and the memo of a closed tab is forgotten.
+//
+// A leftover shell kept as the last pane is no longer recorded as the memo's: the user works on in it,
+// and a later command would otherwise close it, with whatever runs in it, as the leftover.
+func (c Controller) keepLastPane(k memo.Key, now Observed) error {
+	if now != Leftover {
+		return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
+	}
+	return errors.Join(
+		errors.New("keeping the shell the memo pane left after a restart: it is the last pane in the tab, and is treated as your own pane from now on"),
+		c.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID, st.ReturnPane = "", "" }))
+}
+
 func (c Controller) lastPaneOfTab(k memo.Key, paneID string) (bool, error) {
 	panes, err := c.Client.Panes(k.WorkspaceID)
 	if err != nil {
