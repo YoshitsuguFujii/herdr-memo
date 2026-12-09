@@ -6,8 +6,9 @@ coding agents without getting in their way.
 
 - One memo per tab, stored as a plain Markdown file
 - Opens without taking the keyboard from your pane
-- Type straight into it; every keystroke is saved; `Esc` returns you to your pane
-- Remembers, per tab, whether it was shown and how wide you made it, across Herdr restarts
+- Type straight into it; it saves as you type; `Esc` returns you to your pane
+- Remembers, per tab, how wide you made it; a memo pane open when Herdr quits is open again after
+  Herdr restores the tab
 - When the tab is too narrow, it opens as a popup instead, and the same key closes it
 - Forgets the memo when you close the tab
 - No background process: it runs only while a key, a hook or the memo pane needs it
@@ -62,19 +63,28 @@ Then run `herdr server reload-config`. Neither key is bound by default in Herdr 
 ## Editing
 
 Typing inserts text. `Enter`, `Backspace`, `Delete`, arrow keys, `Home` / `End` (also `Ctrl-A` /
-`Ctrl-E`) and `PageUp` / `PageDown` work as usual; `Tab` inserts two spaces. Headings are drawn
-bold and checked items (`- [x]`) dim; everything else is shown as written.
+`Ctrl-E`) and `PageUp` / `PageDown` work as usual; `Tab` inserts two spaces. Pasted text goes in as
+it is, tabs included. Headings are drawn bold and checked items (`- [x]`) dim; control characters
+are drawn as symbols such as `␛`; everything else is shown as written.
 
 `Esc` ends editing: the memo pane stays and the keyboard goes back to the pane you came from. A popup
-closes on `Esc` or on the key you bound to toggle it. Herdr gives a popup every key, so the popup
-reads your `config.toml` to recognize that key.
+closes on `Esc` or on any key you bound to `herdr-memo.toggle`, `herdr-memo.popup`,
+`herdr-memo.hide` or `herdr-memo.edit`. Herdr gives a popup every key, so the popup reads your
+`config.toml` to recognize those keys.
+
+Each change is written to the file a moment after you make it, in the background. When the memo
+changes from outside while it is open, for example with `append`, the screen shows the new text.
+If you were typing at that moment, both are kept: lines appended at the end go after your text, and
+any other change is added below a `## Changed outside herdr-memo` heading, with a note on the bottom
+row. If a save fails, the bottom row says so and the memo keeps trying every second.
 
 Text from an input method is inserted at the terminal cursor, which sits where you type.
 
 ## Width
 
 The memo pane is 36 columns wide until you resize it with Herdr's resize keys. The tab then keeps
-that width and uses it the next time the pane opens. The pane opens to the right of the rightmost
+that width and uses it the next time the pane opens. A width that would leave the neighbor fewer
+than 40 columns is not kept, and neither is a width the pane gets because its neighbor closed. The pane opens to the right of the rightmost
 pane on the rows you are on. If that would leave the neighbor with fewer than 40 columns, the memo
 opens as a popup instead.
 
@@ -89,7 +99,7 @@ pane's tab, or pass `--tab <tab_id>`.
 | Command | What it does |
 |---|---|
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
-| `append <text>` | Add a line at the end of the memo, for example from an agent hook |
+| `append <text>` | Add a line at the end of the memo, for example from an agent hook. Text after `--` is taken as written |
 | `clear` | Empty the memo |
 | `list` | List the memos of this Herdr session: tab, last change, first line |
 | `path` | Print the memo's file path, to open it in another editor |
@@ -100,7 +110,7 @@ pane's tab, or pass `--tab <tab_id>`.
 ```
 $XDG_STATE_HOME/herdr/plugins/herdr-memo/   (default ~/.local/state/herdr/plugins/herdr-memo/)
   memos/<session>/<workspace>_<tab>.md      the memo, as you wrote it
-  tabs/<session>/<workspace>_<tab>.json     shown or hidden, width
+  tabs/<session>/<workspace>_<tab>.json     the memo pane's id and width
 ```
 
 `<session>` is `default` or the name of a named Herdr session, so sessions never share memos.
