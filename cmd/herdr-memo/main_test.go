@@ -116,6 +116,10 @@ func TestPurgeDeletesEverySessionsMemosOnlyAfterConfirmation(t *testing.T) {
 			work := newHarness(t, state, "work", "", false)
 			def.run(t, "append", "--tab", "w1:t1", "a")
 			work.run(t, "append", "--tab", "w2:t1", "b")
+			unsaved, _ := memo.KeyFor("work", "w2:t2")
+			if _, err := work.app.store.Rescue(unsaved, "unsaved"); err != nil {
+				t.Fatal(err)
+			}
 
 			if code := def.run(t, c.args...); code != c.wantCode {
 				t.Fatalf("exit %d, stderr %q", code, def.stderr)
@@ -127,6 +131,9 @@ func TestPurgeDeletesEverySessionsMemosOnlyAfterConfirmation(t *testing.T) {
 			}
 			if c.wantDeleted && remaining != 0 || !c.wantDeleted && remaining != 2 {
 				t.Fatalf("memos left = %d", remaining)
+			}
+			if copies, _ := filepath.Glob(filepath.Join(state, "memos", "*", ".*unsaved*")); c.wantDeleted && len(copies) != 0 || !c.wantDeleted && len(copies) != 1 {
+				t.Fatalf("unsaved copies left: %v", copies)
 			}
 		})
 	}
@@ -183,8 +190,11 @@ func TestPurgeAsksWithTheNumberOfMemosAndTabStatesItDeletes(t *testing.T) {
 	if err := def.app.store.UpdateState(k, func(st *memo.TabState) { st.Cols = 50 }); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := def.app.store.Rescue(k, "unsaved"); err != nil {
+		t.Fatal(err)
+	}
 	def.run(t, "purge")
-	if out := def.stdout.String(); !strings.Contains(out, "Delete 2 memos and 1 tab state(s) in 2 Herdr session(s)?") {
+	if out := def.stdout.String(); !strings.Contains(out, "Delete 2 memos, 1 unsaved copies and 1 tab state(s) in 2 Herdr session(s)?") {
 		t.Fatalf("prompt = %q", out)
 	}
 }

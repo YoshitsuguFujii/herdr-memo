@@ -135,13 +135,13 @@ func (s Store) Append(k Key, text string) error {
 }
 
 // Rescue writes text that could not be saved as the memo to a new file beside it and returns its path.
-// The name starts with a dot, so the file is never taken for a tab's memo, listed or purged.
+// The name starts with a dot, so the file is never taken for a tab's memo.
 func (s Store) Rescue(k Key, text string) (string, error) {
 	dir := filepath.Dir(s.MemoPath(k))
 	if err := ensureDir(dir); err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(dir, "."+k.stem()+".unsaved-*.md")
+	f, err := os.CreateTemp(dir, "."+k.stem()+copyMark+"*.md")
 	if err != nil {
 		return "", err
 	}
@@ -152,9 +152,49 @@ func (s Store) Rescue(k Key, text string) (string, error) {
 	return f.Name(), errors.Join(err, f.Close())
 }
 
+// UnsavedCopies lists the files Rescue wrote for the tab.
+func (s Store) UnsavedCopies(k Key) ([]string, error) {
+	dir := filepath.Dir(s.MemoPath(k))
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	var paths []string
+	for _, e := range entries {
+		if stem, ok := copyStem(e.Name()); ok && stem == k.stem() {
+			paths = append(paths, filepath.Join(dir, e.Name()))
+		}
+	}
+	return paths, err
+}
+
+const copyMark = ".unsaved-"
+
+// copyStem returns the stem of the tab whose unsaved copy the file is. A stem may hold copyMark too, so
+// the mark is the last one, followed only by the number os.CreateTemp put in.
+func copyStem(name string) (string, bool) {
+	rest, dot := strings.CutPrefix(name, ".")
+	rest, md := strings.CutSuffix(rest, ".md")
+	i := strings.LastIndex(rest, copyMark)
+	if !dot || !md || i < 0 {
+		return "", false
+	}
+	n := rest[i+len(copyMark):]
+	if n == "" || strings.Trim(n, "0123456789") != "" {
+		return "", false
+	}
+	return rest[:i], true
+}
+
+// Delete removes the tab's memo, its unsaved copies and its state.
 func (s Store) Delete(k Key) error {
 	return s.withLock(k, func() error {
-		return errors.Join(removeIfExists(s.MemoPath(k)), removeIfExists(s.statePath(k)))
+		copies, err := s.UnsavedCopies(k)
+		errs := []error{err, removeIfExists(s.MemoPath(k)), removeIfExists(s.statePath(k))}
+		for _, path := range copies {
+			errs = append(errs, removeIfExists(path))
+		}
+		return errors.Join(errs...)
 	})
 }
 
@@ -173,10 +213,17 @@ func (s Store) Keys(instance string) ([]Key, error) {
 		}
 		for _, e := range entries {
 			name := e.Name()
-			if strings.HasPrefix(name, ".") || e.IsDir() {
+			if e.IsDir() {
 				continue
 			}
-			if k, ok := keyFromStem(instance, strings.TrimSuffix(name, filepath.Ext(name))); ok {
+			stem, ok := copyStem(name)
+			if !ok {
+				if strings.HasPrefix(name, ".") {
+					continue
+				}
+				stem = strings.TrimSuffix(name, filepath.Ext(name))
+			}
+			if k, ok := keyFromStem(instance, stem); ok {
 				seen[k] = true
 			}
 		}
@@ -189,7 +236,7 @@ func (s Store) Keys(instance string) ([]Key, error) {
 	return keys, nil
 }
 
-// AllKeys lists the tabs with a memo or a state in every instance.
+// AllKeys lists the tabs with a memo, an unsaved copy or a state in every instance.
 func (s Store) AllKeys() ([]Key, error) {
 	seen := map[string]bool{}
 	var all []Key
@@ -253,7 +300,8 @@ func (s Store) updateState(k Key, create bool, change func(*TabState)) error {
 }
 
 func (s Store) WrittenBefore(k Key, t time.Time) bool {
-	for _, path := range []string{s.MemoPath(k), s.statePath(k)} {
+	copies, _ := s.UnsavedCopies(k)
+	for _, path := range append([]string{s.MemoPath(k), s.statePath(k)}, copies...) {
 		if info, err := os.Stat(path); err == nil && !info.ModTime().Before(t) {
 			return false
 		}

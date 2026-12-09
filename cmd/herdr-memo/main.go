@@ -274,11 +274,13 @@ func (a *app) purge(yes bool) error {
 	if err != nil {
 		return err
 	}
-	memos, states, sessions := 0, 0, map[string]bool{}
+	memos, copies, states, sessions := 0, 0, 0, map[string]bool{}
 	for _, k := range tabs {
 		if !a.store.ModTime(k).IsZero() {
 			memos++
 		}
+		unsaved, _ := a.store.UnsavedCopies(k)
+		copies += len(unsaved)
 		if a.store.HasState(k) {
 			states++
 		}
@@ -288,7 +290,7 @@ func (a *app) purge(yes bool) error {
 		fmt.Fprintln(a.stdout, "No memos to delete.")
 		return nil
 	}
-	what := fmt.Sprintf("%d memos and %d tab state(s)", memos, states)
+	what := fmt.Sprintf("%d memos, %d unsaved copies and %d tab state(s)", memos, copies, states)
 	if !yes {
 		if !a.interactive {
 			return errors.New("purge deletes every memo; pass --yes to confirm without a prompt")

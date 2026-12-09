@@ -124,6 +124,21 @@ func TestClosingATabForgetsOnlyItsMemo(t *testing.T) {
 	}
 }
 
+// A popup closed while its memo could not be saved leaves only a copy of the text.
+func TestClosingATabForgetsTheCopyOfItsUnsavedText(t *testing.T) {
+	c := controllerWithMemos(t, "")
+	k, _ := memo.KeyFor("default", "w1:t1")
+	if _, err := c.Store.Rescue(k, "unsaved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"type":"tab_closed","tab_id":"w1:t1","workspace_id":"w1"}}`); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := c.Store.UnsavedCopies(k); len(got) != 0 {
+		t.Fatalf("copies left: %v", got)
+	}
+}
+
 func TestClosingAWorkspaceForgetsTheMemosOfAllItsTabs(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1", "w1:t2", "w1X:t1")
 	if err := c.HandleEvent("default", "workspace.closed", `{"event":"workspace_closed","data":{"type":"workspace_closed","workspace_id":"w1","workspace":{"workspace_id":"w1"}}}`); err != nil {
@@ -163,6 +178,21 @@ func TestAMemoWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated(t *testing.T
 	}
 	if got := remaining(t, c); len(got) != 1 {
 		t.Fatalf("remaining %v", got)
+	}
+}
+
+func TestACopyOfUnsavedTextWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated(t *testing.T) {
+	c := controllerWithMemos(t, "")
+	serverStartedAt(t, &c, time.Now().Add(-time.Second))
+	k, _ := memo.KeyFor("default", "w4:t1")
+	if _, err := c.Store.Rescue(k, "typed right after the tab opened"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w4:t1")); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := c.Store.UnsavedCopies(k); len(got) != 1 {
+		t.Fatalf("copies %v", got)
 	}
 }
 

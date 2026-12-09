@@ -177,9 +177,6 @@ func TestAMemoThatCannotBeSavedOnExitIsKeptInACopyBesideIt(t *testing.T) {
 	if got, _ := os.ReadFile(copies[0]); string(got) != "typeda\n" {
 		t.Fatalf("copy holds %q", got)
 	}
-	if keys, _ := store.Keys("default"); len(keys) != 0 {
-		t.Fatalf("the copy is listed as a tab's memo: %v", keys)
-	}
 }
 
 func TestASavedMemoLeavesNoCopyOnExit(t *testing.T) {

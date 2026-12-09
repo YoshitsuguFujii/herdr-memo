@@ -389,3 +389,26 @@ func tabIDs(keys []Key) string {
 	}
 	return strings.Join(ids, " ")
 }
+
+func TestDeleteRemovesTheTabsUnsavedCopiesButNotAnotherTabs(t *testing.T) {
+	s := newStore(t)
+	closed := mustKey(t, "default", "w1:t1")
+	// Their copies' names start with the closed tab's: .w1_t1.unsaved-x.unsaved-<n>.md, .w1_t10.unsaved-<n>.md
+	others := []Key{mustKey(t, "default", "w1:t1.unsaved-x"), mustKey(t, "default", "w1:t10")}
+	for _, k := range append([]Key{closed, closed}, others...) {
+		if _, err := s.Rescue(k, "unsaved"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Delete(closed); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.UnsavedCopies(closed); len(got) != 0 {
+		t.Errorf("copies of the closed tab left: %v", got)
+	}
+	for _, k := range others {
+		if got, _ := s.UnsavedCopies(k); len(got) != 1 {
+			t.Errorf("copies of %s: %v", k.TabID, got)
+		}
+	}
+}

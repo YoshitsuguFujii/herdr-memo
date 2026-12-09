@@ -106,7 +106,7 @@ pane's tab, or pass `--tab <tab_id>`.
 | `clear` | Empty the memo |
 | `list` | List the memos of this Herdr session: tab, last change, first line |
 | `path` | Print the memo's file path, to open it in another editor |
-| `purge` | Delete every memo of every session; asks first, `--yes` skips the question |
+| `purge` | Delete every memo of every session, with the copies of unsaved text; asks first, `--yes` skips the question |
 
 ## Where memos live
 
@@ -127,6 +127,8 @@ the memo, so a crash leaves the previous or the new text, never a broken file.
 - When Herdr starts and the tab was not restored (for example, Herdr crashed and could not restore
   the session). If Herdr cannot tell herdr-memo which tabs exist, nothing is deleted
 - With `clear` (empties it) or `purge`
+
+The copies of text that could not be saved go with the memo, except on `clear`.
 
 Quitting and restarting Herdr keeps memos of restored tabs.
 
