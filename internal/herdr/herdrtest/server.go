@@ -41,6 +41,7 @@ type Server struct {
 	ratios     []float64
 	fail       map[string]string
 	silent     map[string]bool
+	results    map[string]json.RawMessage
 	next       int
 	afterRatio func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)
 }
@@ -52,7 +53,8 @@ func Start(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	s := &Server{Socket: filepath.Join(dir, "herdr.sock"), fail: map[string]string{}, silent: map[string]bool{}, next: 100}
+	s := &Server{Socket: filepath.Join(dir, "herdr.sock"), fail: map[string]string{}, silent: map[string]bool{},
+		results: map[string]json.RawMessage{}, next: 100}
 	ln, err := net.Listen("unix", s.Socket)
 	if err != nil {
 		t.Fatal(err)
@@ -119,6 +121,13 @@ func (s *Server) Silence(method string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.silent[method] = true
+}
+
+// Answer makes every later call of method answer with result, whatever the request.
+func (s *Server) Answer(method, result string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.results[method] = json.RawMessage(result)
 }
 
 func (s *Server) OnRatio(after func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)) {
@@ -196,6 +205,9 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 	if code := s.fail[method]; code != "" {
 		return nil, code
 	}
+	if result := s.results[method]; result != nil {
+		return result, ""
+	}
 	var p params
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, "invalid_request"
@@ -239,7 +251,7 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 		if i < 0 {
 			return nil, "pane_not_found"
 		}
-		var fg []map[string]any
+		fg := []map[string]any{}
 		for _, argv := range s.panes[i].Argv {
 			fg = append(fg, map[string]any{"argv": argv})
 		}

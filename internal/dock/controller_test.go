@@ -207,6 +207,37 @@ func TestAFailedOpenLeavesTheStateNamingNoClosedPane(t *testing.T) {
 	}
 }
 
+func TestTheMemoPaneStaysOpenWhenHerdrDoesNotSayWhatRunsInIt(t *testing.T) {
+	answers := map[string]string{
+		"no process info":       `{"type":"pane_process_info"}`,
+		"no foreground list":    `{"process_info":{"pane_id":"w1:p2"}}`,
+		"null foreground list":  `{"process_info":{"pane_id":"w1:p2","foreground_processes":null}}`,
+		"empty foreground list": `{"process_info":{"pane_id":"w1:p2","foreground_processes":[]}}`,
+		"process without argv":  `{"process_info":{"pane_id":"w1:p2","foreground_processes":[{"pid":1,"name":"herdr-memo","argv":null}]}}`,
+	}
+	run := map[string]func(Controller, memo.Key) error{
+		"toggle":  func(c Controller, k memo.Key) error { return c.Run(Toggle, k, userPane) },
+		"show":    func(c Controller, k memo.Key) error { return c.Run(Show, k, userPane) },
+		"hide":    func(c Controller, k memo.Key) error { return c.Run(Hide, k, userPane) },
+		"edit":    func(c Controller, k memo.Key) error { return c.Run(Edit, k, userPane) },
+		"startup": func(c Controller, _ memo.Key) error { return c.Startup("default") },
+	}
+	for answer, result := range answers {
+		for name, do := range run {
+			t.Run(name+" with "+answer, func(t *testing.T) {
+				srv, ctl, k := tabWith(t, 120, memoOpen)
+				srv.Answer("pane.process_info", result)
+				if err := do(ctl, k); err == nil {
+					t.Error("reported success without knowing what runs in the memo pane")
+				}
+				if got := observe(t, srv, ctl, k); got.memoPanes != 1 || ctl.Store.LoadState(k).PaneID != oldMemo {
+					t.Errorf("memo pane %s closed or forgotten: %+v", oldMemo, got)
+				}
+			})
+		}
+	}
+}
+
 func TestACommandThatChangesNothingWritesNoState(t *testing.T) {
 	_, ctl, k := tabWith(t, 120, noMemo)
 	if err := ctl.Run(Popup, k, userPane); err != nil {
