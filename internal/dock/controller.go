@@ -100,9 +100,8 @@ func (c Controller) apply(steps []Step, k memo.Key, st *memo.TabState, callerPan
 	return nil
 }
 
-// ReturnFocus moves the keyboard from the memo pane to returnPane, or to the memo's left neighbor when
-// returnPane is gone, has moved to another tab, or was refused. Without an answer it does not fall back:
-// a focus without an answer may have moved the keyboard already, to a pane other than that neighbor.
+// Without an answer it does not fall back to the left neighbor: a focus without an answer may have moved
+// the keyboard already, to another pane.
 func ReturnFocus(c herdr.Client, tabID, memoPane, returnPane string) error {
 	if returnPane != "" {
 		pane, found, err := c.Pane(returnPane)
