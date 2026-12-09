@@ -188,14 +188,21 @@ func copyStem(name string) (string, bool) {
 
 // Delete removes the tab's memo, its unsaved copies and its state.
 func (s Store) Delete(k Key) error {
-	return s.withLock(k, func() error {
-		copies, err := s.UnsavedCopies(k)
-		errs := []error{err, removeIfExists(s.MemoPath(k)), removeIfExists(s.statePath(k))}
-		for _, path := range copies {
-			errs = append(errs, removeIfExists(path))
-		}
-		return errors.Join(errs...)
-	})
+	return s.withLock(k, func() error { return errors.Join(s.removeMemo(k), removeIfExists(s.statePath(k))) })
+}
+
+// DeleteMemo removes the tab's memo and its unsaved copies, and keeps its state.
+func (s Store) DeleteMemo(k Key) error {
+	return s.withLock(k, func() error { return s.removeMemo(k) })
+}
+
+func (s Store) removeMemo(k Key) error {
+	copies, err := s.UnsavedCopies(k)
+	errs := []error{err, removeIfExists(s.MemoPath(k))}
+	for _, path := range copies {
+		errs = append(errs, removeIfExists(path))
+	}
+	return errors.Join(errs...)
 }
 
 func (s Store) Keys(instance string) ([]Key, error) {

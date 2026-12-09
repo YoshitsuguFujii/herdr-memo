@@ -135,7 +135,8 @@ Quitting and restarting Herdr keeps memos of restored tabs.
 ## Uninstall
 
 Herdr keeps a plugin's state folder after uninstalling, so delete the memos first if you want them
-gone:
+gone. `purge` keeps the record of a memo pane that may be open (its pane id and width), so hide the
+memo panes first to leave nothing behind:
 
 ```sh
 bin/herdr-memo purge

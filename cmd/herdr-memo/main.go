@@ -274,17 +274,17 @@ func (a *app) purge(yes bool) error {
 	if err != nil {
 		return err
 	}
-	memos, copies, states, sessions := 0, 0, 0, map[string]bool{}
+	memos, copies, states, sessions := 0, 0, 0, map[string][]memo.Key{}
 	for _, k := range tabs {
 		if !a.store.ModTime(k).IsZero() {
 			memos++
 		}
 		unsaved, _ := a.store.UnsavedCopies(k)
 		copies += len(unsaved)
-		if a.store.HasState(k) {
+		if a.store.HasState(k) && !hasMemoPane(a.store.LoadState(k)) {
 			states++
 		}
-		sessions[k.Instance] = true
+		sessions[k.Instance] = append(sessions[k.Instance], k)
 	}
 	if len(tabs) == 0 {
 		fmt.Fprintln(a.stdout, "No memos to delete.")
@@ -303,14 +303,32 @@ func (a *app) purge(yes bool) error {
 		}
 	}
 	var errs []error
-	for _, k := range tabs {
-		if err := a.store.Delete(k); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", k.TabID, err))
-		}
+	for instance, keys := range sessions {
+		// In the lock commands run in, so a command's last state write cannot bring back what this deletes.
+		errs = append(errs, a.store.OneAtATime(instance, func() error {
+			var errs []error
+			for _, k := range keys {
+				if err := a.purgeTab(k); err != nil {
+					errs = append(errs, fmt.Errorf("%s: %w", k.TabID, err))
+				}
+			}
+			return errors.Join(errs...)
+		}))
 	}
-	if len(errs) > 0 {
-		return errors.Join(errs...)
+	if err := errors.Join(errs...); err != nil {
+		return err
 	}
 	fmt.Fprintf(a.stdout, "Deleted %s.\n", what)
 	return nil
 }
+
+// A tab whose memo pane may be open keeps its state: without the pane's id, the next toggle would
+// not find the pane and would open a second one.
+func (a *app) purgeTab(k memo.Key) error {
+	if hasMemoPane(a.store.LoadState(k)) {
+		return a.store.DeleteMemo(k)
+	}
+	return a.store.Delete(k)
+}
+
+func hasMemoPane(st memo.TabState) bool { return st.PaneID != "" }

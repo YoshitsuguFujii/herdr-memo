@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
@@ -268,15 +269,10 @@ func TestPurgeDeletesWhatItCanWhenOneTabCannotBeDeleted(t *testing.T) {
 	work := newHarness(t, state, "work", "", false)
 	def.run(t, "append", "--tab", "w1:t1", "a")
 	work.run(t, "append", "--tab", "w2:t1", "b")
-	k, _ := memo.KeyFor("default", "w1:t1")
-	if err := def.app.store.UpdateState(k, func(st *memo.TabState) { st.Cols = 50 }); err != nil {
+	// A folder with a file in it where the tab's state belongs cannot be removed.
+	if err := os.MkdirAll(filepath.Join(state, "tabs", "default", "w1_t1.json", "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	locked := filepath.Join(state, "tabs", "default")
-	if err := os.Chmod(locked, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chmod(locked, 0o700) })
 	if code := def.run(t, "purge", "--yes"); code != 1 {
 		t.Fatalf("exit %d, stderr %q", code, def.stderr)
 	}
@@ -333,4 +329,63 @@ func inTab(t *testing.T, socket string, vars map[string]string) harness {
 	h.app = &app{env: env, store: memo.Store{Root: state}, client: herdr.Client{SocketPath: socket},
 		stdin: strings.NewReader(""), stdout: h.stdout, stderr: h.stderr}
 	return h
+}
+
+// withOpenMemoPane builds a Herdr whose tab w1:t1 shows its memo pane w1:p2 beside the user's pane.
+func withOpenMemoPane(t *testing.T) (*herdrtest.Server, harness, memo.Key) {
+	t.Helper()
+	srv := herdrtest.Start(t)
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1", Rect: herdr.Rect{Width: 82, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: "herdr-memo", Argv: herdrtest.MemoArgv, Rect: herdr.Rect{X: 82, Width: 38, Height: 40}})
+	h := inTab(t, srv.Socket, nil)
+	k, _ := memo.KeyFor("default", "w1:t1")
+	h.run(t, "append", "--tab", "w1:t1", "memo")
+	if err := h.app.store.UpdateState(k, func(st *memo.TabState) { st.PaneID = "w1:p2" }); err != nil {
+		t.Fatal(err)
+	}
+	return srv, h, k
+}
+
+func TestTheToggleAfterAPurgeClosesTheMemoPaneThatWasOpen(t *testing.T) {
+	srv, h, k := withOpenMemoPane(t)
+	if code := h.run(t, "purge", "--yes"); code != 0 {
+		t.Fatalf("purge exit %d: %s", code, h.stderr)
+	}
+	if body, _ := h.app.store.Load(k); body != "" {
+		t.Fatalf("memo after purge = %q", body)
+	}
+	if code := h.run(t, "toggle", "--tab", "w1:t1"); code != 0 {
+		t.Fatalf("toggle exit %d: %s", code, h.stderr)
+	}
+	for _, p := range srv.Panes() {
+		if p.Label == "herdr-memo" {
+			t.Fatalf("memo pane %s is open after the toggle", p.ID)
+		}
+	}
+}
+
+// A command holds the session while it runs; its last state write must not bring back what purge deletes.
+func TestPurgeWaitsForTheRunningCommand(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "memo")
+	release, holding, purged := make(chan struct{}), make(chan struct{}), make(chan int, 1)
+	go func() {
+		_ = h.app.store.OneAtATime("default", func() error {
+			close(holding)
+			<-release
+			return nil
+		})
+	}()
+	<-holding
+	go func() { purged <- h.app.run([]string{"purge", "--yes"}) }()
+	select {
+	case <-purged:
+		t.Fatal("purge ran while a command held the session")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	if code := <-purged; code != 0 {
+		t.Fatalf("purge exit %d: %s", code, h.stderr)
+	}
 }
