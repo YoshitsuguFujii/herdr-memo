@@ -1,6 +1,7 @@
 package dock
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -310,6 +311,38 @@ func TestThePopupOpensTheMemoOfTheTabTheCommandIsFor(t *testing.T) {
 		popups := srv.Popups()
 		if len(popups) != 1 || popups[0].Env[herdr.MemoTabVar] != tab {
 			t.Errorf("%s: popups %+v, want one showing the memo of %s", cmd, popups, tab)
+		}
+	}
+}
+
+// A popup takes 60% of the width and 70% of the height of the screen, but is never narrower than the
+// 36 columns of the memo plus the 3 of its border and scrollbar. The popup opened when the tab is too
+// narrow for the memo pane is sized the same.
+func TestThePopupIsSixtyPercentWideButNoNarrowerThanTheMemo(t *testing.T) {
+	cases := []struct {
+		cmd       Command
+		width     int
+		wantWidth string
+	}{
+		{Popup, 200, "60%"},
+		{Popup, 65, "60%"},
+		{Popup, 64, "39"},
+		{Toggle, 65, "60%"},
+		{Toggle, 64, "39"},
+	}
+	for _, c := range cases {
+		srv, ctl, k := tabWith(t, c.width, noMemo)
+		if err := ctl.Run(c.cmd, k, userPane); err != nil {
+			t.Errorf("%s on %d columns: %v", c.cmd, c.width, err)
+			continue
+		}
+		popups := srv.Popups()
+		if len(popups) != 1 {
+			t.Errorf("%s on %d columns: %d popups", c.cmd, c.width, len(popups))
+			continue
+		}
+		if got := fmt.Sprint(popups[0].Width, " x ", popups[0].Height); got != c.wantWidth+" x 70%" {
+			t.Errorf("%s on %d columns: popup %s, want %s x 70%%", c.cmd, c.width, got, c.wantWidth)
 		}
 	}
 }

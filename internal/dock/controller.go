@@ -1,9 +1,11 @@
 package dock
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/memo"
@@ -77,7 +79,7 @@ func (c Controller) apply(steps []Step, k memo.Key, st *memo.TabState, callerPan
 		case ReopenMemo:
 			err = c.open(k, st, callerPane, false, true)
 		case OpenPopup:
-			err = c.openPopup(k, Cols(st.Cols))
+			err = c.openPopupFrom(k, st, callerPane)
 		case LeaveMemo:
 			err = ReturnFocus(c.Client, st.PaneID, st.ReturnPane)
 		case FocusMemo:
@@ -140,19 +142,45 @@ func (c Controller) open(k memo.Key, st *memo.TabState, callerPane string, focus
 		return nil
 	}
 	// The popup sits over the whole session and closes with the memo, so it is not remembered as shown.
-	return c.openPopup(k, cols)
+	return c.openPopup(k, cols, lay.Area.Width)
 }
 
-func (c Controller) openPopup(k memo.Key, cols int) error {
+// openPopupFrom reads the screen's width from any pane: every pane's layout reports the screen
+// Herdr sizes a popup against.
+func (c Controller) openPopupFrom(k memo.Key, st *memo.TabState, callerPane string) error {
+	pane := cmp.Or(callerPane, st.PaneID)
+	if pane == "" {
+		var err error
+		if pane, err = c.anyPaneOf(k); err != nil {
+			return err
+		}
+	}
+	lay, err := c.Client.Layout(pane)
+	if err != nil {
+		return err
+	}
+	return c.openPopup(k, Cols(st.Cols), lay.Area.Width)
+}
+
+// A share of the screen, rather than cells, keeps the popup in proportion when the window resizes;
+// cells are used only where the share would be narrower than the memo. Herdr rounds a share down.
+func (c Controller) openPopup(k memo.Key, cols, screenWidth int) error {
+	var width any = strconv.Itoa(popupWidthPercent) + "%"
+	if screenWidth*popupWidthPercent/100 < cols+popupChrome {
+		width = cols + popupChrome
+	}
 	_, err := c.Client.OpenPluginPane(herdr.PaneOpen{PluginID: PluginID, Entrypoint: "popup", Placement: "popup",
-		Width: cols + popupChrome, Height: "70%", Focus: true, Env: tabEnv(k)})
+		Width: width, Height: "70%", Focus: true, Env: tabEnv(k)})
 	return err
 }
 
 func tabEnv(k memo.Key) map[string]string { return map[string]string{herdr.MemoTabVar: k.TabID} }
 
-// popupChrome is the columns a popup spends on its border and scrollbar.
-const popupChrome = 3
+const (
+	popupWidthPercent = 60
+	// popupChrome is the columns a popup spends on its border and scrollbar.
+	popupChrome = 3
+)
 
 func needsCaller(step Step) bool {
 	return step == OpenMemo || step == OpenMemoFocused || step == ReopenMemo || step == FocusMemo

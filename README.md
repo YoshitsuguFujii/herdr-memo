@@ -92,6 +92,9 @@ than 40 columns is not kept, and neither is a width the pane gets because its ne
 pane on the rows you are on. If that would leave the neighbor with fewer than 40 columns, the memo
 opens as a popup instead.
 
+A popup is 60% of the screen wide and 70% high. On a narrow screen it is as wide as the memo pane
+would be instead, so the lines wrap where they do in the pane.
+
 Showing or hiding the pane resizes the neighbor once, as resizing a terminal window would.
 
 ## Command line
