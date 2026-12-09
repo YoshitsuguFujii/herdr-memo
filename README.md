@@ -1,5 +1,7 @@
 # herdr-memo
 
+[日本語はこちら](README_jp.md)
+
 A scratch memo for each [Herdr](https://herdr.dev) tab. One key shows a narrow memo pane on the
 right of the tab, the same key hides it. Keep what you are doing and what comes next beside your
 coding agents without getting in their way.
