@@ -4,6 +4,8 @@ A scratch memo for each [Herdr](https://herdr.dev) tab. One key shows a narrow m
 right of the tab, the same key hides it. Keep what you are doing and what comes next beside your
 coding agents without getting in their way.
 
+herdr-memo is an unofficial, community-made plugin. The Herdr project neither makes nor endorses it.
+
 - One memo per tab, stored as a plain Markdown file
 - Opens without taking the keyboard from your pane
 - Type straight into it; it saves as you type; `Esc` or the edit key again returns you to your pane
@@ -73,14 +75,15 @@ memo pane, it moves the keyboard back to the pane you came from, so one key goes
 
 ## Editing
 
-Typing inserts text. `Enter`, `Backspace`, `Delete`, arrow keys, `Home` / `End` (also `Ctrl-A` /
-`Ctrl-E`) and `PageUp` / `PageDown` work as usual; `Tab` inserts two spaces. Pasted letters, line
-breaks and tabs go in as they are; other control keys in a paste are dropped. Headings are drawn bold and checked items (`- [x]`) dim; control characters
-are drawn as symbols such as `␛`; everything else is shown as written.
+Typing inserts text. `Enter`, `Backspace`, `Delete` (also `Ctrl-D`), arrow keys (also `Ctrl-B` /
+`Ctrl-F` / `Ctrl-P` / `Ctrl-N`), `Home` / `End` (also `Ctrl-A` / `Ctrl-E`) and `PageUp` /
+`PageDown` work as usual; `Tab` inserts two spaces. Pasted letters, line breaks and tabs go in as
+they are; other control keys in a paste are dropped. Headings are drawn bold and checked items
+(`- [x]`) dim; control characters are drawn as symbols such as `␛`; everything else is shown as
+written.
 
 `Esc`, or the key bound to `herdr-memo.edit`, ends editing: the memo pane stays and the keyboard goes
-back to the pane you came from. A popup
-closes on `Esc` or on any key you bound to `herdr-memo.toggle`, `herdr-memo.popup`,
+back to the pane you came from. A popup closes on `Esc` or on any key you bound to `herdr-memo.toggle`, `herdr-memo.popup`,
 `herdr-memo.hide` or `herdr-memo.edit`; a key bound to `herdr-memo.show` does nothing there. Herdr
 gives a popup every key, so the popup reads your `config.toml` to recognize those keys. A prefix
 key followed by a key bound to none of them goes to the memo as typed.
@@ -89,8 +92,8 @@ Each change is written to the file a moment after you make it, in the background
 changes from outside while it is open, for example with `append`, the screen shows the new text.
 If you were typing at that moment, both are kept: lines appended at the end go after your text, and
 any other change is added below a `## Changed outside herdr-memo` heading, with a note on the
-bottom row until your next key. If the memo was cleared from outside while you typed, your text is kept, and the bottom row
-says so. If a save fails, the bottom row says so and the memo keeps trying every second. While the
+bottom row until your next key. If the memo was cleared from outside while you typed, your text is
+kept, and the bottom row says so. If a save fails, the bottom row says so and the memo keeps trying every second. While the
 memo cannot be saved, a popup stays open on `Esc`; closing it again keeps your text in a copy beside
 the memo. A memo pane closed by Herdr in that state leaves the same copy. `list` shows where each
 copy is.
@@ -101,8 +104,9 @@ Text from an input method is inserted at the terminal cursor, which sits where y
 
 The memo pane is 36 columns wide until you resize it with Herdr's resize keys. The tab then keeps
 that width and uses it the next time the pane opens. A width that would leave the neighbor fewer
-than 40 columns is not kept, and neither is a width the pane gets because its neighbor closed. The pane opens to the right of the rightmost
-pane on the rows you are on. If that would leave the neighbor with fewer than 40 columns, the memo
+than 40 columns is not kept, and neither is a width the pane gets because its neighbor closed.
+
+The pane opens to the right of the rightmost pane on the rows you are on. If that would leave the neighbor with fewer than 40 columns, the memo
 opens as a popup instead.
 
 A popup is 60% of the screen wide and 70% high. On a narrow screen it is as wide as the memo pane
