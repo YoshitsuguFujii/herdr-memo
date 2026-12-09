@@ -52,7 +52,7 @@ func TestWhenHerdrCannotSetTheRatioThePaneIsResizedThroughTheCLI(t *testing.T) {
 			}
 			args, _ := os.ReadFile(log)
 			// 60 columns down to 38 is 22 of the split's 120; toward the right narrows the rightmost pane.
-			if got := strings.TrimSpace(string(args)); got != "pane resize --pane w1:p2 --direction right --amount 0.1833" {
+			if got := strings.TrimSpace(string(args)); got != "pane resize --pane=w1:p2 --direction right --amount 0.1833" {
 				t.Fatalf("herdr %s", got)
 			}
 		})
