@@ -2,6 +2,7 @@
 # process killed. Afterwards the memo text must be intact, no memo pane or process left behind,
 # and the neighbor back at its width.
 # usage: check_abuse.py <herdr wrapper> <plugin state dir> <toggles>
+#   Counts memo processes in the whole isolated server, so close other memo panes there first.
 import json, os, signal, subprocess, sys, threading, time
 
 herdr, state_dir, toggles = sys.argv[1], sys.argv[2], int(sys.argv[3])
@@ -22,7 +23,7 @@ def isolated_server_pids():
     return subprocess.run(["lsof", "-t", socket_path], capture_output=True, text=True).stdout.split()
 
 
-def memo_processes(command="herdr-memo ui"):
+def memo_processes():
     # Only below the isolated server: the user's own Herdr may be running herdr-memo too.
     children = {}
     for line in subprocess.run(["ps", "-A", "-o", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines():
@@ -32,7 +33,7 @@ def memo_processes(command="herdr-memo ui"):
     while todo:
         for pid, cmd in children.get(todo.pop(), []):
             todo.append(pid)
-            if command in cmd:
+            if "herdr-memo ui" in cmd:
                 found.append(int(pid))
     return found
 
@@ -84,8 +85,8 @@ results["after_rapid_toggles"]["neighbor_width_restored"] = width(root) == base_
 # Kill the memo process while it is open.
 h("plugin", "action", "invoke", "herdr-memo.toggle")
 settle()
-for pid in memo_processes("herdr-memo ui dock"):
-    os.kill(pid, signal.SIGKILL)
+for proc in h("pane", "process-info", "--pane", memo_panes(ws)[0])["process_info"]["foreground_processes"]:
+    os.kill(proc["pid"], signal.SIGKILL)
 settle()
 results["after_kill"] = {"memo_panes": len(memo_panes(ws)), "memo_processes": len(memo_processes()),
                          "neighbor_width_restored": width(root) == base_width}

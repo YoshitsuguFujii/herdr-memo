@@ -36,7 +36,7 @@ def isolated_server_pids():
     return subprocess.run(["lsof", "-t", socket_path], capture_output=True, text=True).stdout.split()
 
 
-def memo_processes(command="herdr-memo ui"):
+def memo_processes():
     # Only below the isolated server: the user's own Herdr may be running herdr-memo too.
     children = {}
     for line in subprocess.run(["ps", "-A", "-o", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines():
@@ -46,7 +46,7 @@ def memo_processes(command="herdr-memo ui"):
     while todo:
         for pid, cmd in children.get(todo.pop(), []):
             todo.append(pid)
-            if command in cmd:
+            if "herdr-memo ui" in cmd:
                 found.append(int(pid))
     return found
 
