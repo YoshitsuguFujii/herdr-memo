@@ -108,7 +108,6 @@ func TestTheMemoOpensRightOfThePaneOnTheRowsTheUserIsOn(t *testing.T) {
 }
 
 func TestTheMemoFitsOnlyWhenTheNeighborKeepsFortyColumns(t *testing.T) {
-	// 36 columns of memo take 38 with borders.
 	if !Fits(78, 36) {
 		t.Error("neighbor of exactly 40 columns should fit")
 	}

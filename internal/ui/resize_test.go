@@ -18,7 +18,7 @@ const (
 
 var rootSplit = herdr.Split{ID: "split_1_root", Direction: "right", Rect: herdr.Rect{Width: 120, Height: 40}}
 
-// dockedScreen is a memo pane opened at its default 38 columns (36 inside) right of the user's 82.
+// dockedScreen is a memo pane opened at its default width right of the user's pane.
 func dockedScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Server) {
 	t.Helper()
 	srv := herdrtest.Start(t)
@@ -74,7 +74,7 @@ func TestClosingTheNeighborDoesNotChangeTheRememberedWidth(t *testing.T) {
 }
 
 func TestAWidthThatLeavesTheNeighborTooNarrowIsNotRemembered(t *testing.T) {
-	// 120 columns: a memo of 81 (79 inside) leaves the neighbor 39, one short of the 40 it keeps.
+	// In the 120-column tab, 78 columns inside is the widest memo that leaves the neighbor its minimum.
 	for cols, want := range map[int]int{78: 78, 79: 0} {
 		s, sim, srv := dockedScreen(t)
 		srv.Move(userPane, herdr.Rect{Width: 120 - cols - 2, Height: 40})
