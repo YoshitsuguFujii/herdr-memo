@@ -30,7 +30,7 @@ time.sleep(1.0)
 
 def memo(s):
     path = os.path.join(state_dir, "memos", s, tabs[s][1].replace(":", "_") + ".md")
-    return open(path).read().split("---\n", 2)[-1] if os.path.exists(path) else None
+    return open(path).read() if os.path.exists(path) else None
 
 
 before = {s: {"tab": tabs[s][1], "memo": memo(s), "memos": files(s, "memos"), "states": files(s, "tabs")} for s in (a, b)}

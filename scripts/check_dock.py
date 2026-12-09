@@ -1,5 +1,6 @@
 # Opens and closes the memo pane through the plugin action on an isolated Herdr server and reports,
-# per toggle, the SIGWINCH count and widths seen by the neighbor pane and the memo pane's width.
+# per toggle, the SIGWINCH count and widths seen by the neighbor pane, the memo pane's width, and
+# whether the keyboard stayed in the neighbor.
 # usage: check_dock.py <herdr wrapper> <out dir> <trials> [split]
 #   The wrapper runs herdr against the isolated server; a TUI client must be attached so panes have a size.
 #   With "split", the tab starts as two side-by-side panes and the memo opens beside the right one.
@@ -47,12 +48,13 @@ for i in range(trials):
     time.sleep(1.0)
     start = widths(neighbor)
     opened, at_open = toggle_and_measure(neighbor, log)
+    focus_kept = h("pane", "get", neighbor)["pane"]["focused"]
     closed, at_close = toggle_and_measure(neighbor, log)
     memo = [p for p in at_open if p not in start]
     results.append({
         "neighbor_width": [start[neighbor], at_open[neighbor], at_close[neighbor]],
         "memo_rect": at_open[memo[0]] if memo else None,
-        "winch_open": opened, "winch_close": closed,
+        "winch_open": opened, "winch_close": closed, "focus_kept": focus_kept,
         "panes_after_close": sorted(at_close) == sorted(start),
     })
     h("workspace", "close", ws["workspace"]["workspace_id"])
@@ -64,4 +66,5 @@ print(json.dumps({
     "one_winch_on_close": sum(len(r["winch_close"]) == 1 for r in results),
     "width_restored": sum(r["neighbor_width"][0] == r["neighbor_width"][2] for r in results),
     "no_leftover_pane": sum(r["panes_after_close"] for r in results),
+    "focus_kept_on_open": sum(r["focus_kept"] for r in results),
 }))

@@ -1,7 +1,7 @@
 # Types into the memo through a TUI client attached to an isolated Herdr server and checks that every
 # keystroke is saved, full-width text survives, and Esc hands the keyboard back to the user's pane.
 # usage: check_edit.py <herdr wrapper> <plugin state dir> <client key fifo>
-#   The fifo belongs to a client that types the bytes written to it (see memo-iso/client.py in the notes).
+#   The fifo belongs to a client that types the bytes written to it: scripts/client.py.
 import json, os, subprocess, sys, time
 
 herdr, state_dir, fifo = sys.argv[1:4]
@@ -21,7 +21,7 @@ def type_bytes(data, pause=0.05):
 def memo_text(tab):
     path = os.path.join(state_dir, "memos", "default", tab.replace(":", "_") + ".md")
     try:
-        return open(path, encoding="utf-8").read().split("---\n", 2)[-1]
+        return open(path, encoding="utf-8").read()
     except FileNotFoundError:
         return None
 

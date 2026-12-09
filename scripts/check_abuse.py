@@ -2,7 +2,7 @@
 # process killed. Afterwards the memo text must be intact, no memo pane or process left behind,
 # and the neighbor back at its width.
 # usage: check_abuse.py <herdr wrapper> <plugin state dir> <toggles>
-import json, os, subprocess, sys, threading, time
+import json, os, signal, subprocess, sys, threading, time
 
 herdr, state_dir, toggles = sys.argv[1], sys.argv[2], int(sys.argv[3])
 
@@ -16,9 +16,25 @@ def memo_panes(ws):
     return [p["pane_id"] for p in h("pane", "list", "--workspace", ws)["panes"] if p.get("label") == "herdr-memo"]
 
 
-def memo_processes():
-    r = subprocess.run(["pgrep", "-f", "herdr-memo ui"], capture_output=True, text=True)
-    return len(r.stdout.split())
+def isolated_server_pids():
+    status = subprocess.run([herdr, "status", "server"], capture_output=True, text=True).stdout
+    socket_path = [l.split(": ", 1)[1] for l in status.splitlines() if l.startswith("socket:")][0]
+    return subprocess.run(["lsof", "-t", socket_path], capture_output=True, text=True).stdout.split()
+
+
+def memo_processes(command="herdr-memo ui"):
+    # Only below the isolated server: the user's own Herdr may be running herdr-memo too.
+    children = {}
+    for line in subprocess.run(["ps", "-A", "-o", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines():
+        pid, ppid, cmd = line.split(None, 2)
+        children.setdefault(ppid, []).append((pid, cmd))
+    found, todo = [], isolated_server_pids()
+    while todo:
+        for pid, cmd in children.get(todo.pop(), []):
+            todo.append(pid)
+            if command in cmd:
+                found.append(int(pid))
+    return found
 
 
 def width(pane):
@@ -26,7 +42,7 @@ def width(pane):
 
 
 def memo_body(tab):
-    return open(os.path.join(state_dir, "memos", "default", tab.replace(":", "_") + ".md")).read().split("---\n", 2)[-1]
+    return open(os.path.join(state_dir, "memos", "default", tab.replace(":", "_") + ".md")).read()
 
 
 def settle():
@@ -59,7 +75,7 @@ for th in threads:
     th.join()
 settle()
 panes = memo_panes(ws)
-results["after_rapid_toggles"] = {"memo_panes": len(panes), "memo_processes": memo_processes()}
+results["after_rapid_toggles"] = {"memo_panes": len(panes), "memo_processes": len(memo_processes())}
 if panes:  # an odd number of toggles leaves it open; close it to compare widths
     h("plugin", "action", "invoke", "herdr-memo.toggle")
     settle()
@@ -68,9 +84,10 @@ results["after_rapid_toggles"]["neighbor_width_restored"] = width(root) == base_
 # Kill the memo process while it is open.
 h("plugin", "action", "invoke", "herdr-memo.toggle")
 settle()
-subprocess.run(["pkill", "-KILL", "-f", "herdr-memo ui dock"])
+for pid in memo_processes("herdr-memo ui dock"):
+    os.kill(pid, signal.SIGKILL)
 settle()
-results["after_kill"] = {"memo_panes": len(memo_panes(ws)), "memo_processes": memo_processes(),
+results["after_kill"] = {"memo_panes": len(memo_panes(ws)), "memo_processes": len(memo_processes()),
                          "neighbor_width_restored": width(root) == base_width}
 h("plugin", "action", "invoke", "herdr-memo.toggle")
 settle()
@@ -78,7 +95,7 @@ results["after_kill"]["reopens"] = len(memo_panes(ws)) == 1
 h("plugin", "action", "invoke", "herdr-memo.toggle")
 settle()
 results["text_intact"] = memo_body(tab) == text
-results["final"] = {"memo_panes": len(memo_panes(ws)), "memo_processes": memo_processes(),
+results["final"] = {"memo_panes": len(memo_panes(ws)), "memo_processes": len(memo_processes()),
                     "neighbor_width": [base_width, width(root)]}
 h("workspace", "close", ws)
 print(json.dumps(results, ensure_ascii=False, indent=1))

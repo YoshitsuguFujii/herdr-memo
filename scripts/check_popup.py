@@ -33,7 +33,7 @@ def popup_open():
 def memo_text(tab):
     path = os.path.join(state_dir, "memos", "default", tab.replace(":", "_") + ".md")
     try:
-        return open(path, encoding="utf-8").read().split("---\n", 2)[-1]
+        return open(path, encoding="utf-8").read()
     except FileNotFoundError:
         return None
 

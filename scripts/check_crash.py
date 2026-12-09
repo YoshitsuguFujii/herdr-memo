@@ -19,7 +19,7 @@ def type_bytes(data, pause=0.0):
 
 
 def memo_body(tab):
-    return open(os.path.join(state_dir, "memos", "default", tab.replace(":", "_") + ".md")).read().split("---\n", 2)[-1]
+    return open(os.path.join(state_dir, "memos", "default", tab.replace(":", "_") + ".md")).read()
 
 
 def state(tab):
@@ -30,8 +30,25 @@ def widths(pane):
     return {p["pane_id"]: p["rect"]["width"] for p in h("pane", "layout", "--pane", pane)["layout"]["panes"]}
 
 
-def memo_processes():
-    return len(subprocess.run(["pgrep", "-f", "herdr-memo ui"], capture_output=True, text=True).stdout.split())
+def isolated_server_pids():
+    status = subprocess.run([herdr, "status", "server"], capture_output=True, text=True).stdout
+    socket_path = [l.split(": ", 1)[1] for l in status.splitlines() if l.startswith("socket:")][0]
+    return subprocess.run(["lsof", "-t", socket_path], capture_output=True, text=True).stdout.split()
+
+
+def memo_processes(command="herdr-memo ui"):
+    # Only below the isolated server: the user's own Herdr may be running herdr-memo too.
+    children = {}
+    for line in subprocess.run(["ps", "-A", "-o", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines():
+        pid, ppid, cmd = line.split(None, 2)
+        children.setdefault(ppid, []).append((pid, cmd))
+    found, todo = [], isolated_server_pids()
+    while todo:
+        for pid, cmd in children.get(todo.pop(), []):
+            todo.append(pid)
+            if command in cmd:
+                found.append(int(pid))
+    return found
 
 
 if phase == "before":
@@ -48,9 +65,11 @@ if phase == "before":
     h("plugin", "action", "invoke", "herdr-memo.toggle")
     time.sleep(1.0)
     before = widths(root)
+    # Herdr saves the session 5 s after the last change; a kill before that loses this workspace.
+    time.sleep(6.0)
     json.dump({"tab": tab, "root": root, "widths": before, "text": saved_on_close}, open(work, "w"))
     print(json.dumps({"saved_on_close": saved_on_close, "widths_before_kill": before,
-                      "memo_processes": memo_processes()}, ensure_ascii=False, indent=1))
+                      "memo_processes": len(memo_processes())}, ensure_ascii=False, indent=1))
 else:
     w = json.load(open(work))
     time.sleep(2.0)
@@ -60,7 +79,7 @@ else:
     print(json.dumps({
         "text_intact": memo_body(w["tab"]) == w["text"],
         "memo_panes_in_tab": len(memo_in_tab),
-        "memo_processes": memo_processes(),
+        "memo_processes": len(memo_processes()),
         "widths_before_kill": w["widths"], "widths_after_restart": after,
         "neighbor_width_same": after.get(w["root"]) == w["widths"][w["root"]],
         "memo_width_same": after.get(st["pane_id"]) == max(v for k, v in w["widths"].items() if k != w["root"]),
