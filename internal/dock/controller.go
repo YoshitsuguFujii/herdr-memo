@@ -3,6 +3,7 @@ package dock
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/memo"
@@ -37,7 +38,13 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	steps := Plan(cmd, now)
 	// The memo pane, or its leftover, has the keyboard when a key runs the command from there. It is
 	// neither where Esc should return to nor, once closed, a pane to open beside.
-	if len(steps) > 0 && (callerPane == "" || callerPane == st.PaneID) {
+	if callerPane != "" && callerPane == st.PaneID {
+		callerPane = ""
+		if slices.Equal(steps, []Step{FocusMemo}) {
+			callerPane = st.ReturnPane
+		}
+	}
+	if callerPane == "" && slices.ContainsFunc(steps, needsCaller) {
 		if callerPane, err = c.anyPaneOf(k); err != nil {
 			return err
 		}
@@ -131,15 +138,30 @@ func (c Controller) openPopup(cols int) error {
 // popupChrome is the columns a popup spends on its border and scrollbar.
 const popupChrome = 3
 
+func needsCaller(step Step) bool {
+	return step == OpenMemo || step == OpenMemoFocused || step == ReopenMemo || step == FocusMemo
+}
+
+// anyPaneOf stands in for the calling pane: the tab's focused pane, else its first one.
 func (c Controller) anyPaneOf(k memo.Key) (string, error) {
 	panes, err := c.Client.Panes(k.WorkspaceID)
 	if err != nil {
 		return "", err
 	}
+	found := ""
 	for _, p := range panes {
-		if p.TabID == k.TabID && p.Label != PaneTitle {
+		if p.TabID != k.TabID || p.Label == PaneTitle {
+			continue
+		}
+		if p.Focused {
 			return p.PaneID, nil
 		}
+		if found == "" {
+			found = p.PaneID
+		}
 	}
-	return "", fmt.Errorf("tab %s has no pane", k.TabID)
+	if found == "" {
+		return "", fmt.Errorf("tab %s has no pane", k.TabID)
+	}
+	return found, nil
 }

@@ -217,3 +217,72 @@ func TestACommandThatChangesNothingWritesNoState(t *testing.T) {
 		t.Fatalf("state written for %v", keys)
 	}
 }
+
+// memoTab builds a tab whose memo pane is open beside the given user panes; Esc returns to returnPane.
+func memoTab(t *testing.T, users []herdrtest.Pane, returnPane string) (*herdrtest.Server, Controller, memo.Key) {
+	t.Helper()
+	srv := herdrtest.Start(t)
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	srv.SetTabs(tab)
+	for _, p := range users {
+		srv.AddPane(p)
+	}
+	c := Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}}
+	k, err := memo.KeyFor("default", tab)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if returnPane == "" {
+		return srv, c, k
+	}
+	srv.AddPane(herdrtest.Pane{ID: oldMemo, Tab: tab, Label: PaneTitle, Argv: herdrtest.MemoArgv, Rect: herdr.Rect{X: 82, Width: 38, Height: 40}})
+	if err := c.Store.UpdateState(k, func(st *memo.TabState) { st.PaneID, st.ReturnPane = oldMemo, returnPane }); err != nil {
+		t.Fatal(err)
+	}
+	return srv, c, k
+}
+
+// Two user panes stacked on the left of where the memo opens: w1:p1 above, w1:p3 below.
+var stacked = []herdrtest.Pane{
+	{ID: userPane, Tab: tab, Rect: herdr.Rect{Width: 120, Height: 20}},
+	{ID: "w1:p3", Tab: tab, Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}},
+}
+
+// The memo pane may be all that is left of the tab; closing it or opening the popup needs no other pane.
+func TestTheMemoClosesAndThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
+	for _, cmd := range []Command{Hide, Toggle, Popup} {
+		srv, ctl, k := memoTab(t, nil, userPane)
+		srv.Focus(oldMemo)
+		if err := ctl.Run(cmd, k, oldMemo); err != nil {
+			t.Errorf("%s: %v", cmd, err)
+			continue
+		}
+		open, popups := len(srv.Panes()), len(srv.Popups())
+		if cmd == Popup && (open != 1 || popups != 1) || cmd != Popup && (open != 0 || popups != 0) {
+			t.Errorf("%s: %d panes, %d popups", cmd, open, popups)
+		}
+	}
+}
+
+func TestEditFromTheMemoPaneKeepsThePaneEscReturnsTo(t *testing.T) {
+	srv, ctl, k := memoTab(t, stacked, "w1:p3")
+	srv.Focus(oldMemo)
+	if err := ctl.Run(Edit, k, oldMemo); err != nil {
+		t.Fatal(err)
+	}
+	if got := ctl.Store.LoadState(k).ReturnPane; got != "w1:p3" {
+		t.Fatalf("Esc returns to %q", got)
+	}
+}
+
+// Run with --tab, the command has no calling pane; the pane the user is in stands for it.
+func TestWithoutACallingPaneEditReturnsToTheFocusedPane(t *testing.T) {
+	srv, ctl, k := memoTab(t, stacked, "")
+	srv.Focus("w1:p3")
+	if err := ctl.Run(Edit, k, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := ctl.Store.LoadState(k).ReturnPane; got != "w1:p3" {
+		t.Fatalf("Esc returns to %q", got)
+	}
+}
