@@ -9,7 +9,7 @@ coding agents without getting in their way.
 herdr-memo is an unofficial, community-made plugin. The Herdr project neither makes nor endorses it.
 
 - One memo per tab, stored as a plain Markdown file
-- Opens without taking the keyboard from your pane
+- Opens without taking focus from your pane
 - Type straight into it; it saves as you type; `Esc` or the edit key again returns you to your pane
 - Remembers, per tab, how wide you made it; a memo pane open when Herdr quits is open again after
   Herdr restores the tab
@@ -64,13 +64,13 @@ description = "memo popup"
 Then run `herdr server reload-config`. These keys are free in Herdr's default bindings. To remember
 them: `m` for memo, `i` for insert, `f` for floating.
 
-`prefix+i` moves the keyboard into the memo pane, opening it if it is closed. Pressed again in the
-memo pane, it moves the keyboard back to the pane you came from, so one key goes back and forth.
+`prefix+i` moves focus into the memo pane, opening it if it is closed. Pressed again in the
+memo pane, it moves focus back to the pane you came from, so one key goes back and forth.
 
 | Action | What it does |
 |---|---|
 | `herdr-memo.toggle` | Show or hide the memo pane of the current tab |
-| `herdr-memo.edit` | Show the memo pane and move the keyboard into it; in the memo pane, move it back to your pane |
+| `herdr-memo.edit` | Show the memo pane and move focus into it; in the memo pane, move it back to your pane |
 | `herdr-memo.show` / `herdr-memo.hide` | Show / hide only |
 | `herdr-memo.popup` | Show the memo in a popup, whatever the width |
 
@@ -83,7 +83,7 @@ they are; other control keys in a paste are dropped. Headings are drawn bold and
 (`- [x]`) dim; control characters are drawn as symbols such as `␛`; everything else is shown as
 written.
 
-`Esc`, or the key bound to `herdr-memo.edit`, ends editing: the memo pane stays and the keyboard goes
+`Esc`, or the key bound to `herdr-memo.edit`, ends editing: the memo pane stays and focus goes
 back to the pane you came from. A popup closes on `Esc` or on any key you bound to `herdr-memo.toggle`, `herdr-memo.popup`,
 `herdr-memo.hide` or `herdr-memo.edit`; a key bound to `herdr-memo.show` does nothing there. Herdr
 gives a popup every key, so the popup reads your `config.toml` to recognize those keys. A prefix
