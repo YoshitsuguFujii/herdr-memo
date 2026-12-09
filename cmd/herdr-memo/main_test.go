@@ -484,6 +484,37 @@ func TestTheToggleAfterAPurgeClosesTheMemoPaneThatWasOpen(t *testing.T) {
 	}
 }
 
+// After a restart the memo pane is a plain shell that only the recorded pane id tells apart from the
+// user's panes. Purged before the restart, the record must still close that shell rather than leave it
+// beside a new memo pane.
+func TestTheToggleAfterAPurgeAndARestartReplacesTheLeftoverShell(t *testing.T) {
+	srv := herdrtest.Start(t)
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	// The test Herdr does not lay panes out again after a close, so the user's pane already spans the tab.
+	srv.AddPane(herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1", Rect: herdr.Rect{Width: 120, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: dock.PaneTitle, Argv: [][]string{{"/bin/zsh"}}})
+	h := inTab(t, srv.Socket, nil)
+	k, _ := memo.KeyFor("default", "w1:t1")
+	if err := h.app.store.UpdateState(k, func(st *memo.TabState) { st.PaneID = "w1:p2" }); err != nil {
+		t.Fatal(err)
+	}
+	if code := h.run(t, "purge", "--yes"); code != 0 {
+		t.Fatalf("purge exit %d: %s", code, h.stderr)
+	}
+	if code := h.run(t, "toggle", "--tab", "w1:t1"); code != 0 {
+		t.Fatalf("toggle exit %d: %s", code, h.stderr)
+	}
+	var memoPanes []string
+	for _, p := range srv.Panes() {
+		if p.Label == dock.PaneTitle {
+			memoPanes = append(memoPanes, p.ID)
+		}
+	}
+	if len(memoPanes) != 1 || memoPanes[0] == "w1:p2" {
+		t.Fatalf("memo panes after the toggle: %v", memoPanes)
+	}
+}
+
 // A command holds the session while it runs; its last state write must not bring back what purge deletes.
 func TestPurgeWaitsForTheRunningCommand(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)

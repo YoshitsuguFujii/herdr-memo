@@ -329,8 +329,8 @@ func (a *app) purge(yes bool) error {
 	return nil
 }
 
-// A tab whose memo pane may be open keeps its state: without the pane's id, the next toggle would
-// not find the pane and would open a second one.
+// A tab whose memo pane may be open keeps its state: after a restart the pane is a plain shell that
+// only the recorded id tells apart from the user's panes, and without it a toggle opens a memo beside it.
 func (a *app) purgeTab(k memo.Key) error {
 	if hasMemoPane(a.store.LoadState(k)) {
 		return a.store.DeleteMemo(k)
