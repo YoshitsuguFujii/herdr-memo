@@ -36,6 +36,12 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	st := saved
 	if now == Closed {
 		st.PaneID, st.ReturnPane = "", ""
+		if st.PaneID, err = c.unrecordedMemoPane(k); err != nil {
+			return err
+		}
+		if st.PaneID != "" {
+			now = Open
+		}
 	}
 	// The memo pane, or its leftover, has the keyboard when a key runs the command from there. It is
 	// neither where Esc should return to nor, once closed, a pane to open beside.
@@ -121,6 +127,28 @@ func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 		}
 	}
 	return Classify(found, pane.TabID, k.TabID, pane.Label, foreground), nil
+}
+
+// unrecordedMemoPane finds a memo pane running in the tab that the state does not name: one whose open
+// got no answer, or that opened just before the command ended. It is used as found, never opened again.
+func (c Controller) unrecordedMemoPane(k memo.Key) (string, error) {
+	panes, err := c.Client.Panes(k.WorkspaceID)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range panes {
+		if p.TabID != k.TabID || p.Label != PaneTitle {
+			continue
+		}
+		foreground, err := c.Client.ForegroundArgv(p.PaneID)
+		if err != nil {
+			return "", err
+		}
+		if Classify(true, p.TabID, k.TabID, p.Label, foreground) == Open {
+			return p.PaneID, nil
+		}
+	}
+	return "", nil
 }
 
 func (c Controller) open(k memo.Key, st *memo.TabState, callerPane string, focus, splitOnly bool) error {

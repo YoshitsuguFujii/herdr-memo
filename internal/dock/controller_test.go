@@ -442,3 +442,38 @@ func TestACommandThatCannotReadTheLayoutOpensNothing(t *testing.T) {
 		}
 	}
 }
+
+// An open whose answer never came, or that ended before the state was written, leaves a running memo
+// pane the state does not name. The next command uses that pane instead of opening a second one.
+func TestAMemoPaneTheStateDoesNotNameIsUsedInsteadOfOpeningASecond(t *testing.T) {
+	for cmd, want := range map[Command]after{Toggle: {}, Show: {memoPanes: 1}} {
+		t.Run(string(cmd), func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, noMemo)
+			srv.Silence("plugin.pane.open")
+			if err := ctl.Run(Toggle, k, userPane); err == nil {
+				t.Fatal("the open without an answer was reported done")
+			}
+			if err := ctl.Run(cmd, k, userPane); err != nil {
+				t.Fatal(err)
+			}
+			if got := observe(t, srv, ctl, k); got != want {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestTheMemoPaneOfAnotherTabIsNotTakenForThisTabs(t *testing.T) {
+	srv, ctl, k := tabWith(t, 120, noMemo)
+	other := herdrtest.Pane{ID: "w1:p9", Tab: "w1:t2", Label: PaneTitle, Argv: herdrtest.MemoArgv}
+	srv.AddPane(other)
+	if err := ctl.Run(Toggle, k, userPane); err != nil {
+		t.Fatal(err)
+	}
+	if got := observe(t, srv, ctl, k); got != (after{memoPanes: 1}) {
+		t.Errorf("got %+v, want the memo pane of %s opened", got, tab)
+	}
+	if got := ctl.Store.LoadState(k).PaneID; got == other.ID {
+		t.Errorf("state names the memo pane of %s", other.Tab)
+	}
+}
