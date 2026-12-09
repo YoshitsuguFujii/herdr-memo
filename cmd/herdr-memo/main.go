@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 
 	"herdr-memo/internal/dock"
 	"herdr-memo/internal/editor"
@@ -229,7 +228,7 @@ func (a *app) runScreen(args []string) error {
 
 func (a *app) hook(args []string) error {
 	if args[0] == "startup" {
-		return a.controller().Startup(a.env.Instance(), time.Now())
+		return a.controller().Startup(a.env.Instance())
 	}
 	return a.controller().HandleEvent(a.env.Instance(), args[0], a.env.EventJSON)
 }

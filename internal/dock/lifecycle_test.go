@@ -74,7 +74,7 @@ func remaining(t *testing.T, c Controller) []string {
 func TestStartupForgetsMemosOfTabsThatWereNotRestored(t *testing.T) {
 	socket := fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list","tabs":[{"tab_id":"w1:t1"},{"tab_id":"w3:t2"}]}}`)
 	c := controllerWithMemos(t, socket, "w1:t1", "w2:t1", "w3:t2")
-	if err := c.Startup("default", time.Now()); err != nil {
+	if err := c.Startup("default"); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 2 || got[0] != "w1:t1" || got[1] != "w3:t2" {
@@ -85,7 +85,7 @@ func TestStartupForgetsMemosOfTabsThatWereNotRestored(t *testing.T) {
 func TestStartupWithNoTabsRestoredForgetsEveryMemo(t *testing.T) {
 	socket := fakeHerdr(t, `{"id":"herdr-memo","result":{"type":"tab_list","tabs":[]}}`)
 	c := controllerWithMemos(t, socket, "w1:t1", "w2:t1")
-	if err := c.Startup("default", time.Now()); err != nil {
+	if err := c.Startup("default"); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 0 {
@@ -104,7 +104,7 @@ func TestStartupKeepsEveryMemoWhenTheTabListCannotBeRead(t *testing.T) {
 	for name, socket := range cases {
 		t.Run(name, func(t *testing.T) {
 			c := controllerWithMemos(t, socket, "w1:t1", "w2:t1")
-			if err := c.Startup("default", time.Now()); err == nil {
+			if err := c.Startup("default"); err == nil {
 				t.Error("startup reported success without a tab list")
 			}
 			if got := remaining(t, c); len(got) != 2 {
@@ -138,9 +138,7 @@ func TestClosingAWorkspaceForgetsTheMemosOfAllItsTabs(t *testing.T) {
 // the restart must not appear in the new tab.
 func TestANewTabOrWorkspaceStartsWithoutAMemoLeftFromBeforeTheRestart(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1", "w2:t1", "w2:t2", "w3:t1")
-	if err := c.Store.MarkServerStart("default", time.Now().Add(time.Second)); err != nil {
-		t.Fatal(err)
-	}
+	serverStartedAt(t, &c, time.Now().Add(time.Second))
 	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
 		t.Fatal(err)
 	}
@@ -155,9 +153,7 @@ func TestANewTabOrWorkspaceStartsWithoutAMemoLeftFromBeforeTheRestart(t *testing
 // The created hook runs a moment after the tab appears; a memo the user wrote in that moment is kept.
 func TestAMemoWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated(t *testing.T) {
 	c := controllerWithMemos(t, "")
-	if err := c.Store.MarkServerStart("default", time.Now().Add(-time.Second)); err != nil {
-		t.Fatal(err)
-	}
+	serverStartedAt(t, &c, time.Now().Add(-time.Second))
 	k, _ := memo.KeyFor("default", "w4:t1")
 	if err := c.Store.Save(k, "written right after the tab opened"); err != nil {
 		t.Fatal(err)
@@ -170,8 +166,20 @@ func TestAMemoWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated(t *testing.T
 	}
 }
 
-// Without a recorded start (the plugin was linked while Herdr was running) nothing counts as stale.
-func TestWithoutARecordedServerStartACreatedTabKeepsItsMemo(t *testing.T) {
+// The created hook can run before the startup hook; the start is known from the server either way.
+func TestAMemoFromBeforeTheRestartIsForgottenEvenBeforeTheStartupHookRan(t *testing.T) {
+	c := controllerWithMemos(t, "", "w1:t1")
+	serverStartedAt(t, &c, time.Now().Add(time.Second))
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 0 {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+// Without the server's socket its start is unknown, and nothing counts as stale.
+func TestWithoutAKnownServerStartACreatedTabKeepsItsMemo(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1")
 	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
 		t.Fatal(err)
@@ -179,6 +187,20 @@ func TestWithoutARecordedServerStartACreatedTabKeepsItsMemo(t *testing.T) {
 	if got := remaining(t, c); len(got) != 1 {
 		t.Fatalf("remaining %v", got)
 	}
+}
+
+// serverStartedAt gives c a server whose socket was created at the given time, as Herdr creates it
+// when the server starts.
+func serverStartedAt(t *testing.T, c *Controller, at time.Time) {
+	t.Helper()
+	socket := filepath.Join(t.TempDir(), "herdr.sock")
+	if err := os.WriteFile(socket, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(socket, at, at); err != nil {
+		t.Fatal(err)
+	}
+	c.Client.SocketPath = socket
 }
 
 func tabCreated(tab string) string {
@@ -219,9 +241,7 @@ func TestAHookWaitsForTheRunningCommand(t *testing.T) {
 func TestAnEventWithoutItsIDIsAnErrorAndDeletesNothing(t *testing.T) {
 	for _, name := range []string{"tab.closed", "workspace.closed", "tab.created", "workspace.created"} {
 		c := controllerWithMemos(t, "", "w1:t1")
-		if err := c.Store.MarkServerStart("default", time.Now().Add(time.Second)); err != nil {
-			t.Fatal(err)
-		}
+		serverStartedAt(t, &c, time.Now().Add(time.Second))
 		if err := c.HandleEvent("default", name, `{"event":"x","data":{"tab_id":"","workspace_id":""}}`); err == nil {
 			t.Errorf("%s without an id reported success", name)
 		}

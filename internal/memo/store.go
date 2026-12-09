@@ -237,26 +237,6 @@ func (s Store) updateState(k Key, create bool, change func(*TabState)) error {
 	})
 }
 
-func (s Store) MarkServerStart(instance string, t time.Time) error {
-	k := Key{Instance: instance}
-	return s.withLock(k, func() error {
-		return writeAtomic(s.startPath(instance), []byte(t.Format(time.RFC3339Nano)+"\n"))
-	})
-}
-
-func (s Store) ServerStart(instance string) (t time.Time, ok bool) {
-	data, err := os.ReadFile(s.startPath(instance))
-	if err != nil {
-		return time.Time{}, false
-	}
-	t, err = time.Parse(time.RFC3339Nano, strings.TrimSpace(string(data)))
-	return t, err == nil
-}
-
-func (s Store) startPath(instance string) string {
-	return filepath.Join(s.Root, "tabs", instance, ".server-started")
-}
-
 func (s Store) WrittenBefore(k Key, t time.Time) bool {
 	for _, path := range []string{s.MemoPath(k), s.statePath(k)} {
 		if info, err := os.Stat(path); err == nil && !info.ModTime().Before(t) {

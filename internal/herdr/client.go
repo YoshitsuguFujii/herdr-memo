@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"time"
 )
 
@@ -86,6 +87,15 @@ type Pane struct {
 	WorkspaceID string `json:"workspace_id"`
 	Label       string `json:"label"`
 	Focused     bool   `json:"focused"`
+}
+
+// ServerStarted is when the server started: it creates its socket then and never writes to it after.
+func (c Client) ServerStarted() (time.Time, error) {
+	info, err := os.Stat(c.SocketPath)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
 }
 
 func (c Client) Pane(paneID string) (pane Pane, found bool, err error) {

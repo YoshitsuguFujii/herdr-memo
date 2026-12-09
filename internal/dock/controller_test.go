@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
@@ -187,7 +186,7 @@ func TestAfterARestartOnlyAMemoPaneThatWasOpenComesBack(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := ctl.Startup("default", time.Now()); err != nil {
+			if err := ctl.Startup("default"); err != nil {
 				t.Fatal(err)
 			}
 			if got := observe(t, srv, ctl, k); got != c.want {
