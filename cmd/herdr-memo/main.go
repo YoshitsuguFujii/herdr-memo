@@ -208,20 +208,28 @@ func (a *app) callerPane(tab string) string {
 }
 
 func (a *app) runScreen(args []string) error {
-	if args[0] != "dock" && args[0] != "popup" {
-		return usageError("ui needs dock or popup")
+	s, err := a.screen(args[0])
+	if err != nil {
+		return err
+	}
+	return s.Run()
+}
+
+func (a *app) screen(placement string) (*ui.Screen, error) {
+	if placement != "dock" && placement != "popup" {
+		return nil, usageError("ui needs dock or popup")
 	}
 	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID}
-	if args[0] == "popup" {
+	if placement == "popup" {
 		s.Placement, s.PaneID = ui.Popup, ""
 		s.PopupKeys = ui.NewPopupKeys(a.env.ConfigPath)
 	}
 	k, err := a.key("")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	s.Key = k
-	return s.Run()
+	return s, nil
 }
 
 func (a *app) hook(args []string) error {
