@@ -94,7 +94,7 @@ func splitPath(id string) ([]bool, bool) {
 }
 
 // RatioFor is the share of the left side that leaves rectWidth columns on the right, within the
-// 0.1 to 0.9 Herdr keeps every split in.
+// range Herdr keeps every split in.
 func RatioFor(splitWidth, rectWidth int) float64 {
 	return min(max(float64(splitWidth-rectWidth)/float64(splitWidth), 0.1), 0.9)
 }
