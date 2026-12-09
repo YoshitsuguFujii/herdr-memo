@@ -74,12 +74,16 @@ func (s *Screen) Run() error {
 	return s.show(screen)
 }
 
-// show edits the memo on the terminal until the screen ends, and saves what was typed.
 // The save comes before the terminal is restored, which can fail or hang once the terminal is gone.
+// The signals stay caught until the save is done, so another one cannot cut it short; after that, one
+// ends a teardown that hangs.
 func (s *Screen) show(screen tcell.Screen) (err error) {
 	go s.saver.run()
+	hangup := make(chan os.Signal, 1)
+	signal.Notify(hangup, syscall.SIGHUP, syscall.SIGTERM)
 	defer func() {
 		err = errors.Join(err, s.saveBeforeExit())
+		signal.Stop(hangup)
 		if s.screen != nil {
 			s.screen.Fini()
 		}
@@ -87,7 +91,7 @@ func (s *Screen) show(screen tcell.Screen) (err error) {
 	if err := s.attach(screen); err != nil {
 		return err
 	}
-	return s.loop()
+	return s.loop(hangup)
 }
 
 func (s *Screen) load() error {
@@ -109,9 +113,7 @@ func (s *Screen) attach(screen tcell.Screen) error {
 	return nil
 }
 
-func (s *Screen) loop() error {
-	hangup := make(chan os.Signal, 1)
-	signal.Notify(hangup, syscall.SIGHUP, syscall.SIGTERM)
+func (s *Screen) loop(hangup <-chan os.Signal) error {
 	events := make(chan tcell.Event, 16)
 	go s.screen.ChannelEvents(events, nil)
 	poll := time.NewTicker(time.Second)
