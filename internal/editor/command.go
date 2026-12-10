@@ -20,6 +20,11 @@ type command struct {
 
 func (c command) times() int { return max(c.count, 1) }
 
+// changes is whether the command changes the text, so that . can make it again.
+func (c command) changes() bool {
+	return c.op != 0 && c.op != 'y' || slices.Contains([]string{"p", "P", "r", "~", "J", "i", "a", "I", "A", "o", "O"}, c.what)
+}
+
 const operators = "dcy"
 
 // aliases are the keys that stand for an operator with its motion.
@@ -40,9 +45,10 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	"r": func(_ *Vim, b *Buffer, c command) { b.replace(c.times(), c.arg) },
 	"~": func(_ *Vim, b *Buffer, c command) { b.toggleCase(c.times()) },
 	"J": func(_ *Vim, b *Buffer, c command) { b.join(max(c.count, 2)) },
-	// u and Ctrl+R are run by normal, which keeps the steps they take back and make again.
+	// u, Ctrl+R and . are run by normal, which keeps the steps they take back and make.
 	"u":           nil,
 	string(CtrlR): nil,
+	".":           nil,
 }
 
 type parsed int

@@ -20,6 +20,15 @@ type Vim struct {
 	future []snapshot
 	// change is the buffer before the change being typed, from the key that entered insert mode to Esc.
 	change *snapshot
+	// last is the last change, for . to make again; recording is set while the insert it started is typed.
+	last      edit
+	recording bool
+}
+
+// edit is a change . can make again: the command, and what was typed in the insert it started.
+type edit struct {
+	cmd   command
+	typed []func(*Buffer)
 }
 
 type register struct {
@@ -45,7 +54,11 @@ func (v *Vim) Key(b *Buffer, k rune, width int) (changed bool) {
 		v.toNormal(b)
 		return false
 	case v.mode == Insert:
-		return b.Type(k)
+		if !b.Type(k) {
+			return false
+		}
+		v.typed(func(b *Buffer) { b.Type(k) })
+		return true
 	}
 	return v.normal(b, k, width)
 }
@@ -66,7 +79,14 @@ func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 		return v.travel(b, &v.future, &v.history, c.times())
 	}
 	before := snapshot{b.String(), b.cur}
-	v.run(b, c, width)
+	if c.what == "." {
+		v.repeat(b, c, width)
+	} else {
+		v.run(b, c, width)
+		if c.changes() && (b.String() != before.text || v.mode == Insert) {
+			v.last, v.recording = edit{cmd: c}, v.mode == Insert
+		}
+	}
 	changed = b.String() != before.text
 	if v.mode == Insert {
 		v.change = &before
@@ -104,9 +124,35 @@ func (v *Vim) toNormal(b *Buffer) {
 		v.remember(*v.change)
 	}
 	v.change = nil
+	v.recording = false
 	v.mode = Normal
 	b.cur.Col = max(b.cur.Col-1, 0)
 	v.settle(b)
+}
+
+// repeat makes the last change again at the cursor; a count replaces the one it had.
+func (v *Vim) repeat(b *Buffer, c command, width int) {
+	if v.last.cmd.what == "" {
+		return
+	}
+	if c.count > 0 {
+		v.last.cmd.count = c.count
+	}
+	v.run(b, v.last.cmd, width)
+	if v.mode == Insert {
+		for _, typed := range v.last.typed {
+			typed(b)
+		}
+		v.mode = Normal
+		b.cur.Col = max(b.cur.Col-1, 0)
+	}
+}
+
+// typed keeps a key or a paste of the insert the last change started, for . to type again.
+func (v *Vim) typed(edit func(*Buffer)) {
+	if v.recording {
+		v.last.typed = append(v.last.typed, edit)
+	}
 }
 
 // Paste inserts pasted text; in normal mode it is a step of its own for u.
@@ -114,6 +160,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	v.pending = ""
 	if v.mode == Insert {
 		b.Insert(text)
+		v.typed(func(b *Buffer) { b.Insert(text) })
 		return
 	}
 	before := snapshot{b.String(), b.cur}
@@ -135,11 +182,15 @@ func (v *Vim) Forget(b *Buffer) {
 	}
 }
 
-// Moved follows a key that is no vim command, such as an arrow: as in vim, it ends a command half typed.
+// Moved follows a key that is no vim command, such as an arrow: as in vim, it ends a command half typed,
+// and in insert mode leaves . to type only what comes after it, where the cursor is then.
 func (v *Vim) Moved(b *Buffer) {
 	v.pending = ""
 	if v.mode == Normal {
 		v.settle(b)
+	}
+	if v.recording {
+		v.last = edit{cmd: command{what: "i"}}
 	}
 }
 

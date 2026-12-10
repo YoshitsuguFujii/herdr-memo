@@ -249,6 +249,46 @@ func TestCtrlRMakesAgainWhatUndoTookBack(t *testing.T) {
 	})
 }
 
+func TestDotMakesTheLastChangeAgain(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		". deletes again":                                  {"a b c d", "dw.", "c d", Cursor{0, 0}},
+		"a count replaces the change's count":              {"a b c d e f", "d2w3.", "f", Cursor{0, 0}},
+		". changes again with the text typed":              {"foo bar baz", "cwX\x1bw.", "X X baz", Cursor{0, 2}},
+		". inserts the text again":                         {"a\nb", "AXY\x1bj.", "aXY\nbXY", Cursor{1, 2}},
+		". types Backspace again":                          {"ab\ncd", "AX\x7fY\x1bj.", "abY\ncdY", Cursor{1, 2}},
+		". opens a line again":                             {"a", "oX\x1b.", "a\nX\nX", Cursor{2, 0}},
+		". after a motion still makes the change":          {"abc", "x$.", "b", Cursor{0, 0}},
+		"a yank is no change for .":                        {"abc", "xyl.", "c", Cursor{0, 0}},
+		". puts again":                                     {"a", "yyp.", "a\na\na", Cursor{2, 0}},
+		". replaces again":                                 {"abcd", "rxl.", "xxcd", Cursor{0, 1}},
+		". finds the same character again":                 {"f(a) g(b)", "dt)w.", ") )", Cursor{0, 2}},
+		". is one step for u":                              {"a b c", "dw.u", "b c", Cursor{0, 0}},
+		". with no change before it does nothing":          {"abc", "l.", "abc", Cursor{0, 1}},
+		"a change that changed nothing is no change for .": {"abc", "xdh.", "c", Cursor{0, 0}},
+	})
+}
+
+func TestDotTypesWhatWasPastedInTheInsert(t *testing.T) {
+	b, v := NewBuffer("a\nb"), NewVim()
+	vimKeys(v, b, "A")
+	v.Paste(b, "\tX")
+	vimKeys(v, b, "\x1bj.")
+	if want := "a\tX\nb\tX"; b.String() != want {
+		t.Fatalf("%q, want %q", b.String(), want)
+	}
+}
+
+func TestDotTypesOnlyWhatWasTypedAfterAMoveInTheInsert(t *testing.T) {
+	b, v := NewBuffer("ab\ncd"), NewVim()
+	vimKeys(v, b, "AX")
+	b.Left()
+	v.Moved(b)
+	vimKeys(v, b, "Y\x1bj.")
+	if want := "abYX\ncYd"; b.String() != want {
+		t.Fatalf("%q, want %q", b.String(), want)
+	}
+}
+
 func TestEscLeavesTheMemoOnlyFromNormalModeWithNoCommandHalfTyped(t *testing.T) {
 	cases := map[string]struct {
 		keys  string
