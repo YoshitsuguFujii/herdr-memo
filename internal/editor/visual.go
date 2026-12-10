@@ -60,9 +60,7 @@ func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 	return &r
 }
 
-// visual enters visual mode m from normal mode, switches to it from the other visual mode, and leaves it
-// for normal mode when in it already.
-func (v *Vim) visual(b *Buffer, m Mode) {
+func (v *Vim) toggleVisual(b *Buffer, m Mode) {
 	switch v.mode {
 	case Normal:
 		v.anchor = b.cur
@@ -74,7 +72,6 @@ func (v *Vim) visual(b *Buffer, m Mode) {
 	}
 }
 
-// operateTimes runs an operator on the span; > and < shift the lines count times over.
 func (v *Vim) operateTimes(b *Buffer, c command, s span) {
 	if c.op == '>' || c.op == '<' {
 		b.shift(s, c.op == '>', c.times())

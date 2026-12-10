@@ -27,7 +27,6 @@ func (c command) changes() bool {
 
 const operators = "dcy<>"
 
-// aliases are the keys that stand for an operator with its motion.
 var aliases = map[rune]string{
 	'x': "dl", 'X': "dh", 'D': "d$", 'C': "c$", 's': "cl", 'S': "cc", 'Y': "yy",
 }
@@ -46,12 +45,11 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	"~": func(_ *Vim, b *Buffer, c command) { b.toggleCase(c.times()) },
 	"J": func(_ *Vim, b *Buffer, c command) { b.join(max(c.count, 2)) },
 	"/": func(v *Vim, _ *Buffer, c command) { v.query = &query{count: c.count} },
-	"v": func(v *Vim, b *Buffer, _ command) { v.visual(b, Visual) },
-	"V": func(v *Vim, b *Buffer, _ command) { v.visual(b, VisualLine) },
+	"v": func(v *Vim, b *Buffer, _ command) { v.toggleVisual(b, Visual) },
+	"V": func(v *Vim, b *Buffer, _ command) { v.toggleVisual(b, VisualLine) },
 }
 
-// steps are the commands that take back a step, make it again, or make the last change again.
-var steps = []string{"u", string(CtrlR), "."}
+var undoRedoRepeat = []string{"u", string(CtrlR), "."}
 
 type parsed int
 
@@ -90,7 +88,7 @@ func parseCommand(keys []rune) (command, parsed) {
 	if keys[0] == 'r' {
 		return c.readChar(keys)
 	}
-	if _, ok := actions[string(keys)]; ok || slices.Contains(steps, string(keys)) {
+	if _, ok := actions[string(keys)]; ok || slices.Contains(undoRedoRepeat, string(keys)) {
 		c.what = string(keys)
 		return c, complete
 	}

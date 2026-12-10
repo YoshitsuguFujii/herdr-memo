@@ -36,8 +36,7 @@ type Vim struct {
 	search search
 	query  *query
 	// anchor is where the selection of visual mode started; the cursor is its other end.
-	anchor Cursor
-	// message is what the last key has to say on the bottom row, such as a search that found nothing.
+	anchor  Cursor
 	message string
 }
 
@@ -131,7 +130,7 @@ func (v *Vim) normal(b *Buffer, r rune, width int) {
 	}
 }
 
-// Message is what the last key has to say, such as a search that found nothing.
+// Message is what the last key has to say on the bottom row, such as a search that found nothing.
 func (v *Vim) Message() string { return v.message }
 
 func (v *Vim) Escape(b *Buffer) (leave bool) {

@@ -378,8 +378,7 @@ func (s *Screen) move(ev *tcell.EventKey) {
 	}
 }
 
-// mouse moves the cursor to where the left button is pressed, and scrolls with the wheel. While a search is
-// typed it does nothing, as the arrows do.
+// mouse moves the cursor to where the left button is pressed, and scrolls with the wheel.
 func (s *Screen) mouse(ev *tcell.EventMouse) {
 	if _, prompting := s.prompt(); prompting {
 		return
@@ -426,8 +425,6 @@ func (s *Screen) scroll(rows int) {
 	}
 }
 
-// halfPage scrolls the text half a screen, down or up, and moves the cursor as many rows, as vim's Ctrl+D
-// and Ctrl+U do.
 func (s *Screen) halfPage(down bool) {
 	w, _ := s.screen.Size()
 	n := max(s.textHeight()/2, 1)

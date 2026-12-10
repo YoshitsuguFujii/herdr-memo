@@ -385,7 +385,6 @@ func wordEnd(sp []spot, i int) int {
 	return i
 }
 
-// onBlank is whether the cursor is on a space or a tab, or on a line with nothing in it.
 func (b *Buffer) onBlank() bool {
 	line := b.lines[b.cur.Line]
 	return b.cur.Col >= len(line) || spaceOrTab(line[b.cur.Col])

@@ -112,8 +112,6 @@ func (v *Vim) operate(b *Buffer, op rune, s span) {
 
 const shiftWidth = 2
 
-// shift indents the lines of the span that have text by shiftWidth n times over, or takes up to as many
-// blanks off their indent.
 func (b *Buffer) shift(s span, in bool, n int) {
 	n = timesWithin(n, shiftWidth*(s.to.Line-s.from.Line+1))
 	for l := s.from.Line; l <= s.to.Line; l++ {
@@ -131,8 +129,6 @@ func (b *Buffer) shift(s span, in bool, n int) {
 // no more than this many bytes.
 const maxRepeated = 1 << 20
 
-// timesWithin is n, or fewer times when n copies of size bytes would make more than maxRepeated, but at
-// least once.
 func timesWithin(n, size int) int {
 	return max(min(n, maxRepeated/max(size, 1)), 1)
 }
@@ -141,8 +137,8 @@ func (v *Vim) yank(b *Buffer, s span) {
 	v.reg = register{text: b.text(s), lines: s.lines}
 }
 
-// put puts the register n times. It leaves the cursor on the last character put, or at the start of what
-// it put when that takes more than one line.
+// put leaves the cursor on the last character put, or at the start of what it put when that takes more
+// than one line.
 func (v *Vim) put(b *Buffer, after bool, n int) {
 	n = timesWithin(n, len(v.reg.text)+1)
 	if v.reg.lines {
@@ -174,7 +170,7 @@ func (v *Vim) put(b *Buffer, after bool, n int) {
 	}
 }
 
-// replace puts text in place of the n clusters from the cursor, and nothing when the line has fewer.
+// replace puts text in place of the n clusters from the cursor.
 func (b *Buffer) replace(n int, text string) {
 	line := b.lines[b.cur.Line]
 	if b.cur.Col+n > len(line) {
@@ -200,9 +196,7 @@ func (b *Buffer) toggleCase(n int) {
 	b.toCol(end)
 }
 
-// join joins n lines from the cursor's into one, as vim's J: each joined line loses its indent, and a
-// space goes between unless one is there already, the joined line is empty or starts with ). The cursor
-// goes where the last line joined.
+// join is vim's J. The cursor goes where the last line joined.
 func (b *Buffer) join(n int) {
 	last := min(b.cur.Line+n-1, len(b.lines)-1)
 	if last == b.cur.Line {

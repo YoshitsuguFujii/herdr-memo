@@ -22,10 +22,8 @@ var objects = map[rune]object{
 	'}':  bracketed("{", "}"),
 }
 
-// words takes the run of clusters of one class the cursor is on, and nothing on an empty line. Around a word
-// it takes the blanks after it too, or the blanks before it when none follow; around blanks it takes the
-// word after them too. Each count after the first takes the next run, or around, the next word with the
-// blanks between, up to the end of the line.
+// words takes nothing on an empty line. Each count after the first takes the next run of one class, or
+// around, the next word with the blanks between.
 func words(class func(Cluster) charClass) object {
 	return func(b *Buffer, around bool, n int) (Cursor, Cursor, bool) {
 		line := b.lines[b.cur.Line]
@@ -64,11 +62,8 @@ func words(class func(Cluster) charClass) object {
 	}
 }
 
-// quoted takes the text between the quotes nearest the cursor on either side, on its line; between two pairs
-// that is the text between them, as in vim. On a quote it takes the pair that quote opens or closes,
-// counting from the start of the line, and before the first quote the first pair. A quote after a
-// backslash is text. Around it takes the quotes, and the blanks after them, or before them when none
-// follow. Inside with a count of 2 or more, it takes the quotes but no blanks, as vim does.
+// quoted, with the cursor between two pairs of quotes, takes the text between them, as vim does. Inside with
+// a count of 2 or more, it takes the quotes but no blanks.
 func quoted(q string) object {
 	return func(b *Buffer, around bool, n int) (Cursor, Cursor, bool) {
 		line := b.lines[b.cur.Line]
@@ -115,10 +110,7 @@ func quoted(q string) object {
 	}
 }
 
-// bracketed takes the text between the open bracket the cursor is in or on and its close, or else between
-// the first pair after the cursor on its line; each count after the first goes out to the pair around it.
-// Inside, a bracket that ends its line and one with only blanks before it leave their line breaks out, so
-// the lines between are taken whole.
+// bracketed goes out to the pair around for each count after the first.
 func bracketed(open, close string) object {
 	return func(b *Buffer, around bool, n int) (Cursor, Cursor, bool) {
 		o, ok := b.enclosing(open, close)
