@@ -352,21 +352,6 @@ func (b *Buffer) spotIndex(sp []spot) int {
 	return slices.IndexFunc(sp, func(s spot) bool { return s.at == b.cur })
 }
 
-// nextWordStart returns len(sp) when no word follows.
-func nextWordStart(sp []spot, i int) int {
-	c := sp[i].class
-	i++
-	if c != blank && c != emptyLine {
-		for i < len(sp) && sp[i].class == c {
-			i++
-		}
-	}
-	for i < len(sp) && sp[i].class == blank {
-		i++
-	}
-	return i
-}
-
 func prevWordStart(sp []spot, i int) int {
 	i--
 	for i >= 0 && sp[i].class == blank {
