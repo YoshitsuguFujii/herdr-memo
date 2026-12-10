@@ -260,15 +260,15 @@ func (v *Vim) Forget(b *Buffer) {
 	}
 }
 
-// Moved follows a move of the cursor that is no vim command, such as an arrow or a click: as in vim, it ends
-// a command half typed, and in insert mode leaves . to type only what comes after it, where the cursor is
-// then.
-func (v *Vim) Moved(b *Buffer) {
+// Moved follows a key, a click or a turn of the wheel that is no vim command, with the cursor where it was
+// before it. As in vim, it ends a command half typed, whether the cursor moved or not. A move of the cursor
+// in insert mode leaves . to type only what comes after it, where the cursor is then.
+func (v *Vim) Moved(b *Buffer, from Cursor) {
 	v.pending = ""
 	if v.mode != Insert {
 		v.settle(b)
 	}
-	if v.recording {
+	if v.recording && b.cur != from {
 		v.last = edit{cmd: command{what: "i"}}
 	}
 }

@@ -393,8 +393,9 @@ func TestDotTypesWhatWasPastedInTheInsert(t *testing.T) {
 func TestDotTypesOnlyWhatWasTypedAfterAMoveInTheInsert(t *testing.T) {
 	b, v := NewBuffer("ab\ncd"), NewVim()
 	vimKeys(v, b, "AX")
+	from := b.Cursor()
 	b.Left()
-	v.Moved(b)
+	v.Moved(b, from)
 	vimKeys(v, b, "Y\x1bj.")
 	if want := "abYX\ncYd"; b.String() != want {
 		t.Fatalf("%q, want %q", b.String(), want)

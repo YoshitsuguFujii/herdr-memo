@@ -281,13 +281,11 @@ func (s *Screen) typeKey(ev *tcell.EventKey) {
 	}
 }
 
-// moveCursor runs a move, and tells vim keys only when the cursor moved: a key or a wheel turn that leaves
-// it where it was keeps what . types.
 func (s *Screen) moveCursor(move func()) {
 	was := s.buf.Cursor()
 	move()
-	if s.Vim != nil && s.buf.Cursor() != was {
-		s.Vim.Moved(s.buf)
+	if s.Vim != nil {
+		s.Vim.Moved(s.buf, was)
 	}
 }
 

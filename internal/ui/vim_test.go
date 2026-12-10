@@ -500,13 +500,23 @@ func TestWithoutVimKeysAKeyWithAltIsTyped(t *testing.T) {
 	}
 }
 
-func TestAHalfTypedCommandEndsWithAKeyThatIsNoCommandAPasteOrAChangeFromOutside(t *testing.T) {
+func TestAHalfTypedCommandEndsWithInputThatIsNoCommandOrAChangeFromOutside(t *testing.T) {
+	pressing := func(key tcell.Key) func(*testing.T, *Screen, memo.Store, memo.Key) {
+		return func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) { press(s, key) }
+	}
 	cases := map[string]struct {
 		between func(t *testing.T, s *Screen, store memo.Store, k memo.Key)
 		want    string
 	}{
-		"an arrow": {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) { press(s, tcell.KeyDown) }, "a\nb\nc"},
-		"Ctrl+N":   {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) { press(s, tcell.KeyCtrlN) }, "a\nb\nc"},
+		"an arrow":                         {pressing(tcell.KeyDown), "a\nb\nc"},
+		"Ctrl+N":                           {pressing(tcell.KeyCtrlN), "a\nb\nc"},
+		"Left at the start of the line":    {pressing(tcell.KeyLeft), "a\nb\nc"},
+		"Home at the start of the line":    {pressing(tcell.KeyHome), "a\nb\nc"},
+		"Up on the first line":             {pressing(tcell.KeyUp), "a\nb\nc"},
+		"Ctrl+U at the top":                {pressing(tcell.KeyCtrlU), "a\nb\nc"},
+		"a key that moves nothing":         {pressing(tcell.KeyF1), "a\nb\nc"},
+		"the wheel with nothing to scroll": {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) { wheel(s, tcell.WheelUp) }, "a\nb\nc"},
+		"a click on the cursor":            {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) { click(s, 0, 0) }, "a\nb\nc"},
 		"a paste": {func(_ *testing.T, s *Screen, _ memo.Store, _ memo.Key) {
 			s.handle(tcell.NewEventPaste(true))
 			typeInto(s, "X")
