@@ -113,15 +113,18 @@ func (b *Buffer) spanOfSelection(sel Selection, op rune) span {
 // region is how much a visual selection took, for . to take as much again from the cursor: as many lines,
 // and on one line as many clusters, or on more lines up to the same column.
 type region struct {
-	lines  bool
-	height int
-	width  int
+	lines         bool
+	linesBelow    int
+	clustersAfter int
+	endCol        int
 }
 
 func regionOf(sel Selection) region {
-	r := region{lines: sel.Lines, height: sel.To.Line - sel.From.Line, width: sel.To.Col}
-	if r.height == 0 {
-		r.width = sel.To.Col - sel.From.Col
+	r := region{lines: sel.Lines, linesBelow: sel.To.Line - sel.From.Line}
+	if r.linesBelow == 0 {
+		r.clustersAfter = sel.To.Col - sel.From.Col
+	} else {
+		r.endCol = sel.To.Col
 	}
 	return r
 }
@@ -129,10 +132,10 @@ func regionOf(sel Selection) region {
 // at is the selection the region takes from the cursor. With fewer lines left than it took, its end can come
 // before the cursor on the last line; it then takes from there through the cursor, as vim does.
 func (r region) at(b *Buffer) Selection {
-	last := min(b.cur.Line+r.height, len(b.lines)-1)
-	end := Cursor{Line: last, Col: r.width}
-	if r.height == 0 {
-		end.Col += b.cur.Col
+	last := min(b.cur.Line+r.linesBelow, len(b.lines)-1)
+	end := Cursor{Line: last, Col: r.endCol}
+	if r.linesBelow == 0 {
+		end.Col = b.cur.Col + r.clustersAfter
 	}
 	end.Col = min(end.Col, max(len(b.lines[last])-1, 0))
 	if before(end, b.cur) {
