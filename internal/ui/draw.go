@@ -14,6 +14,8 @@ var (
 	// often draw that one in the body text's color, which leaves headings looking plain.
 	heading = tcell.StyleDefault.Bold(true).Foreground(tcell.ColorNavy)
 	label   = tcell.StyleDefault.Bold(true)
+	// The search matches, told apart from the reverse the selection is drawn in.
+	found   = tcell.StyleDefault.Background(tcell.ColorYellow).Foreground(tcell.ColorBlack)
 	done    = tcell.StyleDefault.Dim(true)
 	warning = tcell.StyleDefault.Reverse(true)
 )
@@ -38,17 +40,23 @@ func (s *Screen) draw() {
 	cursorRow, cursorX := s.buf.Screen(w)
 	s.top = scrollTop(s.top, cursorRow, h)
 	sel, selecting := s.selection()
+	// The rows of one line follow each other, so its matches are looked for once.
+	matched, matchedLine := []bool(nil), -1
 	for y := 0; y < h && s.top+y < len(rows); y++ {
 		r := rows[s.top+y]
 		line := s.buf.Line(r.Line)
 		style := lineStyle(line)
+		if r.Line != matchedLine {
+			matched, matchedLine = s.matched(r.Line), r.Line
+		}
 		x := 0
 		for i, c := range line[r.Start:r.End] {
 			text := editor.Printable(c.Text)
 			if c.Text == "\t" {
 				text = " "
 			}
-			s.screen.Put(x, y, text, style.Reverse(selecting && sel.Has(r.Line, r.Start+i)))
+			col := r.Start + i
+			s.screen.Put(x, y, text, cellStyle(style, selecting && sel.Has(r.Line, col), col < len(matched) && matched[col]))
 			x += c.Width
 		}
 		// An empty line shows it is selected with one cell, as in vim.
@@ -119,6 +127,24 @@ var modeLabels = map[editor.Mode]string{
 	editor.Insert:     "-- INSERT -- ",
 	editor.Visual:     "-- VISUAL -- ",
 	editor.VisualLine: "-- VISUAL LINE -- ",
+}
+
+// cellStyle draws a selected cluster reversed even where the search matches it, as vim does.
+func cellStyle(base tcell.Style, selected, matched bool) tcell.Style {
+	switch {
+	case selected:
+		return base.Reverse(true)
+	case matched:
+		return found
+	}
+	return base
+}
+
+func (s *Screen) matched(line int) []bool {
+	if s.Vim == nil {
+		return nil
+	}
+	return s.Vim.Matched(s.buf, line)
 }
 
 func (s *Screen) selection() (editor.Selection, bool) {

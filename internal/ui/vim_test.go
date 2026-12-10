@@ -220,6 +220,72 @@ func TestTheSelectionIsDrawnReversed(t *testing.T) {
 	}
 }
 
+// lit is which characters of a row are drawn as search matches, as H and ., up to the last match.
+func lit(sim tcell.SimulationScreen, y int) string {
+	cells, w, _ := sim.GetContents()
+	var sb strings.Builder
+	for _, c := range cells[y*w : (y+1)*w] {
+		fg, bg, _ := c.Style.Decompose()
+		switch {
+		case len(c.Runes) == 0: // the right half of a wide character
+		case bg == tcell.ColorYellow && fg == tcell.ColorBlack:
+			sb.WriteByte('H')
+		default:
+			sb.WriteByte('.')
+		}
+	}
+	return strings.TrimRight(sb.String(), ".")
+}
+
+func TestTheSearchMatchesAreLitWhereTheyAreDrawn(t *testing.T) {
+	cases := map[string]struct {
+		text, keys string
+		width      int
+		want       []string
+	}{
+		"as the search is typed": {"ab\ncab", "/ab", 40, []string{"HH", ".HH"}},
+		"after Enter":            {"ab\ncab", "/ab\r", 40, []string{"HH", ".HH"}},
+		"past a wide character":  {"あab\ncdab", "/ab\r", 40, []string{".HH", "..HH"}},
+		"on a line that wraps":   {"abXXab", "/ab\r", 4, []string{"HH", "HH"}},
+		"a wide match":           {"xメモ", "/メモ\r", 40, []string{".HH"}},
+		"nothing after a change": {"ab\ncab", "/ab\rx", 40, []string{"", ""}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, k := savedMemo(t, c.text)
+			s, sim := openVimScreen(t, store, k, c.width, 10)
+			for _, r := range c.keys {
+				if r == '\r' {
+					press(s, tcell.KeyEnter)
+					continue
+				}
+				typeInto(s, string(r))
+			}
+			s.draw()
+			for y, want := range c.want {
+				if got := lit(sim, y); got != want {
+					t.Errorf("row %d lit %q, want %q", y, got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestASelectedSearchMatchIsStillDrawnReversed(t *testing.T) {
+	store, k := savedMemo(t, "ab ab")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "/ab")
+	press(s, tcell.KeyEnter)
+	typeInto(s, "vl")
+	s.draw()
+	if got := reversed(sim, 0); got != "...RR" {
+		t.Fatalf("row 0 reversed %q, want the selection on the second match", got)
+	}
+	if got := lit(sim, 0); got != "HH" {
+		t.Fatalf("row 0 lit %q, want only the match outside the selection", got)
+	}
+}
+
 func TestTheCursorIsABlockInNormalModeAndABarInInsertMode(t *testing.T) {
 	store, k := savedMemo(t, "memo")
 	s, sim := openVimScreen(t, store, k, 40, 10)

@@ -37,6 +37,8 @@ type Vim struct {
 	// search is the last text searched for, which n and N find again.
 	search search
 	query  *query
+	// shown is the search whose matches are lit in the text.
+	shown search
 	// anchor is where the selection of visual mode started; the cursor is its other end.
 	anchor Cursor
 	// lastVisual is the selection gv takes up again.
@@ -81,6 +83,7 @@ func (v *Vim) Key(b *Buffer, k rune, width int) {
 		v.leaveVisual(b)
 	case v.mode == Insert:
 		if b.Type(k) {
+			v.hideMatches()
 			v.recordTyped(func(b *Buffer) { b.Type(k) })
 		}
 	default:
@@ -130,15 +133,19 @@ func (v *Vim) commandKey(b *Buffer, r rune, width int) {
 	default:
 		v.run(b, c, width)
 	}
-	if c.changes() && (b.String() != before.text || v.mode == Insert) {
+	changed := b.String() != before.text
+	if c.changes() && (changed || v.mode == Insert) {
 		v.last, v.recording = edit{cmd: c, region: took}, v.mode == Insert
+	}
+	if changed {
+		v.hideMatches()
 	}
 	if v.mode == Insert {
 		v.change = &before
 		return
 	}
 	v.settle(b)
-	if b.String() != before.text {
+	if changed {
 		v.remember(before)
 	}
 }
@@ -151,6 +158,7 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 	switch {
 	case v.query != nil:
 		v.query = nil
+		v.showMatches()
 	case v.pending != "":
 		v.pending = ""
 	case v.mode == Insert:
@@ -166,6 +174,7 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 // Reset starts normal mode, for a memo the user has just come into.
 func (v *Vim) Reset(b *Buffer) {
 	v.pending, v.query = "", nil
+	v.hideMatches()
 	if v.mode == Insert {
 		v.toNormal(b)
 	}
@@ -242,8 +251,10 @@ func (v *Vim) Paste(b *Buffer, text string) {
 				v.query.text = append(v.query.text, r)
 			}
 		}
+		v.showMatches()
 		return
 	}
+	v.hideMatches()
 	if v.mode == Insert {
 		b.Insert(text)
 		v.recordTyped(func(b *Buffer) { b.Insert(text) })
@@ -261,6 +272,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 // end nor . types into that text what was typed before.
 func (v *Vim) Forget(b *Buffer) {
 	v.pending = ""
+	v.hideMatches()
 	v.history, v.future = nil, nil
 	if v.recording {
 		v.last = edit{cmd: command{what: "i"}}

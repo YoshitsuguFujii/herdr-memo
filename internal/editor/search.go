@@ -38,6 +38,44 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 	case k >= ' ':
 		q.text = append(q.text, k)
 	}
+	v.showMatches()
+}
+
+// showMatches lights every match of the search being typed after /, or of the last search once the typing
+// is over: vim's incsearch and hlsearch.
+func (v *Vim) showMatches() {
+	if v.query == nil {
+		v.shown = v.search
+		return
+	}
+	v.shown = search{text: string(v.query.text)}
+}
+
+// hideMatches puts the matches out, as every change to the text does: they would be drawn over text that
+// has moved.
+func (v *Vim) hideMatches() { v.shown = search{} }
+
+// Matched is which clusters of a line the lit search matches, nil when none does. The screen asks for the
+// lines it draws, so a memo of any length costs it no more than a screenful.
+func (v *Vim) Matched(b *Buffer, line int) []bool {
+	pattern := clusters(v.shown.text)
+	if len(pattern) == 0 {
+		return nil
+	}
+	l := b.lines[line]
+	var out []bool
+	for col := 0; col+len(pattern) <= len(l); col++ {
+		if !b.matchesAt(l, col, pattern, v.shown.whole) {
+			continue
+		}
+		if out == nil {
+			out = make([]bool, len(l))
+		}
+		for i := range pattern {
+			out[col+i] = true
+		}
+	}
+	return out
 }
 
 // find goes to the nth match after the cursor, or before it, going round past either end of the text.

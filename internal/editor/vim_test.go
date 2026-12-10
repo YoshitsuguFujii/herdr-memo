@@ -538,6 +538,84 @@ func TestAShiftStaysInVisualModeOnTheSameSelectionWhileOtherOperatorsLeaveIt(t *
 	})
 }
 
+// lit marks with H the clusters of each line the search lights, and with . the rest.
+func lit(v *Vim, b *Buffer) []string {
+	var out []string
+	for line := range b.lines {
+		marks := v.Matched(b, line)
+		row := make([]byte, len(b.Line(line)))
+		for col := range row {
+			row[col] = '.'
+			if col < len(marks) && marks[col] {
+				row[col] = 'H'
+			}
+		}
+		out = append(out, string(row))
+	}
+	return out
+}
+
+func TestTheSearchLightsEveryMatchOfItInTheText(t *testing.T) {
+	cases := map[string]struct {
+		text, keys string
+		want       []string
+	}{
+		"as the search is typed":                      {"ab\ncab", "/ab", []string{"HH", ".HH"}},
+		"after Enter":                                 {"ab\ncab", "/ab\r", []string{"HH", ".HH"}},
+		"a search of nothing lights nothing":          {"ab", "/", []string{".."}},
+		"n keeps the matches lit":                     {"ab\ncab", "/ab\rn", []string{"HH", ".HH"}},
+		"N keeps the matches lit":                     {"ab\ncab", "/ab\rN", []string{"HH", ".HH"}},
+		"* lights only whole words":                   {"ab abc", "*", []string{"HH...."}},
+		"a wide match is lit from its first cluster":  {"メモ帳\nメモ", "/メモ\r", []string{"HH.", "HH"}},
+		"Esc in the search goes back to the last one": {"ab x", "/ab\r/x\x1b", []string{"HH.."}},
+		"a search that finds nothing lights nothing":  {"ab", "/zz\r", []string{".."}},
+	}
+	for name, c := range cases {
+		b, v := NewBuffer(c.text), NewVim()
+		vimKeys(v, b, c.keys)
+		if got := lit(v, b); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q after %q is lit %q, want %q", name, c.text, c.keys, got, c.want)
+		}
+	}
+}
+
+func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
+	changing := map[string]func(v *Vim, b *Buffer){
+		"a change in normal mode":        func(v *Vim, b *Buffer) { vimKeys(v, b, "x") },
+		"typing in insert mode":          func(v *Vim, b *Buffer) { vimKeys(v, b, "iZ") },
+		"a change that starts an insert": func(v *Vim, b *Buffer) { vimKeys(v, b, "cwZ") },
+		"a paste":                        func(v *Vim, b *Buffer) { v.Paste(b, "Z") },
+		"text replaced from outside":     func(v *Vim, b *Buffer) { b.SetText("zz"); v.Forget(b) },
+		"coming into the memo":           func(v *Vim, b *Buffer) { v.Reset(b) },
+	}
+	for name, change := range changing {
+		b, v := NewBuffer("ab ab"), NewVim()
+		vimKeys(v, b, "/ab\r")
+		if got := lit(v, b); got[0] != "HH.HH" {
+			t.Fatalf("%s: before the change the text is lit %q", name, got)
+		}
+		change(v, b)
+		for _, row := range lit(v, b) {
+			if strings.Contains(row, "H") {
+				t.Errorf("%s: still lit %q", name, lit(v, b))
+				break
+			}
+		}
+	}
+}
+
+func TestNLightsTheMatchesAgainAfterAChangePutThemOut(t *testing.T) {
+	b, v := NewBuffer("ab ab"), NewVim()
+	vimKeys(v, b, "/ab\rx")
+	if got := lit(v, b); strings.Contains(got[0], "H") {
+		t.Fatalf("the change left the text lit %q", got)
+	}
+	vimKeys(v, b, "n")
+	if got := lit(v, b); got[0] != "HH.." {
+		t.Fatalf("after n the text is lit %q, want the match that is left", got)
+	}
+}
+
 func TestGvSelectsTheEndsOfTheLastVisualModeAgain(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		"gv selects the same characters":          {"abcdef", "lvll\x1bgvd", "aef", Cursor{0, 1}},
