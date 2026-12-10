@@ -474,7 +474,7 @@ func TestTheSearchBeingTypedIsShownAfterASlash(t *testing.T) {
 func TestTextPastedIntoTheSearchGoesOnOneLine(t *testing.T) {
 	b, v := NewBuffer("a\nbc"), NewVim()
 	vimKeys(v, b, "/")
-	v.Paste(b, "b\nc")
+	v.Paste(b, "b\n\tc\x7f\u0085")
 	if prompt, _ := v.Prompt(); prompt != "/bc" || b.String() != "a\nbc" {
 		t.Fatalf("prompt %q, text %q", prompt, b.String())
 	}

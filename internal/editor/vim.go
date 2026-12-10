@@ -1,6 +1,9 @@
 package editor
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 type Mode int
 
@@ -233,7 +236,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	v.pending = ""
 	if v.query != nil {
 		for _, r := range text {
-			if r >= ' ' {
+			if !unicode.IsControl(r) {
 				v.query.text = append(v.query.text, r)
 			}
 		}
