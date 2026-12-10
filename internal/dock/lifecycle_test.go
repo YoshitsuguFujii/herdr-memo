@@ -6,10 +6,12 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"herdr-memo/internal/herdr"
+	"herdr-memo/internal/herdr/herdrtest"
 	"herdr-memo/internal/memo"
 )
 
@@ -275,7 +277,7 @@ func TestAHookWaitsForTheRunningCommand(t *testing.T) {
 }
 
 func TestAnEventWithoutItsIDIsAnErrorAndDeletesNothing(t *testing.T) {
-	for _, name := range []string{"tab.closed", "workspace.closed", "tab.created", "workspace.created"} {
+	for _, name := range []string{"tab.closed", "workspace.closed", "tab.created", "workspace.created", "pane.closed", "pane.exited"} {
 		c := controllerWithMemos(t, "", "w1:t1")
 		serverStartedAt(t, &c, time.Now().Add(time.Second))
 		if err := c.HandleEvent("default", name, `{"event":"x","data":{"tab_id":"","workspace_id":""}}`); err == nil {
@@ -284,5 +286,77 @@ func TestAnEventWithoutItsIDIsAnErrorAndDeletesNothing(t *testing.T) {
 		if got := remaining(t, c); len(got) != 1 {
 			t.Errorf("%s: remaining %v", name, got)
 		}
+	}
+}
+
+// paneGone is the event Herdr sends when a pane of workspace w1 closes or its shell exits.
+func paneGone(name string) string {
+	return `{"event":"` + strings.ReplaceAll(name, ".", "_") + `","data":{"type":"` + strings.ReplaceAll(name, ".", "_") +
+		`","pane_id":"w1:p9","workspace_id":"w1"}}`
+}
+
+func herdrWith(t *testing.T, focused string, panes ...herdrtest.Pane) (*herdrtest.Server, Controller) {
+	t.Helper()
+	srv := herdrtest.Start(t)
+	for _, p := range panes {
+		srv.AddPane(p)
+	}
+	srv.Focus(focused)
+	return srv, Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
+}
+
+var runningMemo = herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: PaneTitle, Argv: herdrtest.MemoArgv}
+
+func TestTheUserIsToldWhenAPaneClosingLeavesOnlyTheMemoPaneInTheirTab(t *testing.T) {
+	for _, name := range []string{"pane.closed", "pane.exited"} {
+		t.Run(name, func(t *testing.T) {
+			srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
+			if err := c.HandleEvent("default", name, paneGone(name)); err != nil {
+				t.Fatal(err)
+			}
+			if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
+				t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+			}
+		})
+	}
+}
+
+func TestNoNotificationComesUnlessTheTabTheUserIsInHasOnlyARunningMemoPane(t *testing.T) {
+	userPane := herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1"}
+	otherTab := herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"}
+	leftover := herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: PaneTitle, Argv: [][]string{{"/bin/bash"}}}
+	cases := map[string]struct {
+		focused string
+		panes   []herdrtest.Pane
+	}{
+		"a pane of the user is left beside the memo": {runningMemo.ID, []herdrtest.Pane{userPane, runningMemo}},
+		"the user is in another tab":                 {otherTab.ID, []herdrtest.Pane{runningMemo, otherTab}},
+		"the user is in another workspace":           {"", []herdrtest.Pane{runningMemo}},
+		"only a shell is left":                       {userPane.ID, []herdrtest.Pane{userPane}},
+		"only the shell a memo pane left is left":    {leftover.ID, []herdrtest.Pane{leftover}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv, c := herdrWith(t, tc.focused, tc.panes...)
+			if err := c.HandleEvent("default", "pane.closed", paneGone("pane.closed")); err != nil {
+				t.Fatal(err)
+			}
+			if got := srv.Notifications(); len(got) != 0 {
+				t.Errorf("notifications %+v, want none", got)
+			}
+		})
+	}
+}
+
+func TestANotificationHerdrDoesNotShowAfterAPaneClosedGoesToTheLogAndTheHookSucceeds(t *testing.T) {
+	srv, c := herdrWith(t, runningMemo.ID, runningMemo)
+	srv.Answer("notification.show", `{"type":"notification_show","shown":false,"reason":"disabled"}`)
+	var log strings.Builder
+	c.Log = &log
+	if err := c.HandleEvent("default", "pane.exited", paneGone("pane.exited")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(log.String(), "disabled") {
+		t.Errorf("log %q does not say why the notification was not shown", log.String())
 	}
 }

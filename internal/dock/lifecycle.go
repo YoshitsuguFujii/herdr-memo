@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
+	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/memo"
 )
 
@@ -33,8 +35,10 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 		return fmt.Errorf("%s: unreadable event: %w", name, err)
 	}
 	var id string
-	var byTab, created bool
+	var byTab, created, paneGone bool
 	switch name {
+	case "pane.closed", "pane.exited":
+		id, paneGone = ev.Data.WorkspaceID, true
 	case "tab.closed":
 		id, byTab = ev.Data.TabID, true
 	case "workspace.closed":
@@ -49,6 +53,9 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 	if id == "" {
 		return fmt.Errorf("%s: event without an id", name)
 	}
+	if paneGone {
+		return c.tellIfOnlyMemoLeft(id)
+	}
 	match := func(k memo.Key) bool { return byTab && k.TabID == id || !byTab && k.WorkspaceID == id }
 	// Inside the lock commands run in, so a command's last state write cannot bring back what this deletes.
 	return c.Store.OneAtATime(instance, func() error {
@@ -57,6 +64,31 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 		}
 		return c.forget(instance, match)
 	})
+}
+
+// Herdr's events do not say which tab a closed pane was in, so the tab looked at is the one the user is
+// in: a tab elsewhere in the workspace may have been left with only its memo pane long before.
+func (c Controller) tellIfOnlyMemoLeft(workspaceID string) error {
+	panes, err := c.Client.Panes(workspaceID)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(panes, func(p herdr.Pane) bool { return p.Focused })
+	if i < 0 || slices.ContainsFunc(panes, func(p herdr.Pane) bool { return p.TabID == panes[i].TabID && p.PaneID != panes[i].PaneID }) {
+		return nil
+	}
+	only := panes[i]
+	if only.Label != PaneTitle {
+		return nil
+	}
+	foreground, err := c.foreground(only.PaneID)
+	if err != nil {
+		return err
+	}
+	if Classify(true, only.TabID, only.TabID, only.Label, foreground) == Open {
+		c.tellOnlyMemoLeft()
+	}
+	return nil
 }
 
 func (c Controller) forget(instance string, match func(memo.Key) bool) error {

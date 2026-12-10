@@ -27,6 +27,14 @@ command = ["bin/herdr-memo", "hook", "tab.created"]
 on = "workspace.created"
 command = ["bin/herdr-memo", "hook", "workspace.created"]
 
+[[events]]
+on = "pane.closed"
+command = ["bin/herdr-memo", "hook", "pane.closed"]
+
+[[events]]
+on = "pane.exited"
+command = ["bin/herdr-memo", "hook", "pane.exited"]
+
 [[actions]]
 id = "toggle"
 title = "Toggle memo"
