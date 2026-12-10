@@ -37,6 +37,9 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	"A": func(v *Vim, b *Buffer, _ command) { v.insertAt(b, len(b.lines[b.cur.Line])) },
 	"o": func(v *Vim, b *Buffer, _ command) { v.openLine(b, b.cur.Line+1) },
 	"O": func(v *Vim, b *Buffer, _ command) { v.openLine(b, b.cur.Line) },
+	"r": func(_ *Vim, b *Buffer, c command) { b.replace(c.times(), c.arg) },
+	"~": func(_ *Vim, b *Buffer, c command) { b.toggleCase(c.times()) },
+	"J": func(_ *Vim, b *Buffer, c command) { b.join(max(c.count, 2)) },
 	// u is run by Normal, which keeps the steps it takes back.
 	"u": nil,
 }
@@ -75,6 +78,9 @@ func parseCommand(keys []rune) (command, parsed) {
 		}
 		return c.readMotion(keys)
 	}
+	if keys[0] == 'r' {
+		return c.readChar(keys)
+	}
 	if _, ok := actions[string(keys)]; ok {
 		c.what = string(keys)
 		return c, complete
@@ -102,22 +108,12 @@ func (c command) object() (obj object, around, ok bool) {
 	return objects[keys[1]], keys[0] == 'a', true
 }
 
-// takesChar are the keys followed by a character to find.
-const takesChar = "fFtT"
-
 func (c *command) readMotion(keys []rune) (command, parsed) {
 	if len(keys) == 0 {
 		return *c, incomplete
 	}
-	if strings.ContainsRune(takesChar, keys[0]) {
-		switch {
-		case len(keys) == 1:
-			return *c, incomplete
-		case len(keys) > 2 || keys[1] < ' ' || keys[1] == 0x7f:
-			return *c, invalid
-		}
-		c.what, c.arg = string(keys[0]), string(keys[1])
-		return *c, complete
+	if strings.ContainsRune("fFtT", keys[0]) {
+		return c.readChar(keys)
 	}
 	name := string(keys)
 	if _, ok := motions[name]; ok || name == ";" || name == "," {
@@ -140,6 +136,19 @@ func readCount(keys []rune) (int, []rune) {
 		keys = keys[1:]
 	}
 	return n, keys
+}
+
+// readChar reads a key followed by the character it acts on, such as the a of fa. A control key there ends
+// the command.
+func (c *command) readChar(keys []rune) (command, parsed) {
+	switch {
+	case len(keys) == 1:
+		return *c, incomplete
+	case len(keys) > 2 || keys[1] < ' ' || keys[1] == 0x7f:
+		return *c, invalid
+	}
+	c.what, c.arg = string(keys[0]), string(keys[1])
+	return *c, complete
 }
 
 // maxCount keeps a count typed by mistake from running for ever.

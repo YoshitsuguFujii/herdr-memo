@@ -3,6 +3,7 @@ package editor
 import (
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // span is the text an operator acts on: the clusters from from up to to, or, for lines, every line from
@@ -132,4 +133,52 @@ func (v *Vim) put(b *Buffer, after bool, n int) {
 	}
 	b.Insert(strings.Repeat(v.reg.text, n))
 	b.cur.Col--
+}
+
+// replace puts text in place of the n clusters from the cursor, and nothing when the line has fewer.
+func (b *Buffer) replace(n int, text string) {
+	line := b.lines[b.cur.Line]
+	if b.cur.Col+n > len(line) {
+		return
+	}
+	end := b.cur.Col + n
+	b.lines[b.cur.Line] = clusters(lineText(line[:b.cur.Col]) + strings.Repeat(text, n) + lineText(line[end:]))
+	b.toCol(end - 1)
+}
+
+// toggleCase switches upper and lower case in the n clusters from the cursor, and moves past them.
+func (b *Buffer) toggleCase(n int) {
+	line := b.lines[b.cur.Line]
+	end := min(b.cur.Col+n, len(line))
+	for i := b.cur.Col; i < end; i++ {
+		line[i].Text = strings.Map(func(r rune) rune {
+			if unicode.IsUpper(r) {
+				return unicode.ToLower(r)
+			}
+			return unicode.ToUpper(r)
+		}, line[i].Text)
+	}
+	b.toCol(end)
+}
+
+// join joins n lines from the cursor's into one, as vim's J: each joined line loses its indent, and a
+// space goes between unless one is there already, the joined line is empty or starts with ). The cursor
+// goes where the last line joined.
+func (b *Buffer) join(n int) {
+	last := min(b.cur.Line+n-1, len(b.lines)-1)
+	if last == b.cur.Line {
+		return
+	}
+	text := lineText(b.lines[b.cur.Line])
+	at := 0
+	for l := b.cur.Line + 1; l <= last; l++ {
+		next := strings.TrimLeft(lineText(b.lines[l]), " \t")
+		at = len(clusters(text))
+		if text != "" && !strings.HasSuffix(text, " ") && !strings.HasSuffix(text, "\t") && next != "" && !strings.HasPrefix(next, ")") {
+			text += " "
+		}
+		text += next
+	}
+	b.lines = slices.Replace(b.lines, b.cur.Line, last+1, clusters(text))
+	b.toCol(at)
 }
