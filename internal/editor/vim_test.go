@@ -394,6 +394,8 @@ func TestSearchingForText(t *testing.T) {
 		"* finds the word itself when it is the only one": {"x foo", "w*", "x foo", Cursor{0, 2}},
 		"n after * finds the word whole":                  {"ab abc ab", "*n", "ab abc ab", Cursor{0, 0}},
 		"* finds a run of one script":                     {"日本語のメモと日本語", "*", "日本語のメモと日本語", Cursor{0, 7}},
+		"d* deletes from the cursor to the next match":    {"foo bar foo", "ld*", "ffoo", Cursor{0, 1}},
+		"c* changes from the cursor to the next match":    {"foo bar foo", "lc*X\x1b", "fXfoo", Cursor{0, 1}},
 	})
 }
 

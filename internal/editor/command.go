@@ -182,12 +182,15 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 		}
 		c.what, m.arg, m.again = what, v.lastFind.arg, true
 	}
+	from := b.cur
 	if c.what == "*" {
 		s, start, ok := b.wordAtCursor()
 		if !ok {
 			v.message = "No word under the cursor"
 			return
 		}
+		// n finds the next match from the start of the word, which skips the word itself; an operator still
+		// takes the text from the cursor.
 		v.search, c.what = s, "n"
 		b.toCol(start)
 	}
@@ -225,7 +228,7 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 	if !ok {
 		return
 	}
-	v.operate(b, c.op, b.spanOf(b.cur, to, mo.reach))
+	v.operate(b, c.op, b.spanOf(from, to, mo.reach))
 }
 
 func (v *Vim) insertAt(b *Buffer, col int) {
