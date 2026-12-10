@@ -12,8 +12,8 @@ const (
 
 // Vim is the state vim keys keep beside the buffer. Its one register lives only in the memo.
 type Vim struct {
-	// Copy, when set, gets the text of every yank, for the system clipboard; text deleted or changed is not
-	// copied.
+	// Copy, when set, gets the text of every yank that takes some, for the system clipboard; text deleted or
+	// changed is not copied.
 	Copy func(text string)
 
 	mode Mode

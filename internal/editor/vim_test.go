@@ -1,7 +1,7 @@
 package editor
 
 import (
-	"strings"
+	"slices"
 	"testing"
 )
 
@@ -227,30 +227,40 @@ func TestYankAndPutUseOneRegister(t *testing.T) {
 		"x P puts the character back":                            {"abc", "lxP", "abc", Cursor{0, 1}},
 		"p with nothing yanked does nothing":                     {"abc", "p", "abc", Cursor{0, 0}},
 		"p of more than one line leaves the cursor at its start": {"ab\ncd", "lvjy$p", "abb\ncd\ncd", Cursor{0, 2}},
+		"a yank that takes nothing keeps the register":           {"ab\n", "yljy$p", "ab\na", Cursor{1, 0}},
+		"a selection that takes nothing keeps the register":      {"ab\n", "yljvyp", "ab\na", Cursor{1, 0}},
+		"yy on an empty line yanks the empty line":               {"\nb", "yyjp", "\nb\n", Cursor{2, 0}},
 	})
 }
 
 func TestYanksGoToTheClipboardButDeletesAndChangesDoNot(t *testing.T) {
-	cases := map[string]struct{ text, keys, copied string }{
-		"yw":                  {"foo bar", "yw", "foo "},
-		"yy":                  {"a\nb", "yy", "a"},
-		"2yy":                 {"a\nb\nc", "2yy", "a\nb"},
-		"Y":                   {"a\nb", "Y", "a"},
-		"y in visual mode":    {"abc", "vly", "ab"},
-		"y in line selection": {"a\nb", "Vjy", "a\nb"},
-		"x":                   {"abc", "x", ""},
-		"dd":                  {"a\nb", "dd", ""},
-		"dw":                  {"a b", "dw", ""},
-		"cw":                  {"a b", "cwX\x1b", ""},
-		"d in visual mode":    {"abc", "vld", ""},
+	cases := map[string]struct {
+		text, keys string
+		copied     []string
+	}{
+		"yw":                   {"foo bar", "yw", []string{"foo "}},
+		"yy":                   {"a\nb", "yy", []string{"a"}},
+		"2yy":                  {"a\nb\nc", "2yy", []string{"a\nb"}},
+		"Y":                    {"a\nb", "Y", []string{"a"}},
+		"y in visual mode":     {"abc", "vly", []string{"ab"}},
+		"y in line selection":  {"a\nb", "Vjy", []string{"a\nb"}},
+		"x":                    {"abc", "x", nil},
+		"dd":                   {"a\nb", "dd", nil},
+		"dw":                   {"a b", "dw", nil},
+		"cw":                   {"a b", "cwX\x1b", nil},
+		"d in visual mode":     {"abc", "vld", nil},
+		"yy on an empty line":  {"\nb", "yy", nil},
+		"y0 at the line start": {"abc", "y0", nil},
+		"y$ on an empty line":  {"a\n", "jy$", nil},
+		"y in visual mode on the last line, empty": {"a\n", "jvy", nil},
 	}
 	for name, c := range cases {
 		var copied []string
 		b, v := NewBuffer(c.text), NewVim()
 		v.Copy = func(text string) { copied = append(copied, text) }
 		vimKeys(v, b, c.keys)
-		if got := strings.Join(copied, "|"); got != c.copied {
-			t.Errorf("%s: copied %q, want %q", name, got, c.copied)
+		if !slices.Equal(copied, c.copied) {
+			t.Errorf("%s: copied %q, want %q", name, copied, c.copied)
 		}
 	}
 }
