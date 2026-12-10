@@ -192,6 +192,19 @@ func TestReplaceToggleCaseAndJoin(t *testing.T) {
 	})
 }
 
+func TestShiftingLinesByTwoSpaces(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		">> indents the line":                        {"a\nb", ">>", "  a\nb", Cursor{0, 2}},
+		"3>> indents three lines but not empty ones": {"a\n\nb\nc", "3>>", "  a\n\n  b\nc", Cursor{0, 2}},
+		">j indents the line and the one below":      {"a\nb\nc", ">j", "  a\n  b\nc", Cursor{0, 2}},
+		"<< takes two blanks off":                    {"   a", "<<", " a", Cursor{0, 1}},
+		"<< takes the one blank there is":            {" a", "<<", "a", Cursor{0, 0}},
+		"<< on a line with no indent does nothing":   {"a", "<<u", "a", Cursor{0, 0}},
+		"<k takes blanks off the line above too":     {"  a\n  b", "j<k", "a\nb", Cursor{0, 0}},
+		". indents again":                            {"a", ">>.", "    a", Cursor{0, 4}},
+	})
+}
+
 func TestKeysThatStandForAnOperatorWithAMotion(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		"X deletes the character before":         {"abc", "lX", "bc", Cursor{0, 0}},

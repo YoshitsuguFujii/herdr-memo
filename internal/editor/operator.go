@@ -73,7 +73,7 @@ func (b *Buffer) remove(s span) {
 	b.cur, b.goalX = s.from, -1
 }
 
-// operate runs operator op (d, c or y) on the span.
+// operate runs operator op on the span.
 func (v *Vim) operate(b *Buffer, op rune, s span) {
 	switch op {
 	case 'y':
@@ -101,6 +101,21 @@ func (v *Vim) operate(b *Buffer, op rune, s span) {
 			b.remove(s)
 		}
 		v.insertAt(b, b.cur.Col)
+	case '>', '<':
+		for l := s.from.Line; l <= s.to.Line; l++ {
+			b.shift(l, op == '>')
+		}
+		b.toLine(s.from.Line)
+	}
+}
+
+// shift indents a line that has text by two spaces, or takes up to two blanks off its indent.
+func (b *Buffer) shift(line int, in bool) {
+	switch {
+	case in && len(b.lines[line]) > 0:
+		b.lines[line] = append(clusters("  "), b.lines[line]...)
+	case !in:
+		b.lines[line] = b.lines[line][min(b.indent(line), 2):]
 	}
 }
 

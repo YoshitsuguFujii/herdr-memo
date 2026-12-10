@@ -25,7 +25,7 @@ func (c command) changes() bool {
 	return c.op != 0 && c.op != 'y' || slices.Contains([]string{"p", "P", "r", "~", "J", "i", "a", "I", "A", "o", "O"}, c.what)
 }
 
-const operators = "dcy"
+const operators = "dcy<>"
 
 // aliases are the keys that stand for an operator with its motion.
 var aliases = map[rune]string{
