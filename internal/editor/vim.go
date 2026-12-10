@@ -182,7 +182,6 @@ func (v *Vim) toNormal(b *Buffer) {
 	v.settle(b)
 }
 
-// repeat makes the last change again at the cursor.
 func (v *Vim) repeat(b *Buffer, c command, width int) {
 	if v.last.cmd.what == "" {
 		return
@@ -224,9 +223,9 @@ func (v *Vim) insertAgain(b *Buffer) {
 }
 
 // typed keeps a key or a paste of the insert the last change started, for . to type again.
-func (v *Vim) typed(edit func(*Buffer)) {
+func (v *Vim) typed(key func(*Buffer)) {
 	if v.recording {
-		v.last.typed = append(v.last.typed, edit)
+		v.last.typed = append(v.last.typed, key)
 	}
 }
 

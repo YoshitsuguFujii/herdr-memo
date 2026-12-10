@@ -106,7 +106,6 @@ func (c *command) readObject(keys []rune) (command, parsed) {
 	return *c, complete
 }
 
-// object is the text object of the command, such as the iw of diw or viw.
 func (c command) object() (obj object, around, ok bool) {
 	keys := []rune(c.what)
 	if len(keys) != 2 || keys[0] != 'i' && keys[0] != 'a' {

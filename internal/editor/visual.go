@@ -66,7 +66,8 @@ func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 		v.anchor, b.cur, v.mode = s.from, s.to, VisualLine
 		return
 	}
-	// Ending on an empty line, the selection takes that line's break too: one more than after an operator.
+	// The selection takes the character at its end, so it ends one before the span does. At the end of an
+	// empty line it stays there and takes that line's break as well.
 	if s.to.Col > 0 {
 		s.to.Col--
 	}
