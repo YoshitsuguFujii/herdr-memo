@@ -74,7 +74,19 @@ If the memo was cleared from outside while you typed, your text is kept, and the
 
 When your other panes have closed and the memo pane is the last pane of its tab, hiding it does
 nothing: Herdr would close the tab with it, and the memo with the tab. The reason goes to the plugin's
-log (`herdr plugin log`). When that last pane is the plain shell a memo pane leaves after a restart, it
+log (`herdr plugin log`).
+
+- When the last other pane of the tab you are in closes or its shell exits, and when you try to hide
+  the memo pane, Herdr shows the notification "Only the memo is left in this tab" in the bottom-right
+  corner, without a sound. It says to split a pane to keep working in the tab, or to close the tab,
+  which deletes the memo too
+- Herdr shows it only with its notifications set to `[ui.toast] delivery = "herdr"`, and not while
+  another notification is up or right after one. A notification Herdr did not show is noted in the
+  plugin's log with the reason
+- The memo pane's bottom row says the same while it is the last pane of its tab, notifications on or
+  off, and clears once another pane opens in the tab
+
+When that last pane is the plain shell a memo pane leaves after a restart, it
 stays open and becomes one of your panes. Show, toggle and edit open a new memo pane beside it, hide does
 nothing, and the restore after the restart opens the memo pane beside it. The popup key opens the
 popup, as in any other tab.
