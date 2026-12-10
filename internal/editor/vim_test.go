@@ -105,15 +105,20 @@ func TestACountRepeatsAMotionOrACommand(t *testing.T) {
 	})
 }
 
-func TestAPutOrAShiftWithAHugeCountStopsShortOfFillingTheMemory(t *testing.T) {
-	cases := map[string]struct{ text, keys string }{
-		"p of characters":  {strings.Repeat("x", 100), "y$99999p"},
-		"p of lines":       {strings.Repeat("x", 100), "yy99999p"},
-		"> in visual mode": {strings.Repeat("x\n", 100), "VG99999>"},
+func TestACommandRepeatedByAHugeCountStopsShortOfFillingTheMemory(t *testing.T) {
+	cases := map[string]struct{ text, keys, pasted string }{
+		"p of characters":                {strings.Repeat("x", 100), "y$99999p", ""},
+		"p of lines":                     {strings.Repeat("x", 100), "yy99999p", ""},
+		"> in visual mode":               {strings.Repeat("x\n", 100), "VG99999>", ""},
+		"an insert of text pasted in it": {strings.Repeat("x", 100), "99999i", strings.Repeat("y", 100)},
 	}
 	for name, c := range cases {
 		b, v := NewBuffer(c.text), NewVim()
 		vimKeys(v, b, c.keys)
+		if c.pasted != "" {
+			v.Paste(b, c.pasted)
+			vimKeys(v, b, "\x1b")
+		}
 		if grew := len(b.String()) - len(c.text); grew <= 0 || grew >= 99999*len(c.text) {
 			t.Errorf("%s: the text grew by %d bytes", name, grew)
 		}
@@ -204,6 +209,17 @@ func TestTextObjectsTakeTheTextAroundTheCursor(t *testing.T) {
 		"di{ on an empty block does nothing":              {"x {}", "f{di{", "x {}", Cursor{0, 3}},
 		"di( with no parentheses does nothing":            {"abc", "di(", "abc", Cursor{0, 0}},
 		"diw on an empty line does nothing":               {"a\n\nb", "jdiw", "a\n\nb", Cursor{1, 0}},
+		"d2iw takes the word and the blanks after it":     {"foo bar baz", "d2iw", "bar baz", Cursor{0, 0}},
+		"d3iw takes the next word too":                    {"foo bar baz", "d3iw", " baz", Cursor{0, 0}},
+		"d2aw takes two words and their blanks":           {"foo bar baz qux", "d2aw", "baz qux", Cursor{0, 0}},
+		"2daw is d2aw":                                    {"foo bar baz qux", "2daw", "baz qux", Cursor{0, 0}},
+		"d2aw on blanks takes the next two words":         {"a  b c d", "ld2aw", "a d", Cursor{0, 1}},
+		"a count past the line end stops there":           {"foo bar", "d5aw", "", Cursor{0, 0}},
+		`d2i" takes the quotes but not the blanks`:        {`say "hi" now`, `fhd2i"`, "say  now", Cursor{0, 4}},
+		"c2i( changes inside the pair around the inner":   {"(a (b) c)", "fbc2i(X\x1b", "(X)", Cursor{0, 1}},
+		"d2a( takes the outer parentheses":                {"x(a (b) c)y", "fbd2a(", "xy", Cursor{0, 1}},
+		"d2i( with no outer pair does nothing":            {"a (b) c", "fbd2i(", "a (b) c", Cursor{0, 3}},
+		"d2i( counts a pair closed before the cursor out": {"((a) (b))", "fbd2i(", "()", Cursor{0, 1}},
 	})
 }
 
@@ -304,6 +320,20 @@ func TestKeysThatEnterInsertModeAndEscThatLeavesIt(t *testing.T) {
 		"o opens a line below":                   {"a\nb", "oX\x1b", "a\nX\nb", Cursor{1, 0}},
 		"O opens a line above":                   {"a\nb", "jOX\x1b", "a\nX\nb", Cursor{1, 0}},
 		"typed vim keys are text in insert mode": {"", "ihjkl\x1b", "hjkl", Cursor{0, 3}},
+	})
+}
+
+func TestACountTypesTheInsertedTextThatManyTimes(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"3i":                         {"ab", "l3iX\x1b", "aXXXb", Cursor{0, 3}},
+		"3a":                         {"ab", "3aX\x1b", "aXXXb", Cursor{0, 3}},
+		"3A":                         {"a", "3AXY\x1b", "aXYXYXY", Cursor{0, 6}},
+		"3o opens three lines":       {"a\nb", "3ofoo\x1b", "a\nfoo\nfoo\nfoo\nb", Cursor{3, 2}},
+		"3O opens three lines above": {"a", "3OX\x1b", "X\nX\nX\na", Cursor{2, 0}},
+		"line breaks typed":          {"", "2ia\rb\x1b", "a\nba\nb", Cursor{2, 0}},
+		"the insert is one step":     {"ab", "3iX\x1bu", "ab", Cursor{0, 0}},
+		". types it as many times":   {"a\nb", "2AX\x1bj.", "aXX\nbXX", Cursor{1, 2}},
+		"a count for . replaces it":  {"a\nb", "AX\x1bj3.", "aX\nbXXX", Cursor{1, 3}},
 	})
 }
 

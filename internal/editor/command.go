@@ -215,7 +215,7 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 		return
 	}
 	if obj, around, ok := c.object(); ok {
-		if from, to, ok := obj(b, around); ok {
+		if from, to, ok := obj(b, around, c.times()); ok {
 			v.operate(b, c.op, b.spanOf(from, to, exclusive))
 		}
 		return

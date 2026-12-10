@@ -1,5 +1,7 @@
 package editor
 
+import "strings"
+
 type Mode int
 
 const (
@@ -163,6 +165,9 @@ func (v *Vim) Reset(b *Buffer) {
 }
 
 func (v *Vim) toNormal(b *Buffer) {
+	if v.recording {
+		v.insertAgain(b)
+	}
 	if v.change != nil && b.String() != v.change.text {
 		v.remember(*v.change)
 	}
@@ -190,9 +195,28 @@ func (v *Vim) repeat(b *Buffer, c command, width int) {
 		for _, typed := range v.last.typed {
 			typed(b)
 		}
+		v.insertAgain(b)
 		v.mode = Normal
 		b.cur.Col = max(b.cur.Col-1, 0)
 	}
+}
+
+// insertAgain types what the insert of the last change took count-1 times more, as vim does when an insert
+// with a count ends: o and O open a line for each.
+func (v *Vim) insertAgain(b *Buffer) {
+	c := v.last.cmd
+	if c.op != 0 || c.count < 2 {
+		return
+	}
+	once := NewBuffer("")
+	for _, typed := range v.last.typed {
+		typed(once)
+	}
+	text := once.String()
+	if c.what == "o" || c.what == "O" {
+		text = "\n" + text
+	}
+	b.Insert(strings.Repeat(text, timesWithin(c.count-1, len(text))))
 }
 
 // typed keeps a key or a paste of the insert the last change started, for . to type again.

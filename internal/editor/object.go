@@ -1,8 +1,8 @@
 package editor
 
-// An object finds the text around the cursor an operator takes after i (inner) or a (around). It returns
-// the start of that text and the place after it.
-type object func(b *Buffer, around bool) (from, to Cursor, ok bool)
+// An object finds the text around the cursor an operator takes after i (inner) or a (around), n times over
+// for a count. It returns the start of that text and the place after it.
+type object func(b *Buffer, around bool, n int) (from, to Cursor, ok bool)
 
 var objects = map[rune]object{
 	'w': words(classOf),
@@ -24,9 +24,10 @@ var objects = map[rune]object{
 
 // words takes the run of clusters of one class the cursor is on, and nothing on an empty line. Around a word
 // it takes the blanks after it too, or the blanks before it when none follow; around blanks it takes the
-// word after them too.
+// word after them too. Each count after the first takes the next run, or around, the next word with the
+// blanks between, up to the end of the line.
 func words(class func(Cluster) charClass) object {
-	return func(b *Buffer, around bool) (Cursor, Cursor, bool) {
+	return func(b *Buffer, around bool, n int) (Cursor, Cursor, bool) {
 		line := b.lines[b.cur.Line]
 		if len(line) == 0 {
 			return b.cur, b.cur, true
@@ -52,15 +53,23 @@ func words(class func(Cluster) charClass) object {
 				start, _ = run(start - 1)
 			}
 		}
+		for ; n > 1 && end < len(line); n-- {
+			first := class(line[end])
+			_, end = run(end)
+			if around && end < len(line) && (first == blank) != (class(line[end]) == blank) {
+				_, end = run(end)
+			}
+		}
 		return Cursor{Line: b.cur.Line, Col: start}, Cursor{Line: b.cur.Line, Col: end}, true
 	}
 }
 
 // quoted takes the text between two quotes on the line: the pair the cursor is in or on, or else the first
 // pair after it. A quote after a backslash is text. Around it takes the quotes, and the blanks after them,
-// or before them when none follow.
+// or before them when none follow. Inside with a count of 2 or more, it takes the quotes but no blanks, as
+// vim does.
 func quoted(q string) object {
-	return func(b *Buffer, around bool) (Cursor, Cursor, bool) {
+	return func(b *Buffer, around bool, n int) (Cursor, Cursor, bool) {
 		line := b.lines[b.cur.Line]
 		var quotes []int
 		for i, c := range line {
@@ -84,7 +93,10 @@ func quoted(q string) object {
 			return b.cur, b.cur, false
 		}
 		at := func(col int) Cursor { return Cursor{Line: b.cur.Line, Col: col} }
-		if !around {
+		switch {
+		case !around && n > 1:
+			return at(open), at(close + 1), true
+		case !around:
 			return at(open + 1), at(close), true
 		}
 		start, end := open, close+1
@@ -103,15 +115,20 @@ func quoted(q string) object {
 }
 
 // bracketed takes the text between the open bracket the cursor is in or on and its close, or else between
-// the first pair after the cursor on its line. Inside, a bracket that ends its line and one with only
-// blanks before it leave their line breaks out, so the lines between are taken whole.
+// the first pair after the cursor on its line; each count after the first goes out to the pair around it.
+// Inside, a bracket that ends its line and one with only blanks before it leave their line breaks out, so
+// the lines between are taken whole.
 func bracketed(open, close string) object {
-	return func(b *Buffer, around bool) (Cursor, Cursor, bool) {
+	return func(b *Buffer, around bool, n int) (Cursor, Cursor, bool) {
 		o, ok := b.enclosing(open, close)
 		if !ok {
-			if o, ok = b.nextOnLine(open); !ok {
-				return b.cur, b.cur, false
-			}
+			o, ok = b.nextOnLine(open)
+		}
+		for ; ok && n > 1; n-- {
+			o, ok = b.openBefore(o, open, close)
+		}
+		if !ok {
+			return b.cur, b.cur, false
 		}
 		c, ok := b.matching(o, open, close)
 		if !ok {
@@ -132,12 +149,15 @@ func bracketed(open, close string) object {
 	}
 }
 
-// enclosing finds the open bracket the cursor is on or inside.
 func (b *Buffer) enclosing(open, close string) (Cursor, bool) {
-	p := b.cur
-	if b.textAt(p) == open {
-		return p, true
+	if b.textAt(b.cur) == open {
+		return b.cur, true
 	}
+	return b.openBefore(b.cur, open, close)
+}
+
+// openBefore finds the open bracket before p that no close between them pairs with.
+func (b *Buffer) openBefore(p Cursor, open, close string) (Cursor, bool) {
 	depth := 0
 	for b.back(&p) {
 		switch b.textAt(p) {
