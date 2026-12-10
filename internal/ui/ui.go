@@ -237,6 +237,9 @@ func (s *Screen) editKey(ev *tcell.EventKey) bool {
 		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
+	if s.Vim != nil && s.Vim.Message() != "" {
+		s.notice = s.Vim.Message()
+	}
 	return false
 }
 
@@ -250,8 +253,11 @@ func (s *Screen) escape() (left bool) {
 // typeKey reports whether the key changed the text.
 func (s *Screen) typeKey(ev *tcell.EventKey) bool {
 	k, ok := editorKey(ev)
+	_, prompting := s.prompt()
 	switch {
-	case s.Vim != nil && s.Vim.Mode() != editor.Insert && (ev.Key() == tcell.KeyCtrlD || ev.Key() == tcell.KeyCtrlU):
+	case prompting && !ok:
+		return false
+	case s.Vim != nil && !prompting && s.Vim.Mode() != editor.Insert && (ev.Key() == tcell.KeyCtrlD || ev.Key() == tcell.KeyCtrlU):
 		s.halfPage(ev.Key() == tcell.KeyCtrlD)
 		s.Vim.Moved(s.buf)
 		return false

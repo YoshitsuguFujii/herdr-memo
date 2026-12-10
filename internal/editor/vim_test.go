@@ -302,6 +302,65 @@ func TestDotTypesOnlyWhatWasTypedAfterAMoveInTheInsert(t *testing.T) {
 	}
 }
 
+func TestSearchingForText(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"/ goes to the text after the cursor":             {"foo bar foo", "/foo\r", "foo bar foo", Cursor{0, 8}},
+		"/ goes round to the top":                         {"foo\nbar", "j/foo\r", "foo\nbar", Cursor{0, 0}},
+		"/ finds text, not a pattern":                     {"axb a.b", "/.\r", "axb a.b", Cursor{0, 5}},
+		"/ finds a wide character":                        {"メモのメモ", "l/メモ\r", "メモのメモ", Cursor{0, 3}},
+		"/ with a count finds the nth":                    {"a x x x", "2/x\r", "a x x x", Cursor{0, 4}},
+		"Backspace takes back a typed character":          {"ab ac", "/ab\x7fc\r", "ab ac", Cursor{0, 3}},
+		"Backspace with nothing typed ends the search":    {"ab", "/\x7fx", "b", Cursor{0, 0}},
+		"Esc ends the search where the cursor was":        {"ab ab", "/ab\x1bx", "b ab", Cursor{0, 0}},
+		"Ctrl+C ends the search too":                      {"ab ab", "/ab\x03x", "b ab", Cursor{0, 0}},
+		"/ with nothing typed finds the last again":       {"a x x", "/x\r/\r", "a x x", Cursor{0, 4}},
+		"n finds the next":                                {"x a x a x", "/x\rn", "x a x a x", Cursor{0, 8}},
+		"N finds the one before":                          {"x a x a x", "/x\rnN", "x a x a x", Cursor{0, 4}},
+		"N goes round to the bottom":                      {"x a x", "/x\rNN", "x a x", Cursor{0, 4}},
+		"2n finds the second next":                        {"x x x x", "/x\r2n", "x x x x", Cursor{0, 6}},
+		"n with nothing searched does nothing":            {"ab", "n", "ab", Cursor{0, 0}},
+		"dn deletes up to the next match":                 {"a foo b foo", "/foo\r0dn", "foo b foo", Cursor{0, 0}},
+		"* finds the word under the cursor whole":         {"foo foobar foo", "*", "foo foobar foo", Cursor{0, 11}},
+		"* on blanks takes the word after them":           {"  foo x foo", "*", "  foo x foo", Cursor{0, 8}},
+		"* finds the word itself when it is the only one": {"x foo", "w*", "x foo", Cursor{0, 2}},
+		"n after * finds the word whole":                  {"ab abc ab", "*n", "ab abc ab", Cursor{0, 0}},
+		"* finds a run of one script":                     {"日本語のメモと日本語", "*", "日本語のメモと日本語", Cursor{0, 7}},
+	})
+}
+
+func TestASearchThatFindsNothingSaysSo(t *testing.T) {
+	b, v := NewBuffer("abc"), NewVim()
+	vimKeys(v, b, "l/zz\r")
+	if v.Message() != "Not found: zz" || b.Cursor() != (Cursor{0, 1}) {
+		t.Fatalf("message %q, cursor %+v", v.Message(), b.Cursor())
+	}
+	vimKeys(v, b, "x")
+	if v.Message() != "" {
+		t.Fatalf("the next key kept the message %q", v.Message())
+	}
+}
+
+func TestTheSearchBeingTypedIsShownAfterASlash(t *testing.T) {
+	b, v := NewBuffer("abc"), NewVim()
+	vimKeys(v, b, "/ab")
+	if prompt, ok := v.Prompt(); !ok || prompt != "/ab" {
+		t.Fatalf("prompt %q %v", prompt, ok)
+	}
+	vimKeys(v, b, "\r")
+	if _, ok := v.Prompt(); ok {
+		t.Fatal("Enter left the prompt open")
+	}
+}
+
+func TestTextPastedIntoTheSearchGoesOnOneLine(t *testing.T) {
+	b, v := NewBuffer("a\nbc"), NewVim()
+	vimKeys(v, b, "/")
+	v.Paste(b, "b\nc")
+	if prompt, _ := v.Prompt(); prompt != "/bc" || b.String() != "a\nbc" {
+		t.Fatalf("prompt %q, text %q", prompt, b.String())
+	}
+}
+
 func TestEscLeavesTheMemoOnlyFromNormalModeWithNoCommandHalfTyped(t *testing.T) {
 	cases := map[string]struct {
 		keys  string

@@ -258,6 +258,51 @@ func TestWithVimKeysCtrlDInInsertModeStillDeletes(t *testing.T) {
 	}
 }
 
+func TestWithVimKeysTheSearchIsTypedOnTheBottomRowWithTheCursorThere(t *testing.T) {
+	store, k := savedMemo(t, "abc\nxyz abc")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "/ab")
+	press(s, tcell.KeyDown)
+	if got := lastRow(s, sim); got != "/ab" {
+		t.Fatalf("bottom row = %q", got)
+	}
+	if x, y, visible := sim.GetCursor(); !visible || x != 3 || y != 9 {
+		t.Fatalf("cursor at %d,%d (visible %v), want after the search on the bottom row", x, y, visible)
+	}
+	press(s, tcell.KeyEnter)
+	if got := s.buf.Cursor(); got != (editor.Cursor{Line: 1, Col: 4}) {
+		t.Fatalf("Enter went to %+v", got)
+	}
+	if got := lastRow(s, sim); got != "" {
+		t.Fatalf("bottom row after Enter = %q", got)
+	}
+}
+
+func TestWithVimKeysEscEndsTheSearchWithoutClosingThePopup(t *testing.T) {
+	store, k := savedMemo(t, "abc")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "/b")
+	press(s, tcell.KeyEscape)
+	if s.quitting {
+		t.Fatal("Esc in the search closed the popup")
+	}
+	typeInto(s, "x")
+	settle(s)
+	if got := onDisk(t, store, k); got != "bc" {
+		t.Fatalf("memo = %q, want the x to run in normal mode where the cursor was", got)
+	}
+}
+
+func TestWithVimKeysASearchThatFindsNothingSaysSoOnTheBottomRow(t *testing.T) {
+	store, k := savedMemo(t, "abc")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "/zz")
+	press(s, tcell.KeyEnter)
+	if got := lastRow(s, sim); got != "Not found: zz" {
+		t.Fatalf("bottom row = %q", got)
+	}
+}
+
 func TestTextPastedInNormalModeIsInsertedAsText(t *testing.T) {
 	store, k := savedMemo(t, "abc")
 	s, _ := openVimScreen(t, store, k, 40, 10)

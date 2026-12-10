@@ -39,6 +39,8 @@ type moving struct {
 	// arg is the character f, F, t and T find; again is set when ; or , find it again.
 	arg   string
 	again bool
+	// search is the text n and N find.
+	search search
 }
 
 var motions = map[string]motion{
@@ -60,21 +62,24 @@ var motions = map[string]motion{
 	"t":  {reach: inclusive, to: findChar(1, true)},
 	"F":  {reach: exclusive, to: findChar(-1, false)},
 	"T":  {reach: exclusive, to: findChar(-1, true)},
+	"n":  {reach: exclusive, to: func(m *moving) (Cursor, bool) { return find(m, true) }},
+	"N":  {reach: exclusive, to: func(m *moving) (Cursor, bool) { return find(m, false) }},
 }
 
 var reverseFind = map[string]string{"f": "F", "F": "f", "t": "T", "T": "t"}
 
-// move runs a motion on its own.
-func (b *Buffer) move(mo motion, m *moving) {
+// move runs a motion on its own, and reports whether it could.
+func (b *Buffer) move(mo motion, m *moving) bool {
 	to, ok := mo.to(m)
 	if !ok {
-		return
+		return false
 	}
 	goalX := b.goalX
 	b.cur, b.goalX = to, -1
 	if mo.vertical {
 		b.goalX = goalX
 	}
+	return true
 }
 
 // findChar finds the nth arg in the line, in direction dir; till stops next to it. Found again with ;, a

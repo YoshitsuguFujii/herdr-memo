@@ -23,6 +23,11 @@ type Vim struct {
 	// last is the last change, for . to make again; recording is set while the insert it started is typed.
 	last      edit
 	recording bool
+	// search is the last text searched for, which n and N find again; query is the search being typed.
+	search search
+	query  *query
+	// message is what the last key has to say on the bottom row, such as a search that found nothing.
+	message string
 }
 
 // edit is a change . can make again: the command, and what was typed in the insert it started.
@@ -49,7 +54,11 @@ func (v *Vim) Mode() Mode { return v.mode }
 // Key runs a key, typed in any mode, and reports whether the text changed. Each command is one step for u
 // to take back; a command that enters insert mode takes the text typed until Esc into its step.
 func (v *Vim) Key(b *Buffer, k rune, width int) (changed bool) {
+	v.message = ""
 	switch {
+	case v.query != nil:
+		v.queryKey(b, k, width)
+		return false
 	case v.mode == Insert && k == CtrlC:
 		v.toNormal(b)
 		return false
@@ -99,8 +108,14 @@ func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 	return changed
 }
 
+// Message is what the last key has to say, such as a search that found nothing.
+func (v *Vim) Message() string { return v.message }
+
 func (v *Vim) Escape(b *Buffer) (leave bool) {
+	v.message = ""
 	switch {
+	case v.query != nil:
+		v.query = nil
 	case v.pending != "":
 		v.pending = ""
 	case v.mode == Insert:
@@ -113,7 +128,7 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 
 // Reset starts normal mode, for a memo the user has just come into.
 func (v *Vim) Reset(b *Buffer) {
-	v.pending = ""
+	v.pending, v.query = "", nil
 	if v.mode == Insert {
 		v.toNormal(b)
 	}
@@ -155,9 +170,18 @@ func (v *Vim) typed(edit func(*Buffer)) {
 	}
 }
 
-// Paste inserts pasted text; in normal mode it is a step of its own for u.
+// Paste inserts pasted text; in normal mode it is a step of its own for u. Into a search being typed, it goes
+// without its line breaks.
 func (v *Vim) Paste(b *Buffer, text string) {
 	v.pending = ""
+	if v.query != nil {
+		for _, r := range text {
+			if r >= ' ' {
+				v.query.text = append(v.query.text, r)
+			}
+		}
+		return
+	}
 	if v.mode == Insert {
 		b.Insert(text)
 		v.typed(func(b *Buffer) { b.Insert(text) })

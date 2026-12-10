@@ -45,6 +45,7 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	"r": func(_ *Vim, b *Buffer, c command) { b.replace(c.times(), c.arg) },
 	"~": func(_ *Vim, b *Buffer, c command) { b.toggleCase(c.times()) },
 	"J": func(_ *Vim, b *Buffer, c command) { b.join(max(c.count, 2)) },
+	"/": func(v *Vim, _ *Buffer, c command) { v.query = &query{count: c.count} },
 	// u, Ctrl+R and . are run by normal, which keeps the steps they take back and make.
 	"u":           nil,
 	string(CtrlR): nil,
@@ -123,7 +124,7 @@ func (c *command) readMotion(keys []rune) (command, parsed) {
 		return c.readChar(keys)
 	}
 	name := string(keys)
-	if _, ok := motions[name]; ok || name == ";" || name == "," {
+	if _, ok := motions[name]; ok || name == ";" || name == "," || name == "*" {
 		c.what = name
 		return *c, complete
 	}
@@ -179,6 +180,26 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 			what = reverseFind[what]
 		}
 		c.what, m.arg, m.again = what, v.lastFind.arg, true
+	}
+	if c.what == "*" {
+		s, start, ok := b.wordAtCursor()
+		if !ok {
+			v.message = "No word under the cursor"
+			return
+		}
+		v.search, c.what = s, "n"
+		b.toCol(start)
+	}
+	m.search = v.search
+	if c.what == "n" || c.what == "N" {
+		switch {
+		case v.search.text == "":
+			v.message = "No search to repeat"
+			return
+		case len(b.matches(v.search)) == 0:
+			v.message = "Not found: " + v.search.text
+			return
+		}
 	}
 	if c.op == 0 {
 		b.move(motions[c.what], m)

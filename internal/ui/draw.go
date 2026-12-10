@@ -19,12 +19,17 @@ func (s *Screen) draw() {
 	s.screen.Clear()
 	w, _ := s.screen.Size()
 	h := s.textHeight()
+	prompt, prompting := s.prompt()
 	if s.bottomRow() {
-		x := 0
-		if s.Vim != nil && s.Vim.Mode() == editor.Insert {
-			x = s.putText(x, h, "-- INSERT -- ", heading)
+		if prompting {
+			prompt.x = s.putText(0, h, prompt.text, plain)
+		} else {
+			x := 0
+			if s.Vim != nil && s.Vim.Mode() == editor.Insert {
+				x = s.putText(x, h, "-- INSERT -- ", heading)
+			}
+			s.putText(x, h, s.status(), warning)
 		}
-		s.putText(x, h, s.status(), warning)
 	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
@@ -44,11 +49,31 @@ func (s *Screen) draw() {
 		}
 	}
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
-	s.screen.ShowCursor(cursorX, cursorRow-s.top)
-	if s.Vim != nil {
+	switch {
+	case prompting && s.bottomRow():
+		s.screen.ShowCursor(prompt.x, h)
+		s.screen.SetCursorStyle(tcell.CursorStyleSteadyBar)
+	case s.Vim != nil:
+		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 		s.screen.SetCursorStyle(cursorShapes[s.Vim.Mode()])
+	default:
+		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
 	s.screen.Show()
+}
+
+// prompted is the search being typed, and the column after it on the bottom row once drawn.
+type prompted struct {
+	text string
+	x    int
+}
+
+func (s *Screen) prompt() (prompted, bool) {
+	if s.Vim == nil {
+		return prompted{}, false
+	}
+	text, ok := s.Vim.Prompt()
+	return prompted{text: text}, ok
 }
 
 // bottomRow is whether the bottom row is kept for the mode and the warnings. With vim keys it is kept whenever
