@@ -10,7 +10,6 @@ type Mode int
 const (
 	Normal Mode = iota
 	Insert
-	// Visual selects from one character to another, and VisualLine whole lines.
 	Visual
 	VisualLine
 )
@@ -35,7 +34,7 @@ type Vim struct {
 	// last is the last change, for . to make again; recording is set while the insert it started is typed.
 	last      edit
 	recording bool
-	// search is the last text searched for, which n and N find again; query is the search being typed.
+	// search is the last text searched for, which n and N find again.
 	search search
 	query  *query
 	// anchor is where the selection of visual mode started; the cursor is its other end.
@@ -80,7 +79,7 @@ func (v *Vim) Key(b *Buffer, k rune, width int) {
 		v.leaveVisual(b)
 	case v.mode == Insert:
 		if b.Type(k) {
-			v.typed(func(b *Buffer) { b.Type(k) })
+			v.recordTyped(func(b *Buffer) { b.Type(k) })
 		}
 	default:
 		v.commandKey(b, k, width)
@@ -193,7 +192,7 @@ func (v *Vim) repeat(b *Buffer, c command, width int) {
 		v.last.cmd.count = c.count
 	}
 	if v.last.region != nil {
-		v.operateTimes(b, v.last.cmd, b.spanOfSelection(v.last.region.at(b), v.last.cmd.op))
+		v.operateOnSpan(b, v.last.cmd, b.spanOfSelection(v.last.region.at(b), v.last.cmd.op))
 	} else {
 		v.run(b, v.last.cmd, width)
 	}
@@ -225,8 +224,8 @@ func (v *Vim) insertAgain(b *Buffer) {
 	b.Insert(strings.Repeat(text, timesWithin(c.count-1, len(text))))
 }
 
-// typed keeps a key or a paste of the insert the last change started, for . to type again.
-func (v *Vim) typed(key func(*Buffer)) {
+// recordTyped keeps a key or a paste of the insert the last change started, for . to type again.
+func (v *Vim) recordTyped(key func(*Buffer)) {
 	if v.recording {
 		v.last.typed = append(v.last.typed, key)
 	}
@@ -245,7 +244,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	}
 	if v.mode == Insert {
 		b.Insert(text)
-		v.typed(func(b *Buffer) { b.Insert(text) })
+		v.recordTyped(func(b *Buffer) { b.Insert(text) })
 		return
 	}
 	v.leaveVisual(b)

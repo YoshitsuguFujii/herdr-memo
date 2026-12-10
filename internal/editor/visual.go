@@ -75,7 +75,7 @@ func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 	r := regionOf(sel)
 	v.mode = Normal
-	v.operateTimes(b, c, b.spanOfSelection(sel, c.op))
+	v.operateOnSpan(b, c, b.spanOfSelection(sel, c.op))
 	return &r
 }
 
@@ -91,7 +91,7 @@ func (v *Vim) toggleVisual(b *Buffer, m Mode) {
 	}
 }
 
-func (v *Vim) operateTimes(b *Buffer, c command, s span) {
+func (v *Vim) operateOnSpan(b *Buffer, c command, s span) {
 	if c.op == '>' || c.op == '<' {
 		b.shift(s, c.op == '>', c.times())
 		return

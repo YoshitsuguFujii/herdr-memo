@@ -22,13 +22,12 @@ const (
 type motion struct {
 	reach reach
 	// to is where the motion goes from the cursor; false when it cannot move.
-	to func(m *moving) (Cursor, bool)
+	to func(m *motionInput) (Cursor, bool)
 	// vertical motions keep aiming for the column the cursor had before the first of them.
 	vertical bool
 }
 
-// moving is what a motion goes by.
-type moving struct {
+type motionInput struct {
 	*Buffer
 	// n is how many times to move: the count, or 1 without one.
 	n     int
@@ -49,8 +48,8 @@ var motions = map[string]motion{
 	"l": {reach: exclusive, to: right},
 	"j": {reach: linewise, to: down, vertical: true},
 	"k": {reach: linewise, to: up, vertical: true},
-	"0": {reach: exclusive, to: func(m *moving) (Cursor, bool) { return Cursor{Line: m.cur.Line}, true }},
-	"^": {reach: exclusive, to: func(m *moving) (Cursor, bool) {
+	"0": {reach: exclusive, to: func(m *motionInput) (Cursor, bool) { return Cursor{Line: m.cur.Line}, true }},
+	"^": {reach: exclusive, to: func(m *motionInput) (Cursor, bool) {
 		return Cursor{Line: m.cur.Line, Col: m.firstNonBlank(m.cur.Line)}, true
 	}},
 	"$":  {reach: inclusive, to: lineEnd},
@@ -63,14 +62,14 @@ var motions = map[string]motion{
 	"t":  {reach: inclusive, to: findChar(1, true)},
 	"F":  {reach: exclusive, to: findChar(-1, false)},
 	"T":  {reach: exclusive, to: findChar(-1, true)},
-	"n":  {reach: exclusive, to: func(m *moving) (Cursor, bool) { return find(m, true) }},
-	"N":  {reach: exclusive, to: func(m *moving) (Cursor, bool) { return find(m, false) }},
+	"n":  {reach: exclusive, to: func(m *motionInput) (Cursor, bool) { return find(m, true) }},
+	"N":  {reach: exclusive, to: func(m *motionInput) (Cursor, bool) { return find(m, false) }},
 }
 
 var reverseFind = map[string]string{"f": "F", "F": "f", "t": "T", "T": "t"}
 
 // move runs a motion on its own, and reports whether it could.
-func (b *Buffer) move(mo motion, m *moving) bool {
+func (b *Buffer) move(mo motion, m *motionInput) bool {
 	to, ok := mo.to(m)
 	if !ok {
 		return false
@@ -84,8 +83,8 @@ func (b *Buffer) move(mo motion, m *moving) bool {
 }
 
 // A till found again with ; skips the one right next to the cursor, as in vim, or it would stay where it is.
-func findChar(dir int, till bool) func(m *moving) (Cursor, bool) {
-	return func(m *moving) (Cursor, bool) {
+func findChar(dir int, till bool) func(m *motionInput) (Cursor, bool) {
+	return func(m *motionInput) (Cursor, bool) {
 		line := m.lines[m.cur.Line]
 		i := m.cur.Col
 		if till && m.again && m.n == 1 {
@@ -107,11 +106,11 @@ func findChar(dir int, till bool) func(m *moving) (Cursor, bool) {
 	}
 }
 
-func left(m *moving) (Cursor, bool) {
+func left(m *motionInput) (Cursor, bool) {
 	return Cursor{Line: m.cur.Line, Col: max(m.cur.Col-m.n, 0)}, m.cur.Col > 0 || m.op
 }
 
-func right(m *moving) (Cursor, bool) {
+func right(m *motionInput) (Cursor, bool) {
 	last := len(m.lines[m.cur.Line])
 	if !m.op {
 		last--
@@ -119,7 +118,7 @@ func right(m *moving) (Cursor, bool) {
 	return Cursor{Line: m.cur.Line, Col: min(m.cur.Col+m.n, last)}, m.cur.Col < last || m.op
 }
 
-func down(m *moving) (Cursor, bool) {
+func down(m *motionInput) (Cursor, bool) {
 	if m.op {
 		line := min(m.cur.Line+m.n, len(m.lines)-1)
 		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
@@ -127,7 +126,7 @@ func down(m *moving) (Cursor, bool) {
 	return m.rowsAway(m.n, m.width)
 }
 
-func up(m *moving) (Cursor, bool) {
+func up(m *motionInput) (Cursor, bool) {
 	if m.op {
 		line := max(m.cur.Line-m.n, 0)
 		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
@@ -150,14 +149,14 @@ func (b *Buffer) rowsAway(n, width int) (Cursor, bool) {
 	return Cursor{Line: rows[target].Line, Col: b.colAt(rows[target], b.goalX)}, true
 }
 
-func lineEnd(m *moving) (Cursor, bool) {
+func lineEnd(m *motionInput) (Cursor, bool) {
 	line := min(m.cur.Line+m.n-1, len(m.lines)-1)
 	return Cursor{Line: line, Col: max(len(m.lines[line])-1, 0)}, true
 }
 
 // lineNumbered goes to the line the count numbers from 1, or to line def without a count; -1 is the last line.
-func lineNumbered(def int) func(m *moving) (Cursor, bool) {
-	return func(m *moving) (Cursor, bool) {
+func lineNumbered(def int) func(m *motionInput) (Cursor, bool) {
+	return func(m *motionInput) (Cursor, bool) {
 		line := def
 		switch {
 		case m.count > 0:
@@ -171,7 +170,7 @@ func lineNumbered(def int) func(m *moving) (Cursor, bool) {
 
 // wordForward is vim's w. An operator's w stops at the end of the line the last word it moves over ends,
 // and at the end of the text when no word follows.
-func wordForward(m *moving) (Cursor, bool) {
+func wordForward(m *motionInput) (Cursor, bool) {
 	c := m.cur
 	stopAtLineEnd := m.op
 	done := func() (Cursor, bool) {
@@ -240,7 +239,7 @@ func (b *Buffer) classAt(c Cursor) charClass {
 	return classOf(line[c.Col])
 }
 
-func wordBackward(m *moving) (Cursor, bool) {
+func wordBackward(m *motionInput) (Cursor, bool) {
 	sp := m.spots()
 	i := m.spotIndex(sp)
 	for range m.n {
@@ -251,8 +250,8 @@ func wordBackward(m *moving) (Cursor, bool) {
 
 // endOfWord with stay set counts the end of the word the cursor is on as the first end, so cw changes only
 // the rest of that word.
-func endOfWord(stay bool) func(m *moving) (Cursor, bool) {
-	return func(m *moving) (Cursor, bool) {
+func endOfWord(stay bool) func(m *motionInput) (Cursor, bool) {
+	return func(m *motionInput) (Cursor, bool) {
 		sp := m.spots()
 		i := m.spotIndex(sp)
 		n := m.n

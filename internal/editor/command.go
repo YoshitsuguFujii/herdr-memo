@@ -164,7 +164,7 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 		act(v, b, c)
 		return
 	}
-	m := &moving{Buffer: b, n: c.times(), count: c.count, op: c.op != 0, width: width, arg: c.arg}
+	m := &motionInput{Buffer: b, n: c.times(), count: c.count, op: c.op != 0, width: width, arg: c.arg}
 	switch c.what {
 	case "f", "F", "t", "T":
 		v.lastFind = c

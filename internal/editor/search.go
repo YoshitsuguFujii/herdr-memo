@@ -15,7 +15,6 @@ type query struct {
 	count int
 }
 
-// Prompt is the search being typed after /, as the bottom row shows it.
 func (v *Vim) Prompt() (string, bool) {
 	if v.query == nil {
 		return "", false
@@ -42,7 +41,7 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 }
 
 // find goes to the nth match after the cursor, or before it, going round past either end of the text.
-func find(m *moving, forward bool) (Cursor, bool) {
+func find(m *motionInput, forward bool) (Cursor, bool) {
 	count := len(m.found)
 	if count == 0 {
 		return m.cur, false
