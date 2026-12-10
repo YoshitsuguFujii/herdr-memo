@@ -579,7 +579,7 @@ func TestTheSearchLightsEveryMatchOfItInTheText(t *testing.T) {
 		"n keeps the matches lit":                     {text: "ab\ncab", keys: "/ab\rn", want: []string{"HH", ".HH"}},
 		"N keeps the matches lit":                     {text: "ab\ncab", keys: "/ab\rN", want: []string{"HH", ".HH"}},
 		"* lights only whole words":                   {text: "ab abc", keys: "*", want: []string{"HH...."}},
-		"a wide match is lit from its first cluster":  {text: "メモ帳\nメモ", keys: "/メモ\r", want: []string{"HH.", "HH"}},
+		"a wide match is lit on each of its clusters": {text: "メモ帳\nメモ", keys: "/メモ\r", want: []string{"HH.", "HH"}},
 		"Esc in the search goes back to the last one": {text: "ab x", keys: "/ab\r/x\x1b", want: []string{"HH.."}},
 		"a search that finds nothing lights nothing":  {text: "ab", keys: "/zz\r", want: []string{".."}},
 	}

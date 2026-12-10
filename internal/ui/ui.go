@@ -390,7 +390,7 @@ func (s *Screen) mouse(ev *tcell.EventMouse) {
 		s.moveCursor(func() { s.scroll(wheelRows) })
 	case b&tcell.Button1 != 0 && y < s.textHeight():
 		w, _ := s.screen.Size()
-		// Visual mode is left before the cursor moves, so gv takes up the selection the click ended.
+		// So that gv takes up the selection the click ended, not one stretched to the click.
 		if s.Vim != nil {
 			s.Vim.Clicked(s.buf)
 		}

@@ -299,7 +299,7 @@ func TestGvSelectsTheSelectionAgainAfterAClickLeftVisualMode(t *testing.T) {
 	}
 }
 
-func TestGvSelectsTheEndsTheSelectionHadWhenTextFromOutsideReplacedIt(t *testing.T) {
+func TestGvBringsTheEndsOfASelectionLeftByTextFromOutsideInsideIt(t *testing.T) {
 	store, k := savedMemo(t, "ab\ncd\nef")
 	s, _ := openVimScreen(t, store, k, 40, 10)
 	typeInto(s, "jjvl")

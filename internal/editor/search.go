@@ -41,7 +41,7 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 }
 
 // litSearch is the search whose matches are lit in the text: the one being typed after /, or the last search
-// while it is lit, which is vim's incsearch and hlsearch. Its text is empty when nothing is lit.
+// while it is lit, which is vim's incsearch and hlsearch.
 func (v *Vim) litSearch() search {
 	switch {
 	case v.query != nil:
@@ -52,16 +52,14 @@ func (v *Vim) litSearch() search {
 	return v.search
 }
 
-// lightOutIfChanged puts the matches out when the text has changed since before, as every change does: n, N
-// and * light them again.
 func (v *Vim) lightOutIfChanged(b *Buffer, before string) {
 	if b.String() != before {
 		v.lit = false
 	}
 }
 
-// Matched is which clusters of a line the lit search matches, nil when none does. The screen asks for the
-// lines it draws, so a memo of any length costs it no more than a screenful.
+// Matched is which clusters of a line the lit search matches, nil when none does. It takes one line, so a
+// screen that asks only for the lines it draws looks through no more than a screenful.
 func (v *Vim) Matched(b *Buffer, line int) []bool {
 	s := v.litSearch()
 	pattern := clusters(s.text)
@@ -115,7 +113,6 @@ func (b *Buffer) matches(s search) []Cursor {
 	return out
 }
 
-// matchesIn is the columns of line where the pattern starts.
 func matchesIn(line []Cluster, pattern []Cluster, whole bool) []int {
 	var out []int
 	for col := 0; col+len(pattern) <= len(line); col++ {

@@ -267,8 +267,8 @@ func (v *Vim) Paste(b *Buffer, text string) {
 
 // Replaced puts in text that comes from outside and drops the steps u could take back: taking them back
 // would throw away the change made elsewhere. An insert under way goes on as one without a count, so neither
-// its end nor . types into that text what was typed before. Visual mode is left on the selection it has, so
-// gv takes up ends from the text as it was, brought inside the new text.
+// its end nor . types into that text what was typed before. Visual mode is left before the text changes, so gv
+// takes up the selection that was made.
 func (v *Vim) Replaced(b *Buffer, text string) {
 	v.pending = ""
 	v.lit = false
