@@ -95,6 +95,9 @@ func (v *Vim) commandKey(b *Buffer, r rune, width int) {
 		parse = parseVisual
 	}
 	c, p := parse(keys)
+	if p == complete && !motions[c.what].vertical {
+		b.goalX = -1
+	}
 	switch {
 	case p == incomplete:
 		v.pending = string(keys)

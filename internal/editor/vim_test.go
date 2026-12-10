@@ -665,3 +665,12 @@ func TestJMovesByScreenRowsOnItsOwnAndByLinesForAnOperator(t *testing.T) {
 		t.Errorf("dj left %q, want the wrapped line and the next one gone", b.String())
 	}
 }
+
+func TestTheColumnJAimsForLastsOnlyWhileTheCursorMovesUpAndDown(t *testing.T) {
+	const digits = "0123456789\n0123456789\n0123456789"
+	checkVim(t, map[string]vimCase{
+		"j after j keeps aiming for the column": {"0123456789\nab\n0123456789", "8ljj", "0123456789\nab\n0123456789", Cursor{2, 8}},
+		"a yank that moves the cursor ends it":  {digits, "8ljybj", digits, Cursor{2, 0}},
+		"a text object selected ends it":        {"0123456789\nab cd\n0123456789", "8ljviw\x1bj", "0123456789\nab cd\n0123456789", Cursor{2, 4}},
+	})
+}
