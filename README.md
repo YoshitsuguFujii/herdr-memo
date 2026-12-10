@@ -18,7 +18,7 @@ herdr-memo is an unofficial plugin made by an individual, not affiliated with th
 - Saves as you type, and comes back after Herdr restarts
 - Remembers the width you resize it to, per tab
 - Popup view too, switched to automatically when the screen is too narrow
-- Optional vim keys, as in Claude Code's vim mode
+- Optional vim keys
 - `append` adds lines from the command line, for example from an agent hook
 - No background process: it starts only when needed
 
@@ -91,7 +91,10 @@ To remember them: `m` for memo, `i` for insert, `f` for floating.
 - Typing inserts text, and the memo saves a moment later in the background
 - `Enter`, `Backspace`, `Delete` (`Ctrl-D`), arrow keys (`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`),
   `Home` / `End` (`Ctrl-A` / `Ctrl-E`) and `PageUp` / `PageDown` work as usual. `Tab` inserts two spaces
-- Headings are drawn bold and checked items (`- [x]`) dim. Everything else is shown as written
+- Headings are drawn bold in your terminal theme's blue, and checked items (`- [x]`) dim. Everything else
+  is shown as written
+- Click to move the cursor, and scroll with the wheel, in the memo pane and in a popup. To select text with
+  a drag, hold the key your terminal uses to get past mouse reporting, such as Shift (Option in iTerm2)
 - Input methods (IME) work: the terminal cursor sits where you type
 - A popup closes on `Esc` or on the keys bound to `toggle`, `popup`, `hide` or `edit`
 
@@ -100,16 +103,33 @@ see [docs/behavior.md](docs/behavior.md).
 
 ### Vim keys
 
-The memo can be edited with vim keys, as in Claude Code's vim mode. They are off by default. To turn
-them on, put `vim = true` in `config.toml` in the folder `herdr plugin config-dir herdr-memo` prints.
-It applies the next time the memo pane or popup opens.
+The memo can be edited with vim keys. They are off by default. To turn them on, put `vim = true` in
+`config.toml` in the folder `herdr plugin config-dir herdr-memo` prints. It applies the next time the memo
+pane or popup opens.
 
-- The memo starts in normal mode, also when you come back to it from another app. `Esc` in insert mode goes to normal mode; `Esc` in normal mode
-  goes back to your pane, or closes a popup
-- `-- INSERT --` on the bottom row shows insert mode
-- Keys: `i` `a` `I` `A` `o` `O`, `h` `j` `k` `l` `w` `b` `e` `0` `^` `$` `gg` `G`, `x` `dd` `D` `dw`
-  `cw` `cc` `C`, `yy` `p` `P`, `u`
-- Not supported: search, visual mode, `.`, counts (`3dd`) and `:` commands
+- The memo starts in normal mode, also when you come back to it from another app. `Esc` goes back to
+  normal mode from insert mode or visual mode, and closes a search; `Esc` in normal mode goes back to your
+  pane, or closes a popup
+- `Ctrl-C` goes back to normal mode as `Esc` does, but never leaves the memo
+- The bottom row shows `-- INSERT --`, `-- VISUAL --` or `-- VISUAL LINE --`
+
+| Kind | Keys |
+|---|---|
+| Insert | `i` `a` `I` `A` `o` `O` `s` `S` `C` |
+| Move | `h` `j` `k` `l` `w` `b` `e` `0` `^` `$` `gg` `G`, `f` `F` `t` `T` and `;` `,` to find a character again, `Ctrl-D` `Ctrl-U` for half a screen |
+| Search | `/`, then the text and `Enter`; `n` `N` for the next and previous, `*` for the word under the cursor |
+| Operators | `d` `c` `y` `>` `<`, followed by a move (`dw` `de` `db` `d$` `dG` `dt)`), by a text object, or by themselves for whole lines (`dd` `cc` `yy` `>>` `<<`) |
+| Text objects | `iw` `aw` `iW` `aW` `i"` `a"` `i'` `a'` `i(` `a(` `i[` `a[` `i{` `a{` |
+| Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~` |
+| Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
+| Visual mode | `v` for characters, `V` for lines. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it |
+
+- Counts work: `3j`, `2dd`, `d2w`, `3.`
+- `>>` and `<<` indent by two spaces
+- `/` finds the text as typed, not a pattern, and goes round past either end of the memo
+- A yank (`y`, `yy`, `Y`, `y` in visual mode) also copies the text to your system clipboard through the
+  terminal (OSC 52), which Herdr passes on. Text deleted or changed (`d`, `x`, `c`) is not copied
+- Not supported: `:` commands, named registers, macros and marks
 - `O`, `^` or `[` typed right after `Esc` can be read as the start of a terminal control code, and
   then it and the keys typed after it do not arrive. Leave a moment after `Esc`
 

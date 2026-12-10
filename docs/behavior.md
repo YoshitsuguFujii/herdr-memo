@@ -9,6 +9,24 @@ Details the [README](../README.md) leaves out: what happens in less common cases
 - Pasted letters, line breaks and tabs go in as they are. Other control keys in a paste are dropped
 - Control characters already in the memo are drawn as symbols such as `␛`
 
+## Mouse
+
+- The wheel scrolls three rows at a time. The cursor moves only as far as it takes to stay on the screen
+- With vim keys, a click past the end of a line in normal mode puts the cursor on its last character. A
+  click in visual mode goes back to normal mode; in insert mode the cursor moves and insert mode stays
+- While a search is typed after `/`, clicks and the wheel do nothing, as the arrow keys do
+
+## Vim keys
+
+- `.` repeats an insert with the text typed in it. After an arrow key or a click in insert mode, it
+  repeats only the text typed after that
+- `.` after a change in visual mode takes as much text again: as many lines, and as many characters on
+  one line
+- With nothing typed, `Enter` after `/` finds the last text searched again, and `Backspace` closes the
+  search. A search that finds nothing says so on the bottom row
+- A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
+  does not run it
+
 ## Keys in a popup
 
 Herdr gives a popup every key, so the popup reads your `config.toml` to recognize the herdr-memo keys
