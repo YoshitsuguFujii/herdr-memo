@@ -575,3 +575,28 @@ func TestWithVimKeysAKeyTypedRightAfterAnEscThatCouldNotLeaveTheMemoRunsInIt(t *
 		t.Fatalf("memo = %q, want the x to delete the m", got)
 	}
 }
+
+func TestWithVimKeysAKeyThatDoesNotMoveTheCursorInInsertModeKeepsWhatDotTypes(t *testing.T) {
+	cases := map[string]func(s *Screen){
+		"the wheel":             func(s *Screen) { wheel(s, tcell.WheelDown) },
+		"Ctrl+W":                func(s *Screen) { press(s, tcell.KeyCtrlW) },
+		"F1":                    func(s *Screen) { press(s, tcell.KeyF1) },
+		"a click on the cursor": func(s *Screen) { click(s, 2, 0) },
+	}
+	for name, between := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, k := savedMemo(t, "a\nb")
+			s, _ := openVimScreen(t, store, k, 40, 10)
+			s.draw()
+			typeInto(s, "AX")
+			between(s)
+			typeInto(s, "Y")
+			press(s, tcell.KeyEscape)
+			typeInto(s, "j.")
+			settle(s)
+			if got := onDisk(t, store, k); got != "aXY\nbXY" {
+				t.Fatalf("memo = %q", got)
+			}
+		})
+	}
+}

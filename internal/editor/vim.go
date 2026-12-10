@@ -264,8 +264,9 @@ func (v *Vim) Forget(b *Buffer) {
 	}
 }
 
-// Moved follows a key that is no vim command, such as an arrow: as in vim, it ends a command half typed,
-// and in insert mode leaves . to type only what comes after it, where the cursor is then.
+// Moved follows a move of the cursor that is no vim command, such as an arrow or a click: as in vim, it ends
+// a command half typed, and in insert mode leaves . to type only what comes after it, where the cursor is
+// then.
 func (v *Vim) Moved(b *Buffer) {
 	v.pending = ""
 	if v.mode != Insert {
@@ -276,11 +277,8 @@ func (v *Vim) Moved(b *Buffer) {
 	}
 }
 
-// Clicked follows a click that moved the cursor: as Moved, and it ends visual mode, as a click does in vim.
-func (v *Vim) Clicked(b *Buffer) {
-	v.leaveVisual(b)
-	v.Moved(b)
-}
+// Clicked follows a click on the text, which ends visual mode, as in vim.
+func (v *Vim) Clicked(b *Buffer) { v.leaveVisual(b) }
 
 func (v *Vim) leaveVisual(b *Buffer) {
 	if v.mode == Visual || v.mode == VisualLine {

@@ -265,8 +265,7 @@ func (s *Screen) typeKey(ev *tcell.EventKey) bool {
 	case prompting && !ok:
 		return false
 	case s.Vim != nil && !prompting && s.Vim.Mode() != editor.Insert && (ev.Key() == tcell.KeyCtrlD || ev.Key() == tcell.KeyCtrlU):
-		s.halfPage(ev.Key() == tcell.KeyCtrlD)
-		s.Vim.Moved(s.buf)
+		s.moveCursor(func() { s.halfPage(ev.Key() == tcell.KeyCtrlD) })
 		return false
 	case ok && s.Vim != nil:
 		w, _ := s.screen.Size()
@@ -274,11 +273,18 @@ func (s *Screen) typeKey(ev *tcell.EventKey) bool {
 	case ok && s.buf.Type(k):
 		return true
 	}
-	s.move(ev)
-	if s.Vim != nil {
+	s.moveCursor(func() { s.move(ev) })
+	return false
+}
+
+// moveCursor runs a move, and tells vim keys only when the cursor moved: a key or a wheel turn that leaves
+// it where it was keeps what . types.
+func (s *Screen) moveCursor(move func()) {
+	was := s.buf.Cursor()
+	move()
+	if s.Vim != nil && s.buf.Cursor() != was {
 		s.Vim.Moved(s.buf)
 	}
-	return false
 }
 
 // editorKey is the key as the editor takes it: a character, or the control character of a key it acts on.
@@ -379,12 +385,12 @@ func (s *Screen) mouse(ev *tcell.EventMouse) {
 	x, y := ev.Position()
 	switch b := ev.Buttons(); {
 	case b&tcell.WheelUp != 0:
-		s.scroll(-wheelRows)
+		s.moveCursor(func() { s.scroll(-wheelRows) })
 	case b&tcell.WheelDown != 0:
-		s.scroll(wheelRows)
+		s.moveCursor(func() { s.scroll(wheelRows) })
 	case b&tcell.Button1 != 0 && y < s.textHeight():
 		w, _ := s.screen.Size()
-		s.buf.MoveTo(w, s.top+y, x)
+		s.moveCursor(func() { s.buf.MoveTo(w, s.top+y, x) })
 		if s.Vim != nil {
 			s.Vim.Clicked(s.buf)
 		}
@@ -412,9 +418,6 @@ func (s *Screen) scroll(rows int) {
 		if s.buf.Cursor() == was {
 			break
 		}
-	}
-	if s.Vim != nil {
-		s.Vim.Moved(s.buf)
 	}
 }
 

@@ -18,8 +18,8 @@ Details the [README](../README.md) leaves out: what happens in less common cases
 
 ## Vim keys
 
-- `.` repeats an insert with the text typed in it. After an arrow key or a click in insert mode, it
-  repeats only the text typed after that
+- `.` repeats an insert with the text typed in it. After an arrow key or a click that moves the cursor in
+  insert mode, it repeats only the text typed after that
 - `.` after a change in visual mode takes as much text again: as many lines, and as many characters on
   one line
 - With nothing typed, `Enter` after `/` finds the last text searched again, and `Backspace` closes the
