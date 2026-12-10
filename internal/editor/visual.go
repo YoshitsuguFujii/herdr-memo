@@ -17,7 +17,6 @@ func (s Selection) Has(line, col int) bool {
 	return !before(at, s.From) && !before(s.To, at)
 }
 
-// Selected is the selection of visual mode; false in the other modes.
 func (v *Vim) Selected(b *Buffer) (Selection, bool) {
 	if v.mode != Visual && v.mode != VisualLine {
 		return Selection{}, false

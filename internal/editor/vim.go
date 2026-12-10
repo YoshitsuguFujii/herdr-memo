@@ -232,8 +232,7 @@ func (v *Vim) typed(key func(*Buffer)) {
 	}
 }
 
-// Paste inserts pasted text; in normal mode it is a step of its own for u. Into a search being typed, it goes
-// without its line breaks, tabs and other control characters.
+// Paste inserts pasted text; in normal mode it is a step of its own for u.
 func (v *Vim) Paste(b *Buffer, text string) {
 	v.pending = ""
 	if v.query != nil {

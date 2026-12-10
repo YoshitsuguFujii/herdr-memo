@@ -291,7 +291,7 @@ func TestYankAndPutUseOneRegister(t *testing.T) {
 	})
 }
 
-func TestYanksGoToTheClipboardButDeletesAndChangesDoNot(t *testing.T) {
+func TestOnlyYanksThatTakeTextGoToTheClipboard(t *testing.T) {
 	cases := map[string]struct {
 		text, keys string
 		copied     []string
@@ -650,7 +650,7 @@ func TestAnInsertGoingOnWhenTextIsReplacedFromOutsideTakesBackOnlyWhatIsTypedAft
 	}
 }
 
-func TestJMovesByScreenRowsOnItsOwnAndByLinesForAnOperator(t *testing.T) {
+func TestMovingDownGoesByScreenRowsOnItsOwnAndByLinesForAnOperator(t *testing.T) {
 	const width = 4
 	keys := func(text, keys string) *Buffer {
 		b, v := NewBuffer(text), NewVim()
@@ -667,7 +667,7 @@ func TestJMovesByScreenRowsOnItsOwnAndByLinesForAnOperator(t *testing.T) {
 	}
 }
 
-func TestTheColumnJAimsForLastsOnlyWhileTheCursorMovesUpAndDown(t *testing.T) {
+func TestTheColumnMovesDownAimForLastsOnlyWhileTheyFollowEachOther(t *testing.T) {
 	const digits = "0123456789\n0123456789\n0123456789"
 	checkVim(t, map[string]vimCase{
 		"j after j keeps aiming for the column": {"0123456789\nab\n0123456789", "8ljj", "0123456789\nab\n0123456789", Cursor{2, 8}},

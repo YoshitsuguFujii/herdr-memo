@@ -83,8 +83,7 @@ func (b *Buffer) move(mo motion, m *moving) bool {
 	return true
 }
 
-// findChar finds the nth arg in the line, in direction dir; till stops next to it. Found again with ;, a
-// till skips the one right next to the cursor, as in vim, or it would stay where it is.
+// A till found again with ; skips the one right next to the cursor, as in vim, or it would stay where it is.
 func findChar(dir int, till bool) func(m *moving) (Cursor, bool) {
 	return func(m *moving) (Cursor, bool) {
 		line := m.lines[m.cur.Line]

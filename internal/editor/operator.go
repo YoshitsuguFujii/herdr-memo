@@ -15,7 +15,6 @@ type span struct {
 
 func (s span) empty() bool { return !s.lines && s.from == s.to }
 
-// spanOf orders the two ends of a motion and widens them as its reach says.
 func (b *Buffer) spanOf(from, to Cursor, r reach) span {
 	if before(to, from) {
 		from, to = to, from

@@ -23,7 +23,6 @@ func (v *Vim) Prompt() (string, bool) {
 	return "/" + string(v.query.text), true
 }
 
-// queryKey types a key into the search. As in vim, Backspace with nothing typed ends the search.
 func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 	q := v.query
 	switch {
