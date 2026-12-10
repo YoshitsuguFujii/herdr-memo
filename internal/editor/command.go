@@ -14,6 +14,8 @@ type command struct {
 	op rune
 	// what is the motion or the action, or the operator again for whole lines (the second d of dd).
 	what string
+	// arg is the character typed after a key that takes one, such as f.
+	arg string
 }
 
 func (c command) times() int { return max(c.count, 1) }
@@ -77,9 +79,25 @@ func parseCommand(keys []rune) (command, parsed) {
 	return c.readMotion(keys)
 }
 
+// takesChar are the keys followed by a character to find.
+const takesChar = "fFtT"
+
 func (c *command) readMotion(keys []rune) (command, parsed) {
+	if len(keys) == 0 {
+		return *c, incomplete
+	}
+	if strings.ContainsRune(takesChar, keys[0]) {
+		switch {
+		case len(keys) == 1:
+			return *c, incomplete
+		case len(keys) > 2 || keys[1] < ' ' || keys[1] == 0x7f:
+			return *c, invalid
+		}
+		c.what, c.arg = string(keys[0]), string(keys[1])
+		return *c, complete
+	}
 	name := string(keys)
-	if _, ok := motions[name]; ok {
+	if _, ok := motions[name]; ok || name == ";" || name == "," {
 		c.what = name
 		return *c, complete
 	}
@@ -109,7 +127,20 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 		act(v, b, c)
 		return
 	}
-	m := &moving{Buffer: b, n: c.times(), count: c.count, op: c.op != 0, width: width}
+	m := &moving{Buffer: b, n: c.times(), count: c.count, op: c.op != 0, width: width, arg: c.arg}
+	switch c.what {
+	case "f", "F", "t", "T":
+		v.lastFind = c
+	case ";", ",":
+		if v.lastFind.what == "" {
+			return
+		}
+		what := v.lastFind.what
+		if c.what == "," {
+			what = reverseFind[what]
+		}
+		c.what, m.arg, m.again = what, v.lastFind.arg, true
+	}
 	if c.op == 0 {
 		b.move(motions[c.what], m)
 		return

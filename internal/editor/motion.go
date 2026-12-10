@@ -36,6 +36,9 @@ type moving struct {
 	// op is set for an operator's motion, which may go past the last character of a line.
 	op    bool
 	width int
+	// arg is the character f, F, t and T find; again is set when ; or , find it again.
+	arg   string
+	again bool
 }
 
 var motions = map[string]motion{
@@ -53,7 +56,13 @@ var motions = map[string]motion{
 	"e":  {reach: inclusive, to: endOfWord(false)},
 	"gg": {reach: linewise, to: lineNumbered(0)},
 	"G":  {reach: linewise, to: lineNumbered(-1)},
+	"f":  {reach: inclusive, to: findChar(1, false)},
+	"t":  {reach: inclusive, to: findChar(1, true)},
+	"F":  {reach: exclusive, to: findChar(-1, false)},
+	"T":  {reach: exclusive, to: findChar(-1, true)},
 }
+
+var reverseFind = map[string]string{"f": "F", "F": "f", "t": "T", "T": "t"}
 
 // move runs a motion on its own.
 func (b *Buffer) move(mo motion, m *moving) {
@@ -65,6 +74,31 @@ func (b *Buffer) move(mo motion, m *moving) {
 	b.cur, b.goalX = to, -1
 	if mo.vertical {
 		b.goalX = goalX
+	}
+}
+
+// findChar finds the nth arg in the line, in direction dir; till stops next to it. Found again with ;, a
+// till skips the one right next to the cursor, as in vim, or it would stay where it is.
+func findChar(dir int, till bool) func(m *moving) (Cursor, bool) {
+	return func(m *moving) (Cursor, bool) {
+		line := m.lines[m.cur.Line]
+		i := m.cur.Col
+		if till && m.again && m.n == 1 {
+			i += dir
+		}
+		for found := 0; found < m.n; {
+			i += dir
+			if i < 0 || i >= len(line) {
+				return m.cur, false
+			}
+			if line[i].Text == m.arg {
+				found++
+			}
+		}
+		if till {
+			i -= dir
+		}
+		return Cursor{Line: m.cur.Line, Col: i}, true
 	}
 }
 

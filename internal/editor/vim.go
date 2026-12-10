@@ -13,7 +13,9 @@ type Vim struct {
 	// pending is the start of a command typed so far, such as the d of dd.
 	pending string
 	reg     register
-	history []snapshot
+	// lastFind is the last f, F, t or T, which ; and , find again.
+	lastFind command
+	history  []snapshot
 	// change is the buffer before the change being typed, from the key that entered insert mode to Esc.
 	change *snapshot
 }

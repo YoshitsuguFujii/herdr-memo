@@ -121,6 +121,27 @@ func TestEachOperatorTakesTheTextAMotionMovesOver(t *testing.T) {
 	})
 }
 
+func TestFindingACharacterInTheLine(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"f goes to the character":                       {"a,b,c", "f,", "a,b,c", Cursor{0, 1}},
+		"2f goes to the second one":                     {"a,b,c", "2f,", "a,b,c", Cursor{0, 3}},
+		"t stops before the character":                  {"a,b,c", "lt,", "a,b,c", Cursor{0, 2}},
+		"F goes back to the character":                  {"a,b,c", "$F,", "a,b,c", Cursor{0, 3}},
+		"T stops after the character":                   {"a,b,c", "$T,", "a,b,c", Cursor{0, 4}},
+		"f finds a wide character":                      {"メモの中身", "fの", "メモの中身", Cursor{0, 2}},
+		"f that finds nothing stays":                    {"abc", "fz", "abc", Cursor{0, 0}},
+		"; finds the same character again":              {"a,b,c,d", "f,;", "a,b,c,d", Cursor{0, 3}},
+		", finds it again the other way":                {"a,b,c,d", "f,;,", "a,b,c,d", Cursor{0, 1}},
+		"; after t does not stay next to it":            {"a,b,c", "t,;", "a,b,c", Cursor{0, 2}},
+		"; with nothing found before does nothing":      {"a,b", ";", "a,b", Cursor{0, 0}},
+		"df deletes through the character":              {"f(a, b) x", "df)", " x", Cursor{0, 0}},
+		"dt deletes up to the character":                {"f(a, b) x", "f(ldt)", "f() x", Cursor{0, 2}},
+		"dF deletes back to the character":              {"f(a, b) x", "f)dF(", "f) x", Cursor{0, 1}},
+		"c; changes through the character found before": {"a.b.c", "f.0c;X\x1b", "Xb.c", Cursor{0, 0}},
+		"a key after f that is no character ends it":    {"a,b", "f\x03x", ",b", Cursor{0, 0}},
+	})
+}
+
 func TestKeysThatStandForAnOperatorWithAMotion(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		"X deletes the character before":         {"abc", "lX", "bc", Cursor{0, 0}},
