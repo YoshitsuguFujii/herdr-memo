@@ -10,6 +10,8 @@ const (
 	// Delete deletes the character after the cursor, as Ctrl+D does.
 	Delete rune = 0x04
 	CtrlR  rune = 0x12
+	// CtrlC goes to normal mode as Esc does, but never leaves the memo.
+	CtrlC rune = 0x03
 )
 
 // Type edits the text as a key typed without vim keys, or in insert mode, does. It reports whether the key

@@ -76,6 +76,22 @@ func TestWithVimKeysEscInTheMemoPaneTriesToLeaveItOnlyFromNormalMode(t *testing.
 	}
 }
 
+func TestWithVimKeysCtrlCGoesToNormalModeAndNeverClosesThePopup(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "iAB")
+	press(s, tcell.KeyCtrlC)
+	typeInto(s, "x")
+	press(s, tcell.KeyCtrlC)
+	if s.quitting {
+		t.Fatal("Ctrl+C closed the popup")
+	}
+	settle(s)
+	if got := onDisk(t, store, k); got != "Amemo" {
+		t.Fatalf("memo = %q, want the x to delete the B the cursor went back to", got)
+	}
+}
+
 func TestWithVimKeysAPopupThatCannotSaveStaysOpenUntilClosedAgain(t *testing.T) {
 	store, k := savedMemo(t, "a\n")
 	s, sim := openVimScreen(t, store, k, 80, 10)

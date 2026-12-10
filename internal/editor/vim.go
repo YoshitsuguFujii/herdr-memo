@@ -40,7 +40,11 @@ func (v *Vim) Mode() Mode { return v.mode }
 // Key runs a key, typed in any mode, and reports whether the text changed. Each command is one step for u
 // to take back; a command that enters insert mode takes the text typed until Esc into its step.
 func (v *Vim) Key(b *Buffer, k rune, width int) (changed bool) {
-	if v.mode == Insert {
+	switch {
+	case v.mode == Insert && k == CtrlC:
+		v.toNormal(b)
+		return false
+	case v.mode == Insert:
 		return b.Type(k)
 	}
 	return v.normal(b, k, width)
