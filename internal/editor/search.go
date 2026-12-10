@@ -38,33 +38,39 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 	case k >= ' ':
 		q.text = append(q.text, k)
 	}
-	v.showMatches()
 }
 
-// showMatches lights every match of the search being typed after /, or of the last search once the typing
-// is over: vim's incsearch and hlsearch.
-func (v *Vim) showMatches() {
-	if v.query == nil {
-		v.shown = v.search
-		return
+// litSearch is the search whose matches are lit in the text: the one being typed after /, or the last search
+// while it is lit, which is vim's incsearch and hlsearch. Its text is empty when nothing is lit.
+func (v *Vim) litSearch() search {
+	switch {
+	case v.query != nil:
+		return search{text: string(v.query.text)}
+	case !v.lit:
+		return search{}
 	}
-	v.shown = search{text: string(v.query.text)}
+	return v.search
 }
 
-// hideMatches puts the matches out, as every change to the text does: they would be drawn over text that
-// has moved.
-func (v *Vim) hideMatches() { v.shown = search{} }
+// lightOutIfChanged puts the matches out when the text has changed since before, as every change does: n, N
+// and * light them again.
+func (v *Vim) lightOutIfChanged(b *Buffer, before string) {
+	if b.String() != before {
+		v.lit = false
+	}
+}
 
 // Matched is which clusters of a line the lit search matches, nil when none does. The screen asks for the
 // lines it draws, so a memo of any length costs it no more than a screenful.
 func (v *Vim) Matched(b *Buffer, line int) []bool {
-	pattern := clusters(v.shown.text)
+	s := v.litSearch()
+	pattern := clusters(s.text)
 	if len(pattern) == 0 {
 		return nil
 	}
 	l := b.lines[line]
 	var out []bool
-	for _, col := range matchesIn(l, pattern, v.shown.whole) {
+	for _, col := range matchesIn(l, pattern, s.whole) {
 		if out == nil {
 			out = make([]bool, len(l))
 		}

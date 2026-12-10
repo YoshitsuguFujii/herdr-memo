@@ -637,6 +637,36 @@ func TestNLightsTheMatchesAgainAfterAChangePutThemOut(t *testing.T) {
 	}
 }
 
+func TestTakingAChangeBackAndMakingItAgainPutTheSearchMatchesOut(t *testing.T) {
+	b, v := NewBuffer("ab ab"), NewVim()
+	vimKeys(v, b, "/ab\rx")
+	for _, keys := range []string{"u", string(CtrlR)} {
+		vimKeys(v, b, "n")
+		if !litAnywhere(v, b) {
+			t.Fatalf("n before %q did not light the matches", keys)
+		}
+		vimKeys(v, b, keys)
+		if litAnywhere(v, b) {
+			t.Errorf("%q changed the text and left it lit %q", keys, lit(v, b))
+		}
+	}
+}
+
+func TestGivingUpASearchDoesNotLightTheMatchesAChangePutOut(t *testing.T) {
+	for name, keys := range map[string]string{
+		"Esc":                          "/\x1b",
+		"Ctrl+C":                       "/\x03",
+		"Backspace on an empty search": "/\x7f",
+	} {
+		b, v := NewBuffer("ab ab"), NewVim()
+		vimKeys(v, b, "/ab\rx")
+		vimKeys(v, b, keys)
+		if litAnywhere(v, b) {
+			t.Errorf("%s: lit %q, want the matches the change put out to stay out", name, lit(v, b))
+		}
+	}
+}
+
 func TestGvSelectsTheEndsOfTheLastVisualModeAgain(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		"gv selects the same characters":          {"abcdef", "lvll\x1bgvd", "aef", Cursor{0, 1}},

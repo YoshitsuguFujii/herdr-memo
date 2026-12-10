@@ -31,8 +31,9 @@ Details the [README](../README.md) leaves out: what happens in less common cases
 - `gv` takes up the last selection after every way out of visual mode, coming back into the memo
   included. An end left outside text that has changed since moves onto the last line, or onto the last
   character of its line
-- The search matches stay lit until the text changes, a change from outside and coming back into the
-  memo included; `n` or `N` lights them again. A match the selection covers is drawn reversed, not lit
+- The search matches stay lit until the text changes, a change from outside included. Coming back into
+  the memo puts them out as well, and `n` or `N` lights them again. A match the selection covers is drawn
+  reversed, not lit
 
 ## Keys in a popup
 

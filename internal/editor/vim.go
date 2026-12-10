@@ -37,8 +37,9 @@ type Vim struct {
 	// search is the last text searched for, which n and N find again.
 	search search
 	query  *query
-	// shown is the search whose matches are lit in the text.
-	shown search
+	// lit is whether the matches of search are lit in the text: n, N and * light them, and every change to
+	// the text puts them out.
+	lit bool
 	// anchor is where the selection of visual mode started; the cursor is its other end.
 	anchor Cursor
 	// lastVisual is the selection gv takes up again.
@@ -73,6 +74,7 @@ func (v *Vim) Mode() Mode { return v.mode }
 // insert mode takes the text typed until Esc into its step.
 func (v *Vim) Key(b *Buffer, k rune, width int) {
 	v.message = ""
+	before := b.String()
 	switch {
 	case v.query != nil:
 		v.queryKey(b, k, width)
@@ -83,12 +85,12 @@ func (v *Vim) Key(b *Buffer, k rune, width int) {
 		v.leaveVisual(b)
 	case v.mode == Insert:
 		if b.Type(k) {
-			v.hideMatches()
 			v.recordTyped(func(b *Buffer) { b.Type(k) })
 		}
 	default:
 		v.commandKey(b, k, width)
 	}
+	v.lightOutIfChanged(b, before)
 }
 
 func (v *Vim) commandKey(b *Buffer, r rune, width int) {
@@ -137,9 +139,6 @@ func (v *Vim) commandKey(b *Buffer, r rune, width int) {
 	if c.changes() && (changed || v.mode == Insert) {
 		v.last, v.recording = edit{cmd: c, region: took}, v.mode == Insert
 	}
-	if changed {
-		v.hideMatches()
-	}
 	if v.mode == Insert {
 		v.change = &before
 		return
@@ -158,7 +157,6 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 	switch {
 	case v.query != nil:
 		v.query = nil
-		v.showMatches()
 	case v.pending != "":
 		v.pending = ""
 	case v.mode == Insert:
@@ -174,7 +172,7 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 // Reset starts normal mode, for a memo the user has just come into.
 func (v *Vim) Reset(b *Buffer) {
 	v.pending, v.query = "", nil
-	v.hideMatches()
+	v.lit = false
 	if v.mode == Insert {
 		v.toNormal(b)
 	}
@@ -251,20 +249,20 @@ func (v *Vim) Paste(b *Buffer, text string) {
 				v.query.text = append(v.query.text, r)
 			}
 		}
-		v.showMatches()
 		return
 	}
-	v.hideMatches()
+	was := b.String()
 	if v.mode == Insert {
 		b.Insert(text)
 		v.recordTyped(func(b *Buffer) { b.Insert(text) })
-		return
+	} else {
+		v.leaveVisual(b)
+		before := snapshot{b.String(), b.cur}
+		b.Insert(text)
+		v.remember(before)
+		v.settle(b)
 	}
-	v.leaveVisual(b)
-	before := snapshot{b.String(), b.cur}
-	b.Insert(text)
-	v.remember(before)
-	v.settle(b)
+	v.lightOutIfChanged(b, was)
 }
 
 // Forget drops the steps u could take back, for text replaced from outside: taking them back would
@@ -272,7 +270,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 // end nor . types into that text what was typed before.
 func (v *Vim) Forget(b *Buffer) {
 	v.pending = ""
-	v.hideMatches()
+	v.lit = false
 	v.history, v.future = nil, nil
 	if v.recording {
 		v.last = edit{cmd: command{what: "i"}}
