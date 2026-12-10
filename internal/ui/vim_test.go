@@ -226,6 +226,19 @@ func TestUndoInTheMemoIsSaved(t *testing.T) {
 	}
 }
 
+func TestWithVimKeysAYankGoesToTheTerminalClipboard(t *testing.T) {
+	store, k := savedMemo(t, "first line\nsecond")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "yy")
+	if got := string(sim.GetClipboardData()); got != "first line" {
+		t.Fatalf("clipboard %q", got)
+	}
+	typeInto(s, "jdd")
+	if got := string(sim.GetClipboardData()); got != "first line" {
+		t.Fatalf("dd changed the clipboard to %q", got)
+	}
+}
+
 func TestCtrlRInTheMemoMakesAgainWhatUndoTookBackAndIsSaved(t *testing.T) {
 	store, k := savedMemo(t, "a\nb")
 	s, _ := openVimScreen(t, store, k, 40, 10)

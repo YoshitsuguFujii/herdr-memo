@@ -119,6 +119,8 @@ func (s *Screen) attach(screen tcell.Screen) error {
 	s.screen.EnablePaste()
 	if s.Vim != nil {
 		s.screen.EnableFocus()
+		// OSC 52, which the terminal passes to the system clipboard.
+		s.Vim.Copy = func(text string) { screen.SetClipboard([]byte(text)) }
 	}
 	return nil
 }

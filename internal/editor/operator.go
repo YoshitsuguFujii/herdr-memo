@@ -78,6 +78,9 @@ func (v *Vim) operate(b *Buffer, op rune, s span) {
 	switch op {
 	case 'y':
 		v.yank(b, s)
+		if v.Copy != nil {
+			v.Copy(v.reg.text)
+		}
 		if s.lines {
 			b.cur.Line = s.from.Line
 		} else {
