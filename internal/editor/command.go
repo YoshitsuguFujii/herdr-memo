@@ -48,11 +48,10 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	"/": func(v *Vim, _ *Buffer, c command) { v.query = &query{count: c.count} },
 	"v": func(v *Vim, b *Buffer, _ command) { v.visual(b, Visual) },
 	"V": func(v *Vim, b *Buffer, _ command) { v.visual(b, VisualLine) },
-	// u, Ctrl+R and . are run by normal, which keeps the steps they take back and make.
-	"u":           nil,
-	string(CtrlR): nil,
-	".":           nil,
 }
+
+// steps are the commands that take back a step, make it again, or make the last change again.
+var steps = []string{"u", string(CtrlR), "."}
 
 type parsed int
 
@@ -91,7 +90,7 @@ func parseCommand(keys []rune) (command, parsed) {
 	if keys[0] == 'r' {
 		return c.readChar(keys)
 	}
-	if _, ok := actions[string(keys)]; ok {
+	if _, ok := actions[string(keys)]; ok || slices.Contains(steps, string(keys)) {
 		c.what = string(keys)
 		return c, complete
 	}

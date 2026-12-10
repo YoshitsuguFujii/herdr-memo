@@ -55,19 +55,16 @@ func parseVisual(keys []rune) (command, parsed) {
 // runVisual runs a command in visual mode: a motion moves the end of the selection, and an operator acts
 // on the selection and goes back to normal mode.
 func (v *Vim) runVisual(b *Buffer, c command, width int) {
-	switch {
-	case c.what == "v" || c.what == "V":
-		v.visual(b, map[string]Mode{"v": Visual, "V": VisualLine}[c.what])
-	case c.op != 0:
-		sel, _ := v.Selected(b)
-		r := regionOf(sel)
-		v.mode = Normal
-		v.operateTimes(b, c, b.spanOfSelection(sel))
-		if c.op != 'y' {
-			v.last, v.recording = edit{cmd: c, region: &r}, v.mode == Insert
-		}
-	default:
+	if c.op == 0 {
 		v.run(b, c, width)
+		return
+	}
+	sel, _ := v.Selected(b)
+	r := regionOf(sel)
+	v.mode = Normal
+	v.operateTimes(b, c, b.spanOfSelection(sel))
+	if c.op != 'y' {
+		v.last, v.recording = edit{cmd: c, region: &r}, v.mode == Insert
 	}
 }
 
