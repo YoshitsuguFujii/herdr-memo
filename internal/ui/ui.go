@@ -167,7 +167,9 @@ func (s *Screen) handle(ev tcell.Event) {
 		// Herdr also reports a focus when the terminal window itself comes back, which starts normal mode
 		// as well.
 		if ev.Focused && s.Vim != nil {
+			before := s.buf.String()
 			s.Vim.Reset(s.buf)
+			s.saveIfChanged(before)
 		}
 	case *tcell.EventMouse:
 		if !s.pasting {
@@ -231,6 +233,7 @@ func withoutAlt(ev *tcell.EventKey) *tcell.EventKey {
 // editKey reports whether the key left the memo. A key after the Esc that leaves the memo has no pane to
 // go to, and is dropped.
 func (s *Screen) editKey(ev *tcell.EventKey) bool {
+	defer s.saveIfChanged(s.buf.String())
 	if s.escTyped(ev) {
 		if s.escape() {
 			return true
@@ -240,11 +243,15 @@ func (s *Screen) editKey(ev *tcell.EventKey) bool {
 	if ev.Key() == tcell.KeyEscape {
 		return s.escape()
 	}
-	if s.typeKey(ev) {
-		s.closeAgain = false
-		s.saver.Save(s.buf.String())
-	}
+	s.typeKey(ev)
 	return false
+}
+
+func (s *Screen) saveIfChanged(before string) {
+	if text := s.buf.String(); text != before {
+		s.closeAgain = false
+		s.saver.Save(text)
+	}
 }
 
 func (s *Screen) escape() (left bool) {
@@ -254,28 +261,24 @@ func (s *Screen) escape() (left bool) {
 	return s.finishEditing()
 }
 
-// typeKey reports whether the key changed the text.
-func (s *Screen) typeKey(ev *tcell.EventKey) bool {
+func (s *Screen) typeKey(ev *tcell.EventKey) {
 	k, ok := editorKey(ev)
 	_, prompting := s.prompt()
 	switch {
 	case prompting && !ok:
-		return false
 	case s.Vim != nil && !prompting && s.Vim.Mode() != editor.Insert && (ev.Key() == tcell.KeyCtrlD || ev.Key() == tcell.KeyCtrlU):
 		s.moveCursor(func() { s.halfPage(ev.Key() == tcell.KeyCtrlD) })
-		return false
 	case ok && s.Vim != nil:
 		w, _ := s.screen.Size()
-		changed := s.Vim.Key(s.buf, k, w)
+		s.Vim.Key(s.buf, k, w)
 		if m := s.Vim.Message(); m != "" {
 			s.notice = m
 		}
-		return changed
-	case ok && s.buf.Type(k):
-		return true
+	case ok:
+		s.buf.Type(k)
+	default:
+		s.moveCursor(func() { s.move(ev) })
 	}
-	s.moveCursor(func() { s.move(ev) })
-	return false
 }
 
 // moveCursor runs a move, and tells vim keys only when the cursor moved: a key or a wheel turn that leaves
@@ -326,14 +329,14 @@ func (s *Screen) tick(now time.Time) {
 func (s *Screen) endPaste() {
 	s.pasting = false
 	if s.pasted.Len() > 0 {
+		before := s.buf.String()
 		text := strings.ReplaceAll(strings.ReplaceAll(s.pasted.String(), "\r\n", "\n"), "\r", "\n")
 		if s.Vim != nil {
 			s.Vim.Paste(s.buf, text)
 		} else {
 			s.buf.Insert(text)
 		}
-		s.closeAgain = false
-		s.saver.Save(s.buf.String())
+		s.saveIfChanged(before)
 	}
 	s.pasted.Reset()
 }

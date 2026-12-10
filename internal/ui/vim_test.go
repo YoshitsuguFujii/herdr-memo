@@ -124,6 +124,29 @@ func TestComingIntoTheMemoStartsNormalMode(t *testing.T) {
 	}
 }
 
+func TestWhatAnInsertWithACountTypesAgainIsSavedHoweverTheInsertEnds(t *testing.T) {
+	cases := map[string]func(s *Screen){
+		"Esc":    func(s *Screen) { press(s, tcell.KeyEscape) },
+		"Ctrl+C": func(s *Screen) { press(s, tcell.KeyCtrlC) },
+		"coming into the memo": func(s *Screen) {
+			s.handle(tcell.NewEventFocus(false))
+			s.handle(tcell.NewEventFocus(true))
+		},
+	}
+	for name, end := range cases {
+		t.Run(name, func(t *testing.T) {
+			store, k := savedMemo(t, "memo")
+			s, _ := openVimScreen(t, store, k, 40, 10)
+			typeInto(s, "3ifoo")
+			end(s)
+			settle(s)
+			if got := onDisk(t, store, k); got != "foofoofoomemo" {
+				t.Fatalf("memo = %q", got)
+			}
+		})
+	}
+}
+
 func TestTheBottomRowShowsInsertModeBeforeTheWarningAndIsEmptyInNormalMode(t *testing.T) {
 	store, k := savedMemo(t, "1\n2\n3\n4\n5")
 	s, sim := openVimScreen(t, store, k, 60, 5)
