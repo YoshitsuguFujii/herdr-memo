@@ -10,8 +10,9 @@ import (
 
 var (
 	plain = tcell.StyleDefault
-	// The palette's blue, so the terminal's theme picks the shade.
-	heading = tcell.StyleDefault.Bold(true).Foreground(tcell.ColorBlue)
+	// The palette's blue, so the terminal's theme picks the shade. Not the bright blue beside it: themes
+	// often draw that one in the body text's color, which leaves headings looking plain.
+	heading = tcell.StyleDefault.Bold(true).Foreground(tcell.ColorNavy)
 	label   = tcell.StyleDefault.Bold(true)
 	done    = tcell.StyleDefault.Dim(true)
 	warning = tcell.StyleDefault.Reverse(true)

@@ -260,13 +260,13 @@ func TestPastedTextLandsAtTheCursorWithItsTabsAndLineBreaks(t *testing.T) {
 	}
 }
 
-func TestHeadingsAreBoldInThePalettesBlueAndCheckedItemsDimAtAnyIndent(t *testing.T) {
+func TestHeadingsAreBoldInTheThemesBlueAndCheckedItemsDimAtAnyIndent(t *testing.T) {
 	text := "# Next\n  ## sub\n- [x] done\n    - [X] done deeper\n        - [x] done deepest\n- [ ] open\nnot # a heading"
 	store, k := savedMemo(t, text)
 	s, sim := openScreen(t, store, k, 40, 10)
 	s.draw()
 	cells, w, _ := sim.GetContents()
-	blueBold := tcell.StyleDefault.Foreground(tcell.ColorBlue).Bold(true)
+	blueBold := tcell.StyleDefault.Foreground(tcell.PaletteColor(4)).Bold(true)
 	dim := tcell.StyleDefault.Dim(true)
 	want := []tcell.Style{blueBold, blueBold, dim, dim, dim, tcell.StyleDefault, tcell.StyleDefault}
 	for y, style := range want {
