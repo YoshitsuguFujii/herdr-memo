@@ -40,8 +40,9 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	"r": func(_ *Vim, b *Buffer, c command) { b.replace(c.times(), c.arg) },
 	"~": func(_ *Vim, b *Buffer, c command) { b.toggleCase(c.times()) },
 	"J": func(_ *Vim, b *Buffer, c command) { b.join(max(c.count, 2)) },
-	// u is run by Normal, which keeps the steps it takes back.
-	"u": nil,
+	// u and Ctrl+R are run by normal, which keeps the steps they take back and make again.
+	"u":           nil,
+	string(CtrlR): nil,
 }
 
 type parsed int

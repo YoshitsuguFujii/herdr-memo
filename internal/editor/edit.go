@@ -4,11 +4,12 @@ import "strings"
 
 // Keys the editor takes besides characters, as the control characters a terminal sends for them.
 const (
-	Enter     = '\r'
-	Tab       = '\t'
-	Backspace = 0x7f
+	Enter     rune = '\r'
+	Tab       rune = '\t'
+	Backspace rune = 0x7f
 	// Delete deletes the character after the cursor, as Ctrl+D does.
-	Delete = 0x04
+	Delete rune = 0x04
+	CtrlR  rune = 0x12
 )
 
 // Type edits the text as a key typed without vim keys, or in insert mode, does. It reports whether the key

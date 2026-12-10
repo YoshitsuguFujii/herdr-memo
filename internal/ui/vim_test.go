@@ -154,6 +154,17 @@ func TestUndoInTheMemoIsSaved(t *testing.T) {
 	}
 }
 
+func TestCtrlRInTheMemoMakesAgainWhatUndoTookBackAndIsSaved(t *testing.T) {
+	store, k := savedMemo(t, "a\nb")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "ddu")
+	press(s, tcell.KeyCtrlR)
+	settle(s)
+	if got := onDisk(t, store, k); got != "b" {
+		t.Fatalf("after Ctrl+R: %q", got)
+	}
+}
+
 func TestAChangeFromOutsideCannotBeTakenBackWithUndo(t *testing.T) {
 	store, k := savedMemo(t, "ab")
 	s, _ := openVimScreen(t, store, k, 40, 10)

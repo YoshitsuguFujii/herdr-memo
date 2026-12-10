@@ -237,6 +237,18 @@ func TestUndoTakesBackOneCommandOrOneInsertAtATime(t *testing.T) {
 	})
 }
 
+func TestCtrlRMakesAgainWhatUndoTookBack(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"Ctrl+R makes the step again":                          {"abc", "xu\x12", "bc", Cursor{0, 0}},
+		"Ctrl+R goes where the change started":                 {"a\nb\nc", "jddggu\x12", "a\nc", Cursor{1, 0}},
+		"a count takes that many steps":                        {"abcd", "xxxuuu2\x12", "cd", Cursor{0, 0}},
+		"an insert is one step":                                {"a", "AXY\x1bu\x12", "aXY", Cursor{0, 0}},
+		"Ctrl+R with nothing taken back does nothing":          {"abc", "x\x12", "bc", Cursor{0, 0}},
+		"a new change leaves nothing for Ctrl+R":               {"abc", "xux\x12", "bc", Cursor{0, 0}},
+		"Ctrl+R after it brought back everything does nothing": {"abc", "xu\x12\x12", "bc", Cursor{0, 0}},
+	})
+}
+
 func TestEscLeavesTheMemoOnlyFromNormalModeWithNoCommandHalfTyped(t *testing.T) {
 	cases := map[string]struct {
 		keys  string

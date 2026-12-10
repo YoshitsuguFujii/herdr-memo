@@ -277,6 +277,8 @@ func editorKey(ev *tcell.EventKey) (rune, bool) {
 		return editor.Backspace, true
 	case tcell.KeyDelete, tcell.KeyCtrlD:
 		return editor.Delete, true
+	case tcell.KeyCtrlR:
+		return editor.CtrlR, true
 	}
 	return 0, false
 }

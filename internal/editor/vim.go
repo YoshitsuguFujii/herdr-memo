@@ -16,6 +16,8 @@ type Vim struct {
 	// lastFind is the last f, F, t or T, which ; and , find again.
 	lastFind command
 	history  []snapshot
+	// future are the steps u took back, for Ctrl+R to make again; the last is the next.
+	future []snapshot
 	// change is the buffer before the change being typed, from the key that entered insert mode to Esc.
 	change *snapshot
 }
@@ -55,7 +57,9 @@ func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 	case p == invalid:
 		return false
 	case c.what == "u":
-		return v.undo(b, c.times())
+		return v.travel(b, &v.history, &v.future, c.times())
+	case c.what == string(CtrlR):
+		return v.travel(b, &v.future, &v.history, c.times())
 	}
 	before := snapshot{b.String(), b.cur}
 	v.run(b, c, width)
@@ -66,7 +70,7 @@ func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 	}
 	v.settle(b)
 	if changed {
-		v.history = append(v.history, before)
+		v.remember(before)
 	}
 	return changed
 }
@@ -93,7 +97,7 @@ func (v *Vim) Reset(b *Buffer) {
 
 func (v *Vim) toNormal(b *Buffer) {
 	if v.change != nil && b.String() != v.change.text {
-		v.history = append(v.history, *v.change)
+		v.remember(*v.change)
 	}
 	v.change = nil
 	v.mode = Normal
@@ -110,7 +114,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	}
 	before := snapshot{b.String(), b.cur}
 	b.Insert(text)
-	v.history = append(v.history, before)
+	v.remember(before)
 	v.settle(b)
 }
 
@@ -118,7 +122,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 // throw away the change made elsewhere.
 func (v *Vim) Forget(b *Buffer) {
 	v.pending = ""
-	v.history = nil
+	v.history, v.future = nil, nil
 	if v.change != nil {
 		v.change = &snapshot{b.String(), b.cur}
 	}
@@ -142,14 +146,25 @@ func (v *Vim) settle(b *Buffer) {
 	}
 }
 
-func (v *Vim) undo(b *Buffer, n int) bool {
-	if len(v.history) == 0 {
+// remember keeps the text before a change as a step for u; a new change leaves nothing for Ctrl+R.
+func (v *Vim) remember(before snapshot) {
+	v.history = append(v.history, before)
+	v.future = nil
+}
+
+// travel takes n steps back for u, from history into future, or forward again for Ctrl+R, from future into
+// history. The cursor goes where the change it takes back or makes again started.
+func (v *Vim) travel(b *Buffer, from, to *[]snapshot, n int) bool {
+	if len(*from) == 0 {
 		return false
 	}
-	last := v.history[max(len(v.history)-n, 0)]
-	v.history = v.history[:max(len(v.history)-n, 0)]
-	b.SetText(last.text)
-	b.cur = last.cur
+	for ; n > 0 && len(*from) > 0; n-- {
+		step := (*from)[len(*from)-1]
+		*from = (*from)[:len(*from)-1]
+		*to = append(*to, snapshot{b.String(), step.cur})
+		b.SetText(step.text)
+		b.cur = step.cur
+	}
 	b.clampCursor()
 	v.settle(b)
 	return true
