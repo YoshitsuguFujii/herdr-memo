@@ -15,7 +15,7 @@ const (
 	VisualLine
 )
 
-// Vim is the state vim keys keep beside the buffer. Its one register lives only in the memo.
+// Vim is the state vim keys keep beside the buffer. Its one register is never read back from the clipboard.
 type Vim struct {
 	// Copy, when set, gets the text of every yank that takes some, for the system clipboard; text deleted or
 	// changed is not copied.

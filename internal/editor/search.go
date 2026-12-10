@@ -63,7 +63,6 @@ func find(m *moving, forward bool) (Cursor, bool) {
 	return m.found[((upTo-m.n)%count+count)%count], true
 }
 
-// matches are the places the search text starts, in the order of the text.
 func (b *Buffer) matches(s search) []Cursor {
 	pattern := clusters(s.text)
 	var out []Cursor

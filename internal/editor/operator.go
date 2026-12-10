@@ -170,7 +170,6 @@ func (v *Vim) put(b *Buffer, after bool, n int) {
 	}
 }
 
-// replace puts text in place of the n clusters from the cursor.
 func (b *Buffer) replace(n int, text string) {
 	line := b.lines[b.cur.Line]
 	if b.cur.Col+n > len(line) {

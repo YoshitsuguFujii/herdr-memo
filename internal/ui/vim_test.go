@@ -338,7 +338,7 @@ func TestWithVimKeysCtrlDAndCtrlUScrollHalfAScreenWithTheCursor(t *testing.T) {
 	}
 }
 
-func TestWithVimKeysCtrlDInInsertModeStillDeletes(t *testing.T) {
+func TestWithVimKeysCtrlDInInsertModeDeletes(t *testing.T) {
 	store, k := savedMemo(t, "abc")
 	s, _ := openVimScreen(t, store, k, 40, 10)
 	typeInto(s, "i")
