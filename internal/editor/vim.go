@@ -154,7 +154,7 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 	case v.mode == Insert:
 		v.toNormal(b)
 	case v.mode != Normal:
-		v.mode = Normal
+		v.endVisual()
 	default:
 		return true
 	}
@@ -289,7 +289,7 @@ func (v *Vim) Clicked(b *Buffer) { v.leaveVisual(b) }
 
 func (v *Vim) leaveVisual(b *Buffer) {
 	if v.mode == Visual || v.mode == VisualLine {
-		v.mode = Normal
+		v.endVisual()
 		v.settle(b)
 	}
 }

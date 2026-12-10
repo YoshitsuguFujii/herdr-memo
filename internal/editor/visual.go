@@ -74,7 +74,7 @@ func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 	r := regionOf(sel)
-	v.mode = Normal
+	v.endVisual()
 	v.operateOnSpan(b, c, b.spanOfSelection(sel, c.op))
 	return &r
 }
@@ -85,11 +85,14 @@ func (v *Vim) toggleVisual(b *Buffer, m Mode) {
 		v.anchor = b.cur
 		v.mode = m
 	case m:
-		v.mode = Normal
+		v.endVisual()
 	default:
 		v.mode = m
 	}
 }
+
+// endVisual is the one way out of a visual mode.
+func (v *Vim) endVisual() { v.mode = Normal }
 
 func (v *Vim) operateOnSpan(b *Buffer, c command, s span) {
 	if c.op == '>' || c.op == '<' {
