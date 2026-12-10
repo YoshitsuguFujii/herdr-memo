@@ -38,6 +38,7 @@ type Server struct {
 	splits     []herdr.Split
 	focused    string
 	popups     []herdr.PaneOpen
+	notices    []herdr.Notification
 	ratios     []float64
 	fail       map[string]string
 	silent     map[string]bool
@@ -163,6 +164,13 @@ func (s *Server) Popups() []herdr.PaneOpen {
 	return append([]herdr.PaneOpen(nil), s.popups...)
 }
 
+// Notifications are the notifications Herdr was asked to show.
+func (s *Server) Notifications() []herdr.Notification {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]herdr.Notification(nil), s.notices...)
+}
+
 func (s *Server) Ratios() []float64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -214,6 +222,13 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 	defer s.mu.Unlock()
 	if code := s.fail[method]; code != "" {
 		return nil, code
+	}
+	if method == "notification.show" {
+		var n herdr.Notification
+		if err := json.Unmarshal(raw, &n); err != nil {
+			return nil, "invalid_request"
+		}
+		s.notices = append(s.notices, n)
 	}
 	if result := s.results[method]; result != nil {
 		return result, ""
@@ -301,6 +316,8 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 			s.focused = left
 		}
 		return map[string]any{"type": "ok"}, ""
+	case "notification.show":
+		return map[string]any{"type": "notification_show", "shown": true, "reason": "shown"}, ""
 	case "tab.list":
 		tabs := []map[string]string{}
 		for _, t := range s.tabs {

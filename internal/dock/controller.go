@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 
@@ -19,6 +20,8 @@ func ActionID(cmd Command) string { return PluginID + "." + string(cmd) }
 type Controller struct {
 	Client herdr.Client
 	Store  memo.Store
+	// Log is where Herdr keeps the plugin's log.
+	Log io.Writer
 }
 
 // Commands run one at a time: a held key fires toggles faster than they finish, and two toggles
@@ -72,6 +75,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 			return err
 		}
 		if last {
+			c.tellOnlyMemoLeft()
 			return errors.New("not closing the memo pane: it is the last pane in the tab, and the tab and its memo would close with it")
 		}
 	}
@@ -254,6 +258,25 @@ const (
 	// popupChrome is the columns a popup spends on its border and scrollbar.
 	popupChrome = 3
 )
+
+var onlyMemoLeft = herdr.Notification{
+	Title:    "Only the memo is left in this tab",
+	Body:     "Split a pane to keep working here, or close the tab. Closing the tab deletes the memo too.",
+	Position: "bottom-right",
+	Sound:    "none",
+}
+
+// A notification Herdr did not show is not an error: Herdr shows none while the user has notifications
+// off, while another one is up, or when one came just before.
+func (c Controller) tellOnlyMemoLeft() {
+	shown, reason, err := c.Client.ShowNotification(onlyMemoLeft)
+	switch {
+	case err != nil:
+		fmt.Fprintf(c.Log, "herdr-memo: could not tell that only the memo is left in the tab: %v\n", err)
+	case !shown:
+		fmt.Fprintf(c.Log, "herdr-memo: Herdr did not show that only the memo is left in the tab: %s\n", reason)
+	}
+}
 
 // Herdr closes a tab with its last pane, and the memo of a closed tab is forgotten.
 func (c Controller) lastPaneOfTab(k memo.Key, memoPane string) (bool, error) {

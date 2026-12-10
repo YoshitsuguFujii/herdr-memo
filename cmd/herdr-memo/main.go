@@ -199,7 +199,7 @@ func (a *app) key(tab string) (memo.Key, error) {
 }
 
 func (a *app) controller() dock.Controller {
-	return dock.Controller{Client: a.client, Store: a.store}
+	return dock.Controller{Client: a.client, Store: a.store, Log: a.stderr}
 }
 
 func (a *app) callerPane(tab string) string {

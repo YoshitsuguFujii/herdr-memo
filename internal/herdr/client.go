@@ -277,6 +277,23 @@ func (c Client) FocusDirection(paneID, direction string) error {
 	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
 }
 
+type Notification struct {
+	Title    string `json:"title"`
+	Body     string `json:"body,omitempty"`
+	Position string `json:"position,omitempty"`
+	Sound    string `json:"sound,omitempty"`
+}
+
+// ShowNotification reports whether Herdr showed the notification, and why not when it did not.
+func (c Client) ShowNotification(n Notification) (shown bool, reason string, err error) {
+	var r struct {
+		Shown  bool   `json:"shown"`
+		Reason string `json:"reason"`
+	}
+	err = c.call("notification.show", n, &r)
+	return r.Shown, r.Reason, err
+}
+
 // Passed on, an incomplete list would make a caller delete the memos of the tabs it leaves out. A Herdr
 // started by a client has a tab before plugins run, so no tabs is not taken for every tab closed.
 func (c Client) TabIDs() ([]string, error) {

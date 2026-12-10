@@ -2,6 +2,7 @@ package dock
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,7 +35,7 @@ func tabWith(t *testing.T, width int, b before) (*herdrtest.Server, Controller, 
 	srv.SetTabs(tab)
 	srv.AddPane(herdrtest.Pane{ID: userPane, Tab: tab, Rect: herdr.Rect{Width: width, Height: 40}})
 	srv.Focus(userPane)
-	c := Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}}
+	c := Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
 	k, err := memo.KeyFor("default", tab)
 	if err != nil {
 		t.Fatal(err)
@@ -291,7 +292,7 @@ func tabWithPanes(t *testing.T, users []herdrtest.Pane, returnPane string) (*her
 	for _, p := range users {
 		srv.AddPane(p)
 	}
-	c := Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}}
+	c := Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
 	k, err := memo.KeyFor("default", tab)
 	if err != nil {
 		t.Fatal(err)
@@ -350,6 +351,36 @@ func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 			}
 			if got := ctl.Store.LoadState(k); got != (memo.TabState{PaneID: oldMemo, ReturnPane: userPane}) {
 				t.Errorf("state %+v changed", got)
+			}
+			if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
+				t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+			}
+		})
+	}
+}
+
+func TestANotificationHerdrDoesNotShowGoesToTheLogAndTheMemoPaneStillStays(t *testing.T) {
+	answers := map[string]func(*herdrtest.Server){
+		"rate limited": func(srv *herdrtest.Server) {
+			srv.Answer("notification.show", `{"type":"notification_show","shown":false,"reason":"rate_limited"}`)
+		},
+		"refused": func(srv *herdrtest.Server) { srv.Fail("notification.show", "unknown_method") },
+	}
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			srv, ctl, k := tabOfOnly(t, memoOpen)
+			answer(srv)
+			var log strings.Builder
+			ctl.Log = &log
+			err := ctl.Run(Hide, k, oldMemo)
+			if err == nil || !strings.Contains(err.Error(), "last pane in the tab") || strings.Contains(err.Error(), "notification") {
+				t.Errorf("error %v, want only the one saying the memo pane is the last pane in the tab", err)
+			}
+			if !strings.Contains(log.String(), "only the memo is left") {
+				t.Errorf("log %q does not say the notification was not shown", log.String())
+			}
+			if got := observe(t, srv, ctl, k); got.memoPanes != 1 {
+				t.Errorf("got %+v, want %s left open", got, oldMemo)
 			}
 		})
 	}

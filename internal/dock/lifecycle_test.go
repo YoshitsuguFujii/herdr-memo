@@ -2,6 +2,7 @@ package dock
 
 import (
 	"bufio"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -48,7 +49,7 @@ func fakeHerdr(t *testing.T, reply string) string {
 
 func controllerWithMemos(t *testing.T, socket string, tabs ...string) Controller {
 	t.Helper()
-	c := Controller{Client: herdr.Client{SocketPath: socket, Timeout: 200 * time.Millisecond}, Store: memo.Store{Root: t.TempDir()}}
+	c := Controller{Client: herdr.Client{SocketPath: socket, Timeout: 200 * time.Millisecond}, Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
 	for _, tab := range tabs {
 		k, _ := memo.KeyFor("default", tab)
 		if err := c.Store.Save(k, "memo of "+tab); err != nil {
