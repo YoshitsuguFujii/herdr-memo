@@ -180,7 +180,6 @@ func (b *Buffer) replace(n int, text string) {
 	b.toCol(end - 1)
 }
 
-// toggleCase switches upper and lower case in the n clusters from the cursor, and moves past them.
 func (b *Buffer) toggleCase(n int) {
 	line := b.lines[b.cur.Line]
 	end := min(b.cur.Col+n, len(line))

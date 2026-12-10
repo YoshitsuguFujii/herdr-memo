@@ -249,7 +249,7 @@ func TestUndoInTheMemoIsSaved(t *testing.T) {
 	}
 }
 
-func TestWithVimKeysAYankGoesToTheTerminalClipboard(t *testing.T) {
+func TestWithVimKeysAYankGoesToTheTerminalClipboardAndADeleteDoesNot(t *testing.T) {
 	store, k := savedMemo(t, "first line\nsecond")
 	s, sim := openVimScreen(t, store, k, 40, 10)
 	typeInto(s, "yy")
