@@ -251,6 +251,10 @@ func (s *Screen) escape() (left bool) {
 func (s *Screen) typeKey(ev *tcell.EventKey) bool {
 	k, ok := editorKey(ev)
 	switch {
+	case s.Vim != nil && s.Vim.Mode() != editor.Insert && (ev.Key() == tcell.KeyCtrlD || ev.Key() == tcell.KeyCtrlU):
+		s.halfPage(ev.Key() == tcell.KeyCtrlD)
+		s.Vim.Moved(s.buf)
+		return false
 	case ok && s.Vim != nil:
 		w, _ := s.screen.Size()
 		return s.Vim.Key(s.buf, k, w)
@@ -350,6 +354,21 @@ func (s *Screen) move(ev *tcell.EventKey) {
 		for i := 0; i < h-1; i++ {
 			s.buf.Down(w)
 		}
+	}
+}
+
+// halfPage scrolls the text half a screen, down or up, and moves the cursor as many rows, as vim's Ctrl+D
+// and Ctrl+U do.
+func (s *Screen) halfPage(down bool) {
+	w, _ := s.screen.Size()
+	n := max(s.textHeight()/2, 1)
+	step, by := s.buf.Up, -n
+	if down {
+		step, by = s.buf.Down, n
+	}
+	s.top = min(max(s.top+by, 0), max(len(s.buf.Rows(w))-s.textHeight(), 0))
+	for range n {
+		step(w)
 	}
 }
 

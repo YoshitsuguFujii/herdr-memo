@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -215,6 +216,44 @@ func TestInNormalModeKeysThatChangeTextWithoutVimDoNothing(t *testing.T) {
 	press(s, tcell.KeyEnter, tcell.KeyTab, tcell.KeyBackspace2, tcell.KeyCtrlD)
 	settle(s)
 	if got := onDisk(t, store, k); got != "abc" {
+		t.Fatalf("memo = %q", got)
+	}
+}
+
+func TestWithVimKeysCtrlDAndCtrlUScrollHalfAScreenWithTheCursor(t *testing.T) {
+	var lines []string
+	for i := 1; i <= 30; i++ {
+		lines = append(lines, fmt.Sprint(i))
+	}
+	store, k := savedMemo(t, strings.Join(lines, "\n"))
+	s, sim := openVimScreen(t, store, k, 40, 11)
+	press(s, tcell.KeyCtrlD)
+	s.draw()
+	if top, cursor := row(sim, 0), s.buf.Cursor().Line; top != "6" || cursor != 5 {
+		t.Fatalf("after Ctrl+D the top row is %q and the cursor on line %d, want 6 and 5", top, cursor)
+	}
+	press(s, tcell.KeyCtrlD, tcell.KeyCtrlD, tcell.KeyCtrlD, tcell.KeyCtrlD, tcell.KeyCtrlD)
+	s.draw()
+	if top, cursor := row(sim, 0), s.buf.Cursor().Line; top != "21" || cursor != 29 {
+		t.Fatalf("at the end the top row is %q and the cursor on line %d, want 21 and 29", top, cursor)
+	}
+	press(s, tcell.KeyCtrlU)
+	s.draw()
+	if top, cursor := row(sim, 0), s.buf.Cursor().Line; top != "16" || cursor != 24 {
+		t.Fatalf("after Ctrl+U the top row is %q and the cursor on line %d, want 16 and 24", top, cursor)
+	}
+	if got := onDisk(t, store, k); got != strings.Join(lines, "\n") {
+		t.Fatalf("scrolling changed the memo: %q", got)
+	}
+}
+
+func TestWithVimKeysCtrlDInInsertModeStillDeletes(t *testing.T) {
+	store, k := savedMemo(t, "abc")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "i")
+	press(s, tcell.KeyCtrlD)
+	settle(s)
+	if got := onDisk(t, store, k); got != "bc" {
 		t.Fatalf("memo = %q", got)
 	}
 }
