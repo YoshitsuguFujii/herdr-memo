@@ -265,20 +265,22 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	v.lightOutIfChanged(b, was)
 }
 
-// Forget drops the steps u could take back, for text replaced from outside: taking them back would
-// throw away the change made elsewhere. An insert under way goes on as one without a count, so neither its
-// end nor . types into that text what was typed before.
-func (v *Vim) Forget(b *Buffer) {
+// Replaced puts in text that comes from outside and drops the steps u could take back: taking them back
+// would throw away the change made elsewhere. An insert under way goes on as one without a count, so neither
+// its end nor . types into that text what was typed before. Visual mode is left on the selection it has, so
+// gv takes up ends from the text as it was, brought inside the new text.
+func (v *Vim) Replaced(b *Buffer, text string) {
 	v.pending = ""
 	v.lit = false
 	v.history, v.future = nil, nil
 	if v.recording {
 		v.last = edit{cmd: command{what: "i"}}
 	}
+	v.leaveVisual(b)
+	b.SetText(text)
 	if v.change != nil {
 		v.change = &snapshot{b.String(), b.cur}
 	}
-	v.leaveVisual(b)
 	if v.mode == Normal {
 		v.settle(b)
 	}

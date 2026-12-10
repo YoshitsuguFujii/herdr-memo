@@ -390,10 +390,11 @@ func (s *Screen) mouse(ev *tcell.EventMouse) {
 		s.moveCursor(func() { s.scroll(wheelRows) })
 	case b&tcell.Button1 != 0 && y < s.textHeight():
 		w, _ := s.screen.Size()
-		s.moveCursor(func() { s.buf.MoveTo(w, s.top+y, x) })
+		// Visual mode is left before the cursor moves, so gv takes up the selection the click ended.
 		if s.Vim != nil {
 			s.Vim.Clicked(s.buf)
 		}
+		s.moveCursor(func() { s.buf.MoveTo(w, s.top+y, x) })
 	}
 }
 
@@ -459,10 +460,11 @@ func (s *Screen) sync() {
 	if *u.to == u.from {
 		return
 	}
-	s.buf.SetText(*u.to)
 	if s.Vim != nil {
-		s.Vim.Forget(s.buf)
+		s.Vim.Replaced(s.buf, *u.to)
+		return
 	}
+	s.buf.SetText(*u.to)
 }
 
 func (s *Screen) saveBeforeExit() error {

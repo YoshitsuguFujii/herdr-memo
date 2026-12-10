@@ -601,7 +601,7 @@ func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
 		"typing in insert mode":          func(v *Vim, b *Buffer) { vimKeys(v, b, "iZ") },
 		"a change that starts an insert": func(v *Vim, b *Buffer) { vimKeys(v, b, "cwZ") },
 		"a paste":                        func(v *Vim, b *Buffer) { v.Paste(b, "Z") },
-		"text replaced from outside":     func(v *Vim, b *Buffer) { b.SetText("zz ab"); v.Forget(b) },
+		"text replaced from outside":     func(v *Vim, b *Buffer) { v.Replaced(b, "zz ab") },
 	}
 	for name, change := range changing {
 		b, v := NewBuffer("ab ab"), NewVim()
@@ -684,7 +684,7 @@ func TestGvAfterEveryWayOutOfVisualModeSelectsTheSameCharacters(t *testing.T) {
 		"v typed again":         func(v *Vim, b *Buffer) { vimKeys(v, b, "v") },
 		"an operator":           func(v *Vim, b *Buffer) { vimKeys(v, b, "y") },
 		"a click":               func(v *Vim, b *Buffer) { v.Clicked(b) },
-		"a change from outside": func(v *Vim, b *Buffer) { v.Forget(b) },
+		"a change from outside": func(v *Vim, b *Buffer) { v.Replaced(b, b.String()) },
 		"coming into the memo":  func(v *Vim, b *Buffer) { v.Reset(b) },
 	}
 	for name, leave := range leaving {
@@ -701,8 +701,7 @@ func TestGvAfterEveryWayOutOfVisualModeSelectsTheSameCharacters(t *testing.T) {
 func TestGvBringsTheEndsOfTheLastSelectionInsideTextReplacedFromOutside(t *testing.T) {
 	b, v := NewBuffer("abcd\nefgh\nij"), NewVim()
 	vimKeys(v, b, "jvl\x1b")
-	b.SetText("x")
-	v.Forget(b)
+	v.Replaced(b, "x")
 	vimKeys(v, b, "gvd")
 	if b.String() != "" {
 		t.Fatalf("gv then d left %q, want the only character left gone", b.String())
@@ -756,8 +755,7 @@ func TestCtrlCGoesToNormalModeAsEscDoes(t *testing.T) {
 func TestAChangeFromOutsideDuringAnInsertWithACountIsNotTypedIntoIt(t *testing.T) {
 	b, v := NewBuffer("abc"), NewVim()
 	vimKeys(v, b, "3ifoo")
-	b.SetText("other text")
-	v.Forget(b)
+	v.Replaced(b, "other text")
 	vimKeys(v, b, string(esc))
 	if b.String() != "other text" {
 		t.Fatalf("the insert was typed again into the text from outside: %q", b.String())
@@ -767,8 +765,7 @@ func TestAChangeFromOutsideDuringAnInsertWithACountIsNotTypedIntoIt(t *testing.T
 func TestAfterAChangeFromOutsideDotTypesOnlyWhatTheInsertTookAfterIt(t *testing.T) {
 	b, v := NewBuffer("abc"), NewVim()
 	vimKeys(v, b, "3ifoo")
-	b.SetText("x")
-	v.Forget(b)
+	v.Replaced(b, "x")
 	vimKeys(v, b, "bar"+string(esc)+"$.")
 	if b.String() != "xbabarr" {
 		t.Fatalf(". typed what came before the change from outside: %q", b.String())
@@ -804,8 +801,7 @@ func TestPasteInNormalModeIsAStep(t *testing.T) {
 func TestTextReplacedFromOutsideCannotBeTakenBack(t *testing.T) {
 	b, v := NewBuffer("ab"), NewVim()
 	vimKeys(v, b, "x")
-	b.SetText("b\nfrom outside")
-	v.Forget(b)
+	v.Replaced(b, "b\nfrom outside")
 	vimKeys(v, b, "u")
 	if b.String() != "b\nfrom outside" {
 		t.Fatalf("after u %q", b.String())
@@ -815,8 +811,7 @@ func TestTextReplacedFromOutsideCannotBeTakenBack(t *testing.T) {
 func TestTextReplacedFromOutsideCannotBeRedoneOver(t *testing.T) {
 	b, v := NewBuffer("ab"), NewVim()
 	vimKeys(v, b, "xu")
-	b.SetText("from outside")
-	v.Forget(b)
+	v.Replaced(b, "from outside")
 	vimKeys(v, b, "\x12")
 	if b.String() != "from outside" {
 		t.Fatalf("after Ctrl+R %q", b.String())
@@ -826,8 +821,7 @@ func TestTextReplacedFromOutsideCannotBeRedoneOver(t *testing.T) {
 func TestAnInsertGoingOnWhenTextIsReplacedFromOutsideTakesBackOnlyWhatIsTypedAfter(t *testing.T) {
 	b, v := NewBuffer("a"), NewVim()
 	vimKeys(v, b, "AX")
-	b.SetText("aX\nfrom outside")
-	v.Forget(b)
+	v.Replaced(b, "aX\nfrom outside")
 	vimKeys(v, b, "Y\x1bu")
 	if b.String() != "aX\nfrom outside" {
 		t.Fatalf("after u %q", b.String())

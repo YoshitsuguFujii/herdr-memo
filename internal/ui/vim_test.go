@@ -286,6 +286,34 @@ func TestASelectedSearchMatchIsStillDrawnReversed(t *testing.T) {
 	}
 }
 
+func TestGvSelectsTheSelectionAgainAfterAClickLeftVisualMode(t *testing.T) {
+	store, k := savedMemo(t, "abcdef")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	s.draw()
+	typeInto(s, "lvll")
+	click(s, 5, 0)
+	typeInto(s, "gvd")
+	settle(s)
+	if got := onDisk(t, store, k); got != "aef" {
+		t.Fatalf("memo = %q, want the three characters the selection had gone", got)
+	}
+}
+
+func TestGvSelectsTheEndsTheSelectionHadWhenTextFromOutsideReplacedIt(t *testing.T) {
+	store, k := savedMemo(t, "ab\ncd\nef")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "jjvl")
+	if err := store.Save(k, "xyz"); err != nil {
+		t.Fatal(err)
+	}
+	settle(s)
+	typeInto(s, "gvd")
+	settle(s)
+	if got := onDisk(t, store, k); got != "z" {
+		t.Fatalf("memo = %q, want the two characters the ends were brought onto gone", got)
+	}
+}
+
 func TestTheCursorIsABlockInNormalModeAndABarInInsertMode(t *testing.T) {
 	store, k := savedMemo(t, "memo")
 	s, sim := openVimScreen(t, store, k, 40, 10)
