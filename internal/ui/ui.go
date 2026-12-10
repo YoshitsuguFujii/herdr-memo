@@ -117,6 +117,7 @@ func (s *Screen) attach(screen tcell.Screen) error {
 	}
 	s.screen = screen
 	s.screen.EnablePaste()
+	s.screen.EnableMouse(tcell.MouseButtonEvents)
 	if s.Vim != nil {
 		s.screen.EnableFocus()
 		// OSC 52, which the terminal passes to the system clipboard.
@@ -167,6 +168,10 @@ func (s *Screen) handle(ev tcell.Event) {
 		// as well.
 		if ev.Focused && s.Vim != nil {
 			s.Vim.Reset(s.buf)
+		}
+	case *tcell.EventMouse:
+		if !s.pasting {
+			s.mouse(ev)
 		}
 	case *tcell.EventPaste:
 		s.endPaste()
@@ -362,6 +367,54 @@ func (s *Screen) move(ev *tcell.EventKey) {
 		for i := 0; i < h-1; i++ {
 			s.buf.Down(w)
 		}
+	}
+}
+
+// mouse moves the cursor to where the left button is pressed, and scrolls with the wheel. While a search is
+// typed it does nothing, as the arrows do.
+func (s *Screen) mouse(ev *tcell.EventMouse) {
+	if _, prompting := s.prompt(); prompting {
+		return
+	}
+	x, y := ev.Position()
+	switch b := ev.Buttons(); {
+	case b&tcell.WheelUp != 0:
+		s.scroll(-wheelRows)
+	case b&tcell.WheelDown != 0:
+		s.scroll(wheelRows)
+	case b&tcell.Button1 != 0 && y < s.textHeight():
+		w, _ := s.screen.Size()
+		s.buf.MoveTo(w, s.top+y, x)
+		if s.Vim != nil {
+			s.Vim.Clicked(s.buf)
+		}
+	}
+}
+
+// wheelRows is how far one turn of the wheel scrolls, as in vim.
+const wheelRows = 3
+
+// scroll moves the text by rows, down for more than 0, and moves the cursor only as far as it takes to stay
+// on the screen.
+func (s *Screen) scroll(rows int) {
+	w, _ := s.screen.Size()
+	h := s.textHeight()
+	s.top = min(max(s.top+rows, 0), max(len(s.buf.Rows(w))-h, 0))
+	for {
+		row, _ := s.buf.Screen(w)
+		was := s.buf.Cursor()
+		switch {
+		case row < s.top:
+			s.buf.Down(w)
+		case row >= s.top+h:
+			s.buf.Up(w)
+		}
+		if s.buf.Cursor() == was {
+			break
+		}
+	}
+	if s.Vim != nil {
+		s.Vim.Moved(s.buf)
 	}
 }
 

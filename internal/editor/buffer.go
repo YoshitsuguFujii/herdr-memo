@@ -112,3 +112,21 @@ func (b *Buffer) Rows(width int) []Row {
 	}
 	return rows
 }
+
+// MoveTo puts the cursor on the cluster drawn at column x of row, an index into Rows(width): on a wide
+// cluster from either of its cells, and past the end of a row on its last cluster, or at the end of its line.
+func (b *Buffer) MoveTo(width, row, x int) {
+	rows := b.Rows(width)
+	r := rows[min(row, len(rows)-1)]
+	line := b.lines[r.Line]
+	col, used := r.Start, 0
+	for col < r.End && used+line[col].Width <= x {
+		used += line[col].Width
+		col++
+	}
+	// Stay before the last cluster of a wrapped row, or the cursor would show on the next row.
+	if col == r.End && r.End < len(line) && col > r.Start {
+		col--
+	}
+	b.cur, b.goalX = Cursor{Line: r.Line, Col: col}, -1
+}

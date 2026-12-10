@@ -252,6 +252,12 @@ func (v *Vim) Moved(b *Buffer) {
 	}
 }
 
+// Clicked follows a click that moved the cursor: as Moved, and it ends visual mode, as a click does in vim.
+func (v *Vim) Clicked(b *Buffer) {
+	v.leaveVisual(b)
+	v.Moved(b)
+}
+
 // leaveVisual goes back to normal mode from visual mode.
 func (v *Vim) leaveVisual(b *Buffer) {
 	if v.mode == Visual || v.mode == VisualLine {
