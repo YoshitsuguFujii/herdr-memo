@@ -107,19 +107,19 @@ func (v *Vim) normal(b *Buffer, r rune, width int) {
 		return
 	}
 	before := snapshot{b.String(), b.cur}
-	if sel, ok := v.Selected(b); ok && c.op != 0 {
-		before.cur = sel.From
-	}
+	var took *region
 	switch {
 	case c.what == ".":
 		v.repeat(b, c, width)
-	case v.mode != Normal:
-		v.runVisual(b, c, width)
+	case v.mode != Normal && c.op != 0:
+		sel, _ := v.Selected(b)
+		before.cur = sel.From
+		took = v.operateOnSelection(b, c, sel)
 	default:
 		v.run(b, c, width)
-		if c.changes() && (b.String() != before.text || v.mode == Insert) {
-			v.last, v.recording = edit{cmd: c}, v.mode == Insert
-		}
+	}
+	if c.changes() && (took != nil || b.String() != before.text || v.mode == Insert) {
+		v.last, v.recording = edit{cmd: c, region: took}, v.mode == Insert
 	}
 	if v.mode == Insert {
 		v.change = &before

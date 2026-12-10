@@ -52,21 +52,12 @@ func parseVisual(keys []rune) (command, parsed) {
 	return c.readMotion(keys)
 }
 
-// runVisual runs a command in visual mode: a motion moves the end of the selection, and an operator acts
-// on the selection and goes back to normal mode.
-func (v *Vim) runVisual(b *Buffer, c command, width int) {
-	if c.op == 0 {
-		v.run(b, c, width)
-		return
-	}
-	sel, _ := v.Selected(b)
+func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 	s := b.spanOfSelection(sel)
 	r := regionOf(s)
 	v.mode = Normal
 	v.operateTimes(b, c, s)
-	if c.op != 'y' {
-		v.last, v.recording = edit{cmd: c, region: &r}, v.mode == Insert
-	}
+	return &r
 }
 
 // visual enters visual mode m from normal mode, switches to it from the other visual mode, and leaves it
