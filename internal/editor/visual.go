@@ -75,7 +75,7 @@ func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 }
 
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
-	s := b.spanOfSelection(sel)
+	s := b.spanOfSelection(sel, c.op)
 	r := regionOf(s)
 	v.mode = Normal
 	v.operateTimes(b, c, s)
@@ -103,9 +103,9 @@ func (v *Vim) operateTimes(b *Buffer, c command, s span) {
 }
 
 // spanOfSelection is the span of the selected text; a selection that ends on an empty line takes its line
-// break too, as in vim.
-func (b *Buffer) spanOfSelection(sel Selection) span {
-	if sel.Lines {
+// break too, as in vim. > and < take only the lines the selection is on.
+func (b *Buffer) spanOfSelection(sel Selection, op rune) span {
+	if sel.Lines || op == '>' || op == '<' {
 		return span{from: sel.From, to: sel.To, lines: true}
 	}
 	if len(b.lines[sel.To.Line]) == 0 && sel.To.Line+1 < len(b.lines) {
