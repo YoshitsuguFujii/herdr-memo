@@ -54,14 +54,23 @@ func parseVisual(keys []rune) (command, parsed) {
 	return c.readMotion(keys)
 }
 
-// selectObject selects the text the object takes, by characters even from line-wise visual mode as in vim;
-// the selection stays when the object is not around the cursor.
+// selectObject selects what an operator takes with the object, whichever visual mode it is typed in: whole
+// lines when the operator takes whole lines, characters otherwise.
 func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 	from, to, ok := obj(b, around, n)
-	if !ok || from == to || !b.back(&to) {
+	if !ok || from == to {
 		return
 	}
-	v.anchor, b.cur, v.mode = from, to, Visual
+	s := b.spanOf(from, to, exclusive)
+	if s.lines {
+		v.anchor, b.cur, v.mode = s.from, s.to, VisualLine
+		return
+	}
+	// Ending on an empty line, the selection takes that line's break too: one more than after an operator.
+	if s.to.Col > 0 {
+		s.to.Col--
+	}
+	v.anchor, b.cur, v.mode = s.from, s.to, Visual
 }
 
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
