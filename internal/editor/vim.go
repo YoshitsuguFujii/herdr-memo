@@ -35,9 +35,16 @@ func NewVim() *Vim { return &Vim{} }
 
 func (v *Vim) Mode() Mode { return v.mode }
 
-// Normal runs a key typed in normal mode and reports whether the text changed. Each command is one step
-// for u to take back; a command that enters insert mode takes the text typed until Esc into its step.
-func (v *Vim) Normal(b *Buffer, r rune, width int) (changed bool) {
+// Key runs a key, typed in any mode, and reports whether the text changed. Each command is one step for u
+// to take back; a command that enters insert mode takes the text typed until Esc into its step.
+func (v *Vim) Key(b *Buffer, k rune, width int) (changed bool) {
+	if v.mode == Insert {
+		return b.Type(k)
+	}
+	return v.normal(b, k, width)
+}
+
+func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 	keys := []rune(v.pending + string(r))
 	v.pending = ""
 	c, p := parseCommand(keys)
@@ -120,11 +127,12 @@ func (v *Vim) Forget(b *Buffer) {
 	}
 }
 
-// Moved follows a key in normal mode that is no vim command, such as an arrow: as in vim, it ends a
-// command half typed.
+// Moved follows a key that is no vim command, such as an arrow: as in vim, it ends a command half typed.
 func (v *Vim) Moved(b *Buffer) {
 	v.pending = ""
-	v.settle(b)
+	if v.mode == Normal {
+		v.settle(b)
+	}
 }
 
 // settle keeps a normal mode cursor on a character, as vim does: never past the end of a line that has one.

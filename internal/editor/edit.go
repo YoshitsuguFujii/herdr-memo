@@ -2,6 +2,35 @@ package editor
 
 import "strings"
 
+// Keys the editor takes besides characters, as the control characters a terminal sends for them.
+const (
+	Enter     = '\r'
+	Tab       = '\t'
+	Backspace = 0x7f
+	// Delete deletes the character after the cursor, as Ctrl+D does.
+	Delete = 0x04
+)
+
+// Type edits the text as a key typed without vim keys, or in insert mode, does. It reports whether the key
+// is one that edits; Tab inserts two spaces.
+func (b *Buffer) Type(k rune) bool {
+	switch {
+	case k == Enter:
+		b.Insert("\n")
+	case k == Tab:
+		b.Insert("  ")
+	case k == Backspace:
+		b.Backspace()
+	case k == Delete:
+		b.Delete()
+	case k < ' ':
+		return false
+	default:
+		b.Insert(string(k))
+	}
+	return true
+}
+
 // Cursor is a position between clusters: before cluster Col of line Line.
 type Cursor struct {
 	Line, Col int

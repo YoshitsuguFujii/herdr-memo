@@ -4,17 +4,14 @@ import "testing"
 
 const esc = '\x1b'
 
-// vimKeys types keys the way the memo screen passes them: Esc to Escape, other keys to Normal in normal
-// mode and into the text in insert mode. It reports whether the last Esc would leave the memo.
+// vimKeys types keys the way the memo screen passes them: Esc to Escape, other keys to Key. It reports
+// whether the last Esc would leave the memo.
 func vimKeys(v *Vim, b *Buffer, keys string) (leave bool) {
 	for _, r := range keys {
-		switch {
-		case r == esc:
+		if r == esc {
 			leave = v.Escape(b)
-		case v.Mode() == Insert:
-			b.Insert(string(r))
-		default:
-			v.Normal(b, r, 80)
+		} else {
+			v.Key(b, r, 80)
 		}
 	}
 	return leave

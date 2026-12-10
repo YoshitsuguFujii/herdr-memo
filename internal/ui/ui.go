@@ -249,16 +249,36 @@ func (s *Screen) escape() (left bool) {
 
 // typeKey reports whether the key changed the text.
 func (s *Screen) typeKey(ev *tcell.EventKey) bool {
-	if s.Vim == nil || s.Vim.Mode() == editor.Insert {
-		return s.edit(ev)
-	}
-	if ev.Key() == tcell.KeyRune {
+	k, ok := editorKey(ev)
+	switch {
+	case ok && s.Vim != nil:
 		w, _ := s.screen.Size()
-		return s.Vim.Normal(s.buf, ev.Rune(), w)
+		return s.Vim.Key(s.buf, k, w)
+	case ok && s.buf.Type(k):
+		return true
 	}
 	s.move(ev)
-	s.Vim.Moved(s.buf)
+	if s.Vim != nil {
+		s.Vim.Moved(s.buf)
+	}
 	return false
+}
+
+// editorKey is the key as the editor takes it: a character, or the control character of a key it acts on.
+func editorKey(ev *tcell.EventKey) (rune, bool) {
+	switch ev.Key() {
+	case tcell.KeyRune:
+		return ev.Rune(), true
+	case tcell.KeyEnter:
+		return editor.Enter, true
+	case tcell.KeyTab:
+		return editor.Tab, true
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		return editor.Backspace, true
+	case tcell.KeyDelete, tcell.KeyCtrlD:
+		return editor.Delete, true
+	}
+	return 0, false
 }
 
 func NewPopupKeys(configPath string) *keys.Matcher {
@@ -301,28 +321,6 @@ func (s *Screen) collect(ev *tcell.EventKey) {
 	case tcell.KeyTab:
 		s.pasted.WriteByte('\t')
 	}
-}
-
-func (s *Screen) edit(ev *tcell.EventKey) bool {
-	switch ev.Key() {
-	case tcell.KeyRune:
-		s.buf.Insert(string(ev.Rune()))
-		return true
-	case tcell.KeyEnter:
-		s.buf.Insert("\n")
-		return true
-	case tcell.KeyTab:
-		s.buf.Insert("  ")
-		return true
-	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		s.buf.Backspace()
-		return true
-	case tcell.KeyDelete, tcell.KeyCtrlD:
-		s.buf.Delete()
-		return true
-	}
-	s.move(ev)
-	return false
 }
 
 func (s *Screen) move(ev *tcell.EventKey) {
