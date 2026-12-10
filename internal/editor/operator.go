@@ -211,7 +211,7 @@ func (b *Buffer) join(n int) {
 	text := lineText(b.lines[b.cur.Line])
 	at := 0
 	for l := b.cur.Line + 1; l <= last; l++ {
-		next := strings.TrimLeft(lineText(b.lines[l]), " \t")
+		next := lineText(b.lines[l][b.indent(l):])
 		at = len(clusters(text))
 		if text != "" && !strings.HasSuffix(text, " ") && !strings.HasSuffix(text, "\t") && next != "" && !strings.HasPrefix(next, ")") {
 			text += " "

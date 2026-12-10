@@ -101,7 +101,7 @@ func quoted(q string) object {
 			return at(open + 1), at(close), true
 		}
 		start, end := open, close+1
-		blankAt := func(i int) bool { return i >= 0 && i < len(line) && classOf(line[i]) == blank }
+		blankAt := func(i int) bool { return i >= 0 && i < len(line) && spaceOrTab(line[i]) }
 		if blankAt(end) {
 			for blankAt(end) {
 				end++

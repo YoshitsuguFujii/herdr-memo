@@ -259,7 +259,7 @@ func endOfWord(stay bool) func(m *moving) (Cursor, bool) {
 		sp := m.spots()
 		i := m.spotIndex(sp)
 		n := m.n
-		if stay && (i+1 >= len(sp) || sp[i+1].class != sp[i].class) {
+		if stay && sp[i].class != blank && (i+1 >= len(sp) || sp[i+1].class != sp[i].class) {
 			n--
 		}
 		for range n {
@@ -271,17 +271,19 @@ func endOfWord(stay bool) func(m *moving) (Cursor, bool) {
 
 func (b *Buffer) indent(line int) int {
 	n := 0
-	for n < len(b.lines[line]) && classOf(b.lines[line][n]) == blank {
+	for n < len(b.lines[line]) && spaceOrTab(b.lines[line][n]) {
 		n++
 	}
 	return n
 }
 
+// spaceOrTab is white space as vim takes it everywhere but in the classes of word motions: an ideographic
+// space and other blanks are text.
+func spaceOrTab(c Cluster) bool { return c.Text == " " || c.Text == "\t" }
+
 func (b *Buffer) firstNonBlank(line int) int {
-	for i, c := range b.lines[line] {
-		if classOf(c) != blank {
-			return i
-		}
+	if n := b.indent(line); n < len(b.lines[line]) {
+		return n
 	}
 	return 0
 }
@@ -398,8 +400,8 @@ func wordEnd(sp []spot, i int) int {
 	return i
 }
 
-// onBlank is whether the cursor is on a blank, or on a line with nothing in it.
+// onBlank is whether the cursor is on a space or a tab, or on a line with nothing in it.
 func (b *Buffer) onBlank() bool {
 	line := b.lines[b.cur.Line]
-	return b.cur.Col >= len(line) || classOf(line[b.cur.Col]) == blank
+	return b.cur.Col >= len(line) || spaceOrTab(line[b.cur.Col])
 }
