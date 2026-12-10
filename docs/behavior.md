@@ -26,6 +26,13 @@ Details the [README](../README.md) leaves out: what happens in less common cases
   search. A search that finds nothing says so on the bottom row
 - A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
   does not run it. A yank of no text, such as `yy` on an empty line, leaves the clipboard as it was
+- `>` and `<` in visual mode keep the selection, as vim's `vnoremap > >gv` does. The ends stay on their
+  lines, and move onto the last character of a line that `<` has made shorter
+- `gv` takes up the last selection after every way out of visual mode, coming back into the memo
+  included. An end left outside text that has changed since moves onto the last line, or onto the last
+  character of its line
+- The search matches stay lit until the text changes, a change from outside and coming back into the
+  memo included; `n` or `N` lights them again. A match the selection covers is drawn reversed, not lit
 
 ## Keys in a popup
 

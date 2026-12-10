@@ -124,11 +124,14 @@ pane or popup opens.
 | Text objects | `iw` `aw` `iW` `aW` `i"` `a"` `i'` `a'` `i(` `a(` `i[` `a[` `i{` `a{` |
 | Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~` |
 | Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
-| Visual mode | `v` for characters, `V` for lines. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it |
+| Visual mode | `v` for characters, `V` for lines. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it. `gv` from normal mode selects the last selection again |
 
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `>>` and `<<` indent by two spaces
+- `>` and `<` in visual mode keep the selection, so another `>` indents one step more
 - `/` finds the text as typed, not a pattern, and goes round past either end of the memo
+- The text searched for stays lit wherever it is in the memo: as you type it after `/`, and after `Enter`,
+  `n`, `N` or `*`. A change to the text puts the matches out, and `n` lights them again
 - A yank (`y`, `yy`, `Y`, `y` in visual mode) also copies the text to your system clipboard through the
   terminal (OSC 52), which Herdr passes on. Text deleted or changed (`d`, `x`, `c`) is not copied
 - Not supported: `:` commands, named registers, macros and marks
