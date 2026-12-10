@@ -138,3 +138,12 @@ func TestTheWheelScrollsInThePopupWithVimKeysToo(t *testing.T) {
 		t.Fatalf("top row %q", top)
 	}
 }
+
+func TestTheWheelOnAScreenWithNoRowsForTheTextDoesNothing(t *testing.T) {
+	store, k := savedMemo(t, numberedLines(30))
+	s, _ := openScreen(t, store, k, 40, 0)
+	wheel(s, tcell.WheelDown)
+	if got := s.buf.Cursor(); got != (editor.Cursor{}) {
+		t.Fatalf("cursor %+v", got)
+	}
+}

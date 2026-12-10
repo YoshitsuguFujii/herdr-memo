@@ -406,6 +406,9 @@ const wheelRows = 3
 func (s *Screen) scroll(rows int) {
 	w, _ := s.screen.Size()
 	h := s.textHeight()
+	if h <= 0 {
+		return
+	}
 	s.moveTop(rows)
 	for {
 		row, _ := s.buf.Screen(w)
