@@ -600,3 +600,21 @@ func TestWithVimKeysAKeyThatDoesNotMoveTheCursorInInsertModeKeepsWhatDotTypes(t 
 		})
 	}
 }
+
+func TestWithVimKeysWhatASearchSaysGoesAtTheNextKeyEvenOneThatIsNoVimCommand(t *testing.T) {
+	for name, key := range map[string]tcell.Key{"an arrow": tcell.KeyDown, "Ctrl+D": tcell.KeyCtrlD, "Ctrl+U": tcell.KeyCtrlU} {
+		t.Run(name, func(t *testing.T) {
+			store, k := savedMemo(t, "abc\ndef")
+			s, sim := openVimScreen(t, store, k, 40, 10)
+			typeInto(s, "/zz")
+			press(s, tcell.KeyEnter)
+			if got := lastRow(s, sim); got != "Not found: zz" {
+				t.Fatalf("bottom row = %q", got)
+			}
+			press(s, key)
+			if got := lastRow(s, sim); got != "" {
+				t.Fatalf("bottom row after the key = %q", got)
+			}
+		})
+	}
+}

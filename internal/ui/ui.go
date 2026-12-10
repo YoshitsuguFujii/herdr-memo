@@ -244,9 +244,6 @@ func (s *Screen) editKey(ev *tcell.EventKey) bool {
 		s.closeAgain = false
 		s.saver.Save(s.buf.String())
 	}
-	if s.Vim != nil && s.Vim.Message() != "" {
-		s.notice = s.Vim.Message()
-	}
 	return false
 }
 
@@ -269,7 +266,11 @@ func (s *Screen) typeKey(ev *tcell.EventKey) bool {
 		return false
 	case ok && s.Vim != nil:
 		w, _ := s.screen.Size()
-		return s.Vim.Key(s.buf, k, w)
+		changed := s.Vim.Key(s.buf, k, w)
+		if m := s.Vim.Message(); m != "" {
+			s.notice = m
+		}
+		return changed
 	case ok && s.buf.Type(k):
 		return true
 	}
