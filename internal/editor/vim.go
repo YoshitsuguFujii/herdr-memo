@@ -193,7 +193,7 @@ func (v *Vim) repeat(b *Buffer, c command, width int) {
 		v.last.cmd.count = c.count
 	}
 	if v.last.region != nil {
-		v.operateTimes(b, v.last.cmd, v.last.region.at(b))
+		v.operateTimes(b, v.last.cmd, b.spanOfSelection(v.last.region.at(b), v.last.cmd.op))
 	} else {
 		v.run(b, v.last.cmd, width)
 	}

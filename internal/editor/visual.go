@@ -74,10 +74,9 @@ func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 }
 
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
-	s := b.spanOfSelection(sel, c.op)
-	r := regionOf(s)
+	r := regionOf(sel)
 	v.mode = Normal
-	v.operateTimes(b, c, s)
+	v.operateTimes(b, c, b.spanOfSelection(sel, c.op))
 	return &r
 }
 
@@ -121,28 +120,25 @@ type region struct {
 	width  int
 }
 
-func regionOf(s span) region {
-	r := region{lines: s.lines, height: s.to.Line - s.from.Line, width: s.to.Col}
+func regionOf(sel Selection) region {
+	r := region{lines: sel.Lines, height: sel.To.Line - sel.From.Line, width: sel.To.Col}
 	if r.height == 0 {
-		r.width = s.to.Col - s.from.Col
+		r.width = sel.To.Col - sel.From.Col
 	}
 	return r
 }
 
-// at is the span the region takes from the cursor. With fewer lines left than it took, its end can come
+// at is the selection the region takes from the cursor. With fewer lines left than it took, its end can come
 // before the cursor on the last line; it then takes from there through the cursor, as vim does.
-func (r region) at(b *Buffer) span {
+func (r region) at(b *Buffer) Selection {
 	last := min(b.cur.Line+r.height, len(b.lines)-1)
-	if r.lines {
-		return span{from: b.cur, to: Cursor{Line: last}, lines: true}
-	}
 	end := Cursor{Line: last, Col: r.width}
 	if r.height == 0 {
 		end.Col += b.cur.Col
 	}
-	end.Col = min(end.Col, len(b.lines[last]))
+	end.Col = min(end.Col, max(len(b.lines[last])-1, 0))
 	if before(end, b.cur) {
-		return b.spanOf(b.cur, Cursor{Line: last, Col: max(end.Col-1, 0)}, inclusive)
+		return Selection{From: end, To: b.cur, Lines: r.lines}
 	}
-	return span{from: b.cur, to: end}
+	return Selection{From: b.cur, To: end, Lines: r.lines}
 }
