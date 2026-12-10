@@ -158,6 +158,8 @@ func (s *Screen) selection() (editor.Selection, bool) {
 func (s *Screen) status() string {
 	err := s.saver.Failed()
 	switch {
+	case err == nil && s.notice == "" && s.alone:
+		return "Only the memo is left. Split a pane or close the tab."
 	case err == nil:
 		return s.notice
 	case s.notice == "":

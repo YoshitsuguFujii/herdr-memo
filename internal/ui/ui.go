@@ -51,6 +51,8 @@ type Screen struct {
 	rectW     int
 	// beside is the split between the memo and its left neighbor when the width was last read.
 	beside herdr.Split
+	// alone is whether the memo pane was the only pane of its tab when the layout was last read.
+	alone bool
 	// held are keys held back as the start of a binding.
 	held     []*tcell.EventKey
 	quitting bool
@@ -511,6 +513,7 @@ func cause(err error) string {
 
 func (s *Screen) fitWidth(remembered int) {
 	lay, err := dock.SizePane(s.Client, s.HerdrBin, s.PaneID, dock.Cols(remembered)+dock.Chrome)
+	s.alone = len(lay.Panes) == 1
 	if err != nil {
 		return
 	}
@@ -525,6 +528,7 @@ func (s *Screen) followResize() {
 	if err != nil {
 		return
 	}
+	s.alone = len(lay.Panes) == 1
 	rect, _ := lay.PaneRect(s.PaneID)
 	switch before := s.beside; {
 	case lay.Area.Width != s.areaW:
