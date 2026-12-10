@@ -38,8 +38,10 @@ type Vim struct {
 	search search
 	query  *query
 	// anchor is where the selection of visual mode started; the cursor is its other end.
-	anchor  Cursor
-	message string
+	anchor Cursor
+	// lastVisual is the selection gv takes up again.
+	lastVisual visualEnds
+	message    string
 }
 
 // edit is a change . can make again: the command, and what was typed in the insert it started. A change
@@ -154,7 +156,7 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 	case v.mode == Insert:
 		v.toNormal(b)
 	case v.mode != Normal:
-		v.endVisual()
+		v.endVisual(b)
 	default:
 		return true
 	}
@@ -289,7 +291,7 @@ func (v *Vim) Clicked(b *Buffer) { v.leaveVisual(b) }
 
 func (v *Vim) leaveVisual(b *Buffer) {
 	if v.mode == Visual || v.mode == VisualLine {
-		v.endVisual()
+		v.endVisual(b)
 		v.settle(b)
 	}
 }

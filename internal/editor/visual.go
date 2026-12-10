@@ -75,7 +75,7 @@ func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 	r := regionOf(sel)
 	mode, anchor, cur := v.mode, v.anchor, b.cur
-	v.endVisual()
+	v.endVisual(b)
 	v.operateOnSpan(b, c, b.spanOfSelection(sel, c.op))
 	if c.op == '>' || c.op == '<' {
 		// As vim's vnoremap > >gv does: the shift keeps the selection, so another > shifts it one step more.
@@ -90,14 +90,34 @@ func (v *Vim) toggleVisual(b *Buffer, m Mode) {
 		v.anchor = b.cur
 		v.mode = m
 	case m:
-		v.endVisual()
+		v.endVisual(b)
 	default:
 		v.mode = m
 	}
 }
 
-// endVisual is the one way out of a visual mode.
-func (v *Vim) endVisual() { v.mode = Normal }
+// visualEnds is where a visual mode's selection was when it ended. Its mode is Normal until a visual mode
+// has been left once.
+type visualEnds struct {
+	mode        Mode
+	anchor, cur Cursor
+}
+
+// endVisual is the one way out of a visual mode; it keeps the selection for gv.
+func (v *Vim) endVisual(b *Buffer) {
+	v.lastVisual = visualEnds{mode: v.mode, anchor: v.anchor, cur: b.cur}
+	v.mode = Normal
+}
+
+// reselect is vim's gv: the selection of the last visual mode, with its ends brought inside text that has
+// changed since.
+func (v *Vim) reselect(b *Buffer) {
+	if v.lastVisual.mode == Normal {
+		return
+	}
+	v.mode = v.lastVisual.mode
+	v.anchor, b.cur = b.within(v.lastVisual.anchor), b.within(v.lastVisual.cur)
+}
 
 func (v *Vim) operateOnSpan(b *Buffer, c command, s span) {
 	if c.op == '>' || c.op == '<' {

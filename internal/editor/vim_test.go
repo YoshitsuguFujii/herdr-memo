@@ -538,6 +538,48 @@ func TestAShiftStaysInVisualModeOnTheSameSelectionWhileOtherOperatorsLeaveIt(t *
 	})
 }
 
+func TestGvSelectsTheEndsOfTheLastVisualModeAgain(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"gv selects the same characters":          {"abcdef", "lvll\x1bgvd", "aef", Cursor{0, 1}},
+		"gv selects the same lines as lines":      {"a\nb\nc", "Vj\x1bgvd", "c", Cursor{0, 0}},
+		"gv selects from the end it ended on":     {"abcdef", "$vhh\x1bgvhd", "ab", Cursor{0, 1}},
+		"gv with no selection yet does nothing":   {"abc", "gvx", "bc", Cursor{0, 0}},
+		"g waits for the key after it, as for gg": {"ab", "gxx", "b", Cursor{0, 0}},
+	})
+}
+
+func TestGvAfterEveryWayOutOfVisualModeSelectsTheSameCharacters(t *testing.T) {
+	leaving := map[string]func(v *Vim, b *Buffer){
+		"Esc":                   func(v *Vim, b *Buffer) { v.Escape(b) },
+		"Ctrl+C":                func(v *Vim, b *Buffer) { vimKeys(v, b, "\x03") },
+		"v typed again":         func(v *Vim, b *Buffer) { vimKeys(v, b, "v") },
+		"an operator":           func(v *Vim, b *Buffer) { vimKeys(v, b, "y") },
+		"a click":               func(v *Vim, b *Buffer) { v.Clicked(b) },
+		"a change from outside": func(v *Vim, b *Buffer) { v.Forget(b) },
+		"coming into the memo":  func(v *Vim, b *Buffer) { v.Reset(b) },
+	}
+	for name, leave := range leaving {
+		b, v := NewBuffer("abcdef"), NewVim()
+		vimKeys(v, b, "lvll")
+		leave(v, b)
+		vimKeys(v, b, "gvd")
+		if b.String() != "aef" {
+			t.Errorf("%s: gv then d left %q, want the same three characters gone", name, b.String())
+		}
+	}
+}
+
+func TestGvBringsTheEndsOfTheLastSelectionInsideTextReplacedFromOutside(t *testing.T) {
+	b, v := NewBuffer("abcd\nefgh\nij"), NewVim()
+	vimKeys(v, b, "jvl\x1b")
+	b.SetText("x")
+	v.Forget(b)
+	vimKeys(v, b, "gvd")
+	if b.String() != "" {
+		t.Fatalf("gv then d left %q, want the only character left gone", b.String())
+	}
+}
+
 func TestTheSelectionHasTheTextBetweenItsEnds(t *testing.T) {
 	b, v := NewBuffer("abc\ndef"), NewVim()
 	vimKeys(v, b, "lvj")
