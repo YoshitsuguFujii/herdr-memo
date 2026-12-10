@@ -64,10 +64,7 @@ func (v *Vim) Matched(b *Buffer, line int) []bool {
 	}
 	l := b.lines[line]
 	var out []bool
-	for col := 0; col+len(pattern) <= len(l); col++ {
-		if !b.matchesAt(l, col, pattern, v.shown.whole) {
-			continue
-		}
+	for _, col := range matchesIn(l, pattern, v.shown.whole) {
 		if out == nil {
 			out = make([]bool, len(l))
 		}
@@ -105,16 +102,25 @@ func (b *Buffer) matches(s search) []Cursor {
 		return nil
 	}
 	for li, line := range b.lines {
-		for col := 0; col+len(pattern) <= len(line); col++ {
-			if b.matchesAt(line, col, pattern, s.whole) {
-				out = append(out, Cursor{Line: li, Col: col})
-			}
+		for _, col := range matchesIn(line, pattern, s.whole) {
+			out = append(out, Cursor{Line: li, Col: col})
 		}
 	}
 	return out
 }
 
-func (b *Buffer) matchesAt(line []Cluster, col int, pattern []Cluster, whole bool) bool {
+// matchesIn is the columns of line where the pattern starts.
+func matchesIn(line []Cluster, pattern []Cluster, whole bool) []int {
+	var out []int
+	for col := 0; col+len(pattern) <= len(line); col++ {
+		if matchesAt(line, col, pattern, whole) {
+			out = append(out, col)
+		}
+	}
+	return out
+}
+
+func matchesAt(line []Cluster, col int, pattern []Cluster, whole bool) bool {
 	for i, p := range pattern {
 		if line[col+i].Text != p.Text {
 			return false
