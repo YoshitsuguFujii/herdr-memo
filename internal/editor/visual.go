@@ -60,9 +60,10 @@ func (v *Vim) runVisual(b *Buffer, c command, width int) {
 		return
 	}
 	sel, _ := v.Selected(b)
-	r := regionOf(sel)
+	s := b.spanOfSelection(sel)
+	r := regionOf(s)
 	v.mode = Normal
-	v.operateTimes(b, c, b.spanOfSelection(sel))
+	v.operateTimes(b, c, s)
 	if c.op != 'y' {
 		v.last, v.recording = edit{cmd: c, region: &r}, v.mode == Insert
 	}
@@ -113,22 +114,28 @@ type region struct {
 	width  int
 }
 
-func regionOf(sel Selection) region {
-	r := region{lines: sel.Lines, height: sel.To.Line - sel.From.Line, width: sel.To.Col + 1}
+func regionOf(s span) region {
+	r := region{lines: s.lines, height: s.to.Line - s.from.Line, width: s.to.Col}
 	if r.height == 0 {
-		r.width = sel.To.Col - sel.From.Col + 1
+		r.width = s.to.Col - s.from.Col
 	}
 	return r
 }
 
+// at is the span the region takes from the cursor. With fewer lines left than it took, its end can come
+// before the cursor on the last line; it then takes from there through the cursor, as vim does.
 func (r region) at(b *Buffer) span {
 	last := min(b.cur.Line+r.height, len(b.lines)-1)
 	if r.lines {
 		return span{from: b.cur, to: Cursor{Line: last}, lines: true}
 	}
-	end := Cursor{Line: last, Col: min(r.width, len(b.lines[last]))}
+	end := Cursor{Line: last, Col: r.width}
 	if r.height == 0 {
-		end.Col = min(b.cur.Col+r.width, len(b.lines[last]))
+		end.Col += b.cur.Col
+	}
+	end.Col = min(end.Col, len(b.lines[last]))
+	if before(end, b.cur) {
+		return b.spanOf(b.cur, Cursor{Line: last, Col: max(end.Col-1, 0)}, inclusive)
 	}
 	return span{from: b.cur, to: end}
 }

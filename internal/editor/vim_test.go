@@ -412,6 +412,8 @@ func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
 		"/ moves the end of the selection":                    {"ab cd", "v/c\rd", "d", Cursor{0, 0}},
 		". deletes as many characters again":                  {"abcdef", "lvlld.", "a", Cursor{0, 0}},
 		". deletes as many lines again":                       {"a\nb\nc\nd\ne", "Vjd.", "e", Cursor{0, 0}},
+		". with fewer lines left takes from the cursor back":  {"ab\ncd\nabcdefgh", "vjdG$.", "d\n", Cursor{1, 0}},
+		". takes the line break an empty line's end took":     {"a\n\nb\nc\n\nd", "vjdj.", "b\nd", Cursor{1, 0}},
 		"u takes back what the selection did":                 {"abc", "vldu", "abc", Cursor{0, 0}},
 	})
 	if leave := vimKeys(NewVim(), NewBuffer("abc"), "v\x1b"); leave {
