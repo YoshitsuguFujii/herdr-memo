@@ -556,6 +556,17 @@ func TestCtrlCGoesToNormalModeAsEscDoesButNeverLeavesTheMemo(t *testing.T) {
 	}
 }
 
+func TestAChangeFromOutsideDuringAnInsertWithACountIsNotTypedIntoIt(t *testing.T) {
+	b, v := NewBuffer("abc"), NewVim()
+	vimKeys(v, b, "3ifoo")
+	b.SetText("other text")
+	v.Forget(b)
+	vimKeys(v, b, string(esc))
+	if b.String() != "other text" {
+		t.Fatalf("the insert was typed again into the text from outside: %q", b.String())
+	}
+}
+
 func TestResetEndsTheInsertAsEscDoes(t *testing.T) {
 	b, v := NewBuffer("a"), NewVim()
 	vimKeys(v, b, "AX")
