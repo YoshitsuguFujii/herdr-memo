@@ -76,7 +76,7 @@ func parseCommand(keys []rune) (command, parsed) {
 		var count int
 		count, keys = readCount(keys[1:])
 		if count > 0 {
-			c.count = max(c.count, 1) * count
+			c.count = min(max(c.count, 1)*count, maxCount)
 		}
 		switch {
 		case len(keys) == 1 && keys[0] == c.op:

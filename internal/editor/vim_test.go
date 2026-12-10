@@ -2,6 +2,7 @@ package editor
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -100,7 +101,31 @@ func TestACountRepeatsAMotionOrACommand(t *testing.T) {
 		"2yy yanks two lines":                          {"a\nb\nc", "2yyGp", "a\nb\nc\na\nb", Cursor{3, 0}},
 		"3p puts three times":                          {"ab", "x3p", "baaa", Cursor{0, 3}},
 		"10 is a count, not 1 and the motion 0":        {"abcdefghijkl", "10l", "abcdefghijkl", Cursor{0, 10}},
+		"counts that multiply past the largest stop":   {"a b c d e", "$99999d99999b", "e", Cursor{0, 0}},
 	})
+}
+
+func TestAPutOrAShiftWithAHugeCountStopsShortOfFillingTheMemory(t *testing.T) {
+	cases := map[string]struct{ text, keys string }{
+		"p of characters":  {strings.Repeat("x", 100), "y$99999p"},
+		"p of lines":       {strings.Repeat("x", 100), "yy99999p"},
+		"> in visual mode": {strings.Repeat("x\n", 100), "VG99999>"},
+	}
+	for name, c := range cases {
+		b, v := NewBuffer(c.text), NewVim()
+		vimKeys(v, b, c.keys)
+		if grew := len(b.String()) - len(c.text); grew <= 0 || grew >= 99999*len(c.text) {
+			t.Errorf("%s: the text grew by %d bytes", name, grew)
+		}
+	}
+}
+
+func TestAShiftInVisualModeWithALargeCountIndentsOnce(t *testing.T) {
+	b, v := NewBuffer("a"), NewVim()
+	vimKeys(v, b, "V99999>")
+	if want := strings.Repeat("  ", 99999) + "a"; b.String() != want {
+		t.Fatalf("indented by %d blanks", len(b.String())-1)
+	}
 }
 
 func TestEachOperatorTakesTheTextAMotionMovesOver(t *testing.T) {

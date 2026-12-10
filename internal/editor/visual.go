@@ -85,13 +85,11 @@ func (v *Vim) visual(b *Buffer, m Mode) {
 
 // operateTimes runs an operator on the span; > and < shift the lines count times over.
 func (v *Vim) operateTimes(b *Buffer, c command, s span) {
-	n := 1
 	if c.op == '>' || c.op == '<' {
-		n = c.times()
+		b.shift(s, c.op == '>', c.times())
+		return
 	}
-	for range n {
-		v.operate(b, c.op, s)
-	}
+	v.operate(b, c.op, s)
 }
 
 // spanOfSelection is the span of the selected text; a selection that ends on an empty line takes its line

@@ -106,21 +106,35 @@ func (v *Vim) operate(b *Buffer, op rune, s span) {
 		}
 		v.insertAt(b, b.cur.Col)
 	case '>', '<':
-		for l := s.from.Line; l <= s.to.Line; l++ {
-			b.shift(l, op == '>')
-		}
-		b.toLine(s.from.Line)
+		b.shift(s, op == '>', 1)
 	}
 }
 
-// shift indents a line that has text by two spaces, or takes up to two blanks off its indent.
-func (b *Buffer) shift(line int, in bool) {
-	switch {
-	case in && len(b.lines[line]) > 0:
-		b.lines[line] = append(clusters("  "), b.lines[line]...)
-	case !in:
-		b.lines[line] = b.lines[line][min(b.indent(line), 2):]
+const shiftWidth = 2
+
+// shift indents the lines of the span that have text by shiftWidth n times over, or takes up to as many
+// blanks off their indent.
+func (b *Buffer) shift(s span, in bool, n int) {
+	n = timesWithin(n, shiftWidth*(s.to.Line-s.from.Line+1))
+	for l := s.from.Line; l <= s.to.Line; l++ {
+		switch {
+		case in && len(b.lines[l]) > 0:
+			b.lines[l] = append(clusters(strings.Repeat(" ", shiftWidth*n)), b.lines[l]...)
+		case !in:
+			b.lines[l] = b.lines[l][min(b.indent(l), shiftWidth*n):]
+		}
 	}
+	b.toLine(s.from.Line)
+}
+
+// maxRepeated keeps a count typed by mistake from filling the memory: a command repeated by its count makes
+// no more than this many bytes.
+const maxRepeated = 1 << 20
+
+// timesWithin is n, or fewer times when n copies of size bytes would make more than maxRepeated, but at
+// least once.
+func timesWithin(n, size int) int {
+	return max(min(n, maxRepeated/max(size, 1)), 1)
 }
 
 func (v *Vim) yank(b *Buffer, s span) {
@@ -130,6 +144,7 @@ func (v *Vim) yank(b *Buffer, s span) {
 // put puts the register n times. It leaves the cursor on the last character put, or at the start of what
 // it put when that takes more than one line.
 func (v *Vim) put(b *Buffer, after bool, n int) {
+	n = timesWithin(n, len(v.reg.text)+1)
 	if v.reg.lines {
 		at := b.cur.Line
 		if after {
