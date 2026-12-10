@@ -9,8 +9,10 @@ import (
 )
 
 var (
-	plain   = tcell.StyleDefault
-	heading = tcell.StyleDefault.Bold(true)
+	plain = tcell.StyleDefault
+	// The palette's blue, so the terminal's theme picks the shade.
+	heading = tcell.StyleDefault.Bold(true).Foreground(tcell.ColorBlue)
+	label   = tcell.StyleDefault.Bold(true)
 	done    = tcell.StyleDefault.Dim(true)
 	warning = tcell.StyleDefault.Reverse(true)
 )
@@ -26,7 +28,7 @@ func (s *Screen) draw() {
 		} else {
 			x := 0
 			if s.Vim != nil {
-				x = s.putText(x, h, modeLabels[s.Vim.Mode()], heading)
+				x = s.putText(x, h, modeLabels[s.Vim.Mode()], label)
 			}
 			s.putText(x, h, s.status(), warning)
 		}
