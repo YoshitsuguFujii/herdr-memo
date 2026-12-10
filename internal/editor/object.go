@@ -22,13 +22,14 @@ var objects = map[rune]object{
 	'}':  bracketed("{", "}"),
 }
 
-// words takes the run of clusters of one class the cursor is on. Around a word it takes the blanks after
-// it too, or the blanks before it when none follow; around blanks it takes the word after them too.
+// words takes the run of clusters of one class the cursor is on, and nothing on an empty line. Around a word
+// it takes the blanks after it too, or the blanks before it when none follow; around blanks it takes the
+// word after them too.
 func words(class func(Cluster) charClass) object {
 	return func(b *Buffer, around bool) (Cursor, Cursor, bool) {
 		line := b.lines[b.cur.Line]
 		if len(line) == 0 {
-			return b.cur, b.cur, false
+			return b.cur, b.cur, true
 		}
 		run := func(at int) (start, end int) {
 			start, end = at, at

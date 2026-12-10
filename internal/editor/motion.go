@@ -33,7 +33,8 @@ type moving struct {
 	// n is how many times to move: the count, or 1 without one.
 	n     int
 	count int
-	// op is set for an operator's motion, which may go past the last character of a line.
+	// op is set for an operator's motion, which may go past the last character of a line. As in vim, its h, l
+	// and w that cannot move take nothing instead of ending the command, so c still enters insert mode.
 	op    bool
 	width int
 	// arg is the character f, F, t and T find; again is set when ; or , find it again.
@@ -108,7 +109,7 @@ func findChar(dir int, till bool) func(m *moving) (Cursor, bool) {
 }
 
 func left(m *moving) (Cursor, bool) {
-	return Cursor{Line: m.cur.Line, Col: max(m.cur.Col-m.n, 0)}, m.cur.Col > 0
+	return Cursor{Line: m.cur.Line, Col: max(m.cur.Col-m.n, 0)}, m.cur.Col > 0 || m.op
 }
 
 func right(m *moving) (Cursor, bool) {
@@ -116,7 +117,7 @@ func right(m *moving) (Cursor, bool) {
 	if !m.op {
 		last--
 	}
-	return Cursor{Line: m.cur.Line, Col: min(m.cur.Col+m.n, last)}, m.cur.Col < last
+	return Cursor{Line: m.cur.Line, Col: min(m.cur.Col+m.n, last)}, m.cur.Col < last || m.op
 }
 
 // down moves by screen rows on its own, and by lines for an operator.
@@ -179,7 +180,7 @@ func wordForward(m *moving) (Cursor, bool) {
 		if !m.op && c.Col > 0 && c.Col == len(m.lines[c.Line]) {
 			c.Col--
 		}
-		return c, c != m.cur
+		return c, c != m.cur || m.op
 	}
 	for count := m.n - 1; count >= 0; count-- {
 		class := m.classAt(c)

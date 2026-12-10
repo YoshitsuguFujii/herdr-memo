@@ -64,19 +64,24 @@ func TestNormalModeMotionsMoveTheCursorWithoutChangingTheText(t *testing.T) {
 
 func TestNormalModeDeletesAndChanges(t *testing.T) {
 	checkVim(t, map[string]vimCase{
-		"x deletes the character":            {"abc", "lx", "ac", Cursor{0, 1}},
-		"x on the last character steps back": {"abc", "$x", "ab", Cursor{0, 1}},
-		"x on an empty line does nothing":    {"", "x", "", Cursor{0, 0}},
-		"dd deletes the line":                {"a\nb\nc", "jdd", "a\nc", Cursor{1, 0}},
-		"dd on the last line goes up":        {"a\nb\nc", "Gdd", "a\nb", Cursor{1, 0}},
-		"dd on the only line empties it":     {"abc", "dd", "", Cursor{0, 0}},
-		"D deletes to the line end":          {"abc def", "wD", "abc ", Cursor{0, 3}},
-		"dw deletes the word and its blanks": {"foo bar", "dw", "bar", Cursor{0, 0}},
-		"dw on the last word keeps the line": {"foo bar\nbaz", "wdw", "foo \nbaz", Cursor{0, 3}},
-		"cw changes only the word":           {"foo bar", "cwX\x1b", "X bar", Cursor{0, 0}},
-		"cc changes the whole line":          {"  foo\nbar", "ccX\x1b", "X\nbar", Cursor{0, 0}},
-		"C changes to the line end":          {"foo bar", "wCX\x1b", "foo X", Cursor{0, 4}},
-		"a d and an Esc delete nothing":      {"abc", "d\x1bx", "bc", Cursor{0, 0}},
+		"x deletes the character":             {"abc", "lx", "ac", Cursor{0, 1}},
+		"x on the last character steps back":  {"abc", "$x", "ab", Cursor{0, 1}},
+		"x on an empty line does nothing":     {"", "x", "", Cursor{0, 0}},
+		"dd deletes the line":                 {"a\nb\nc", "jdd", "a\nc", Cursor{1, 0}},
+		"dd on the last line goes up":         {"a\nb\nc", "Gdd", "a\nb", Cursor{1, 0}},
+		"dd on the only line empties it":      {"abc", "dd", "", Cursor{0, 0}},
+		"D deletes to the line end":           {"abc def", "wD", "abc ", Cursor{0, 3}},
+		"dw deletes the word and its blanks":  {"foo bar", "dw", "bar", Cursor{0, 0}},
+		"dw on the last word keeps the line":  {"foo bar\nbaz", "wdw", "foo \nbaz", Cursor{0, 3}},
+		"cw changes only the word":            {"foo bar", "cwX\x1b", "X bar", Cursor{0, 0}},
+		"cc changes the whole line":           {"  foo\nbar", "ccX\x1b", "X\nbar", Cursor{0, 0}},
+		"C changes to the line end":           {"foo bar", "wCX\x1b", "foo X", Cursor{0, 4}},
+		"a d and an Esc delete nothing":       {"abc", "d\x1bx", "bc", Cursor{0, 0}},
+		"s on an empty line inserts":          {"a\n\nb", "jsX\x1b", "a\nX\nb", Cursor{1, 0}},
+		"cw on the last line, empty, inserts": {"a\n", "jcwX\x1b", "a\nX", Cursor{1, 0}},
+		"ciw on an empty line inserts":        {"a\n\nb", "jciwX\x1b", "a\nX\nb", Cursor{1, 0}},
+		"ch at the line start inserts":        {"abc", "chX\x1b", "Xabc", Cursor{0, 0}},
+		"cj on the last line does nothing":    {"a", "cjiX\x1b", "Xa", Cursor{0, 0}},
 	})
 }
 
