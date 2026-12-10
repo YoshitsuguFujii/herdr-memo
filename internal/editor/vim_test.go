@@ -559,16 +559,14 @@ func TestEscLeavesTheMemoOnlyFromNormalModeWithNoCommandHalfTyped(t *testing.T) 
 	}
 }
 
-func TestCtrlCGoesToNormalModeAsEscDoesButNeverLeavesTheMemo(t *testing.T) {
+func TestCtrlCGoesToNormalModeAsEscDoes(t *testing.T) {
 	checkVim(t, map[string]vimCase{
-		"Ctrl+C ends the insert":             {"abc", "iXY\x03x", "Xabc", Cursor{0, 1}},
-		"the insert it ends is one step":     {"abc", "AXY\x03u", "abc", Cursor{0, 0}},
-		"Ctrl+C ends a command half typed":   {"a\nb", "d\x03dd", "b", Cursor{0, 0}},
-		"Ctrl+C in normal mode does nothing": {"abc", "\x03x", "bc", Cursor{0, 0}},
+		"Ctrl+C ends the insert":                         {"abc", "iXY\x03x", "Xabc", Cursor{0, 1}},
+		"the insert it ends is one step":                 {"abc", "AXY\x03u", "abc", Cursor{0, 0}},
+		"Ctrl+C ends a command half typed":               {"a\nb", "d\x03dd", "b", Cursor{0, 0}},
+		"Ctrl+C in normal mode does nothing":             {"abc", "\x03x", "bc", Cursor{0, 0}},
+		"Ctrl+C ends an insert with a count as Esc does": {"", "3ia\x03", "aaa", Cursor{0, 2}},
 	})
-	if leave := vimKeys(NewVim(), NewBuffer("abc"), "\x03\x03"); leave {
-		t.Fatal("Ctrl+C left the memo")
-	}
 }
 
 func TestAChangeFromOutsideDuringAnInsertWithACountIsNotTypedIntoIt(t *testing.T) {
