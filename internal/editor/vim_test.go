@@ -496,16 +496,16 @@ func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
 		"i{ that ends at a line break leaves the brackets":                  {"x {a\n\n}", "lllvi{d", "x {}", Cursor{0, 3}},
 		"V selects lines":                                                   {"a\nb\nc", "Vjd", "c", Cursor{0, 0}},
 		"c on lines changes them to one":                                    {"ab\ncd\ne", "VjcX\x1b", "X\ne", Cursor{0, 0}},
-		"> shifts the selected lines":                                       {"a\nb\nc", "Vj>", "  a\n  b\nc", Cursor{0, 2}},
-		"2> shifts them twice":                                              {"a\nb\nc", "Vj2>", "    a\n    b\nc", Cursor{0, 4}},
-		"< takes blanks off the selected lines":                             {"  a\n  b", "Vj<", "a\nb", Cursor{0, 0}},
+		"> shifts the selected lines":                                       {"a\nb\nc", "Vj>", "  a\n  b\nc", Cursor{1, 0}},
+		"2> shifts them twice":                                              {"a\nb\nc", "Vj2>", "    a\n    b\nc", Cursor{1, 0}},
+		"< takes blanks off the selected lines":                             {"  a\n  b", "Vj<", "a\nb", Cursor{1, 0}},
 		"V after v selects lines":                                           {"ab\ncd", "lvVd", "cd", Cursor{0, 0}},
 		"v again leaves visual mode":                                        {"abc", "vlvx", "ac", Cursor{0, 1}},
 		"Esc leaves visual mode":                                            {"abc", "vl\x1bx", "ac", Cursor{0, 1}},
 		"Ctrl+C leaves visual mode":                                         {"abc", "vl\x03x", "ac", Cursor{0, 1}},
 		"a selection ending on an empty line takes its break":               {"a\n\nb", "vjd", "b", Cursor{0, 0}},
-		"> of a selection ending on an empty line leaves the next line":     {"a\n\nb", "vj>", "  a\n\nb", Cursor{0, 2}},
-		"< of a selection ending on an empty line leaves the next line":     {"  a\n\n  b", "vj<", "a\n\n  b", Cursor{0, 0}},
+		"> of a selection ending on an empty line leaves the next line":     {"a\n\nb", "vj>", "  a\n\nb", Cursor{1, 0}},
+		"< of a selection ending on an empty line leaves the next line":     {"  a\n\n  b", "vj<", "a\n\n  b", Cursor{1, 0}},
 		"a count moves further":                                             {"a b c d", "v2wd", " d", Cursor{0, 0}},
 		"f moves the end of the selection":                                  {"abc,d", "vf,d", "d", Cursor{0, 0}},
 		"/ moves the end of the selection":                                  {"ab cd", "v/c\rd", "d", Cursor{0, 0}},
@@ -517,12 +517,25 @@ func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
 		". takes no break where the selection did not end on an empty line": {"a\n\nb\nc\nX\nd", "vjdj.", "b\n\nd", Cursor{1, 0}},
 		". after c on a selection types the text again":                     {"abcdef", "vlcX\x1bl.", "XXef", Cursor{0, 1}},
 		"u takes back what the selection did":                               {"abc", "vldu", "abc", Cursor{0, 0}},
-		"< that takes off nothing is no change for .":                       {"ab\ncd", "xjV<.", "b\nd", Cursor{1, 0}},
+		"< that takes off nothing is no change for .":                       {"ab\ncd", "xjV<\x1b.", "b\nd", Cursor{1, 0}},
 		"d of nothing on the last empty line is no change for .":            {"ab\n", "xjvdk.", "\n", Cursor{0, 0}},
 	})
 	if leave := vimKeys(NewVim(), NewBuffer("abc"), "v\x1b"); leave {
 		t.Fatal("Esc in visual mode left the memo")
 	}
+}
+
+func TestAShiftStaysInVisualModeOnTheSameSelectionWhileOtherOperatorsLeaveIt(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"> again shifts the same lines":                {"a\nb\nc", "Vj>>", "    a\n    b\nc", Cursor{1, 0}},
+		"< after > takes the blanks off again":         {"a\nb\nc", "Vj><", "a\nb\nc", Cursor{1, 0}},
+		"a count on the next > shifts that many times": {"a\nb", "Vj>2>", "      a\n      b", Cursor{1, 0}},
+		"the characters selected stay selected":        {"abcd\nefgh", "lvj>>", "    abcd\n    efgh", Cursor{1, 1}},
+		"ends left past their line move onto it":       {"  ab\n  cd", "lllvj<d", "a", Cursor{0, 0}},
+		"d after > takes the selected lines":           {"a\nb\nc", "Vj>d", "c", Cursor{0, 0}},
+		"Esc after > goes to normal mode":              {"a\nb\nc", "Vj>\x1bx", "  a\n b\nc", Cursor{1, 0}},
+		"after Esc, . shifts as many lines again":      {"a\nb\nc\nd", "Vj>\x1bj.", "  a\n  b\n  c\n  d", Cursor{2, 2}},
+	})
 }
 
 func TestTheSelectionHasTheTextBetweenItsEnds(t *testing.T) {

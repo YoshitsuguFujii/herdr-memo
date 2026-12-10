@@ -74,8 +74,13 @@ func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
 
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 	r := regionOf(sel)
+	mode, anchor, cur := v.mode, v.anchor, b.cur
 	v.endVisual()
 	v.operateOnSpan(b, c, b.spanOfSelection(sel, c.op))
+	if c.op == '>' || c.op == '<' {
+		// As vim's vnoremap > >gv does: the shift keeps the selection, so another > shifts it one step more.
+		v.mode, v.anchor, b.cur = mode, b.within(anchor), b.within(cur)
+	}
 	return &r
 }
 

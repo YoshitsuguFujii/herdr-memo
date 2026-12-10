@@ -164,6 +164,14 @@ func (b *Buffer) cursorRow(rows []Row) (int, int) {
 	return 0, 0
 }
 
+// within is c brought inside the text and onto a character, for a selection taken up again after the lines
+// it was made on have changed.
+func (b *Buffer) within(c Cursor) Cursor {
+	c.Line = min(c.Line, len(b.lines)-1)
+	c.Col = min(c.Col, max(len(b.lines[c.Line])-1, 0))
+	return c
+}
+
 func (b *Buffer) clampCursor() {
 	if b.cur.Line >= len(b.lines) {
 		b.cur.Line = len(b.lines) - 1
