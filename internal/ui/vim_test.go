@@ -301,13 +301,13 @@ func TestInNormalModeMoveKeysWorkAndKeepTheCursorOnACharacter(t *testing.T) {
 	}
 }
 
-func TestInNormalModeKeysThatChangeTextWithoutVimDoNothing(t *testing.T) {
+func TestInNormalModeKeysThatChangeTextWithoutVimLeaveTheTextAsItIs(t *testing.T) {
 	store, k := savedMemo(t, "abc")
 	s, _ := openVimScreen(t, store, k, 40, 10)
 	press(s, tcell.KeyEnter, tcell.KeyTab, tcell.KeyBackspace2, tcell.KeyCtrlD)
 	settle(s)
-	if got := onDisk(t, store, k); got != "abc" {
-		t.Fatalf("memo = %q", got)
+	if shown, saved := s.buf.String(), onDisk(t, store, k); shown != "abc" || saved != "abc" {
+		t.Fatalf("memo shown %q, saved %q", shown, saved)
 	}
 }
 

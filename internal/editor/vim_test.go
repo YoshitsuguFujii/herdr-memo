@@ -117,6 +117,7 @@ func TestACommandRepeatedByAHugeCountStopsShortOfFillingTheMemory(t *testing.T) 
 		"> in visual mode":               {strings.Repeat("x\n", 100), "VG99999>", ""},
 		"an insert of text pasted in it": {strings.Repeat("x", 100), "99999i", strings.Repeat("y", 100)},
 	}
+	const mebibyte = 1 << 20
 	for name, c := range cases {
 		b, v := NewBuffer(c.text), NewVim()
 		vimKeys(v, b, c.keys)
@@ -124,13 +125,13 @@ func TestACommandRepeatedByAHugeCountStopsShortOfFillingTheMemory(t *testing.T) 
 			v.Paste(b, c.pasted)
 			vimKeys(v, b, "\x1b")
 		}
-		if grew := len(b.String()) - len(c.text); grew <= 0 || grew >= 99999*len(c.text) {
-			t.Errorf("%s: the text grew by %d bytes", name, grew)
+		if repeated := len(b.String()) - len(c.text) - len(c.pasted); repeated <= 0 || repeated > mebibyte {
+			t.Errorf("%s: the count made %d bytes, want some and no more than a mebibyte", name, repeated)
 		}
 	}
 }
 
-func TestAShiftInVisualModeWithALargeCountIndentsOnce(t *testing.T) {
+func TestAShiftInVisualModeIndentsAsManyTimesAsALargeCount(t *testing.T) {
 	b, v := NewBuffer("a"), NewVim()
 	vimKeys(v, b, "V99999>")
 	if want := strings.Repeat("  ", 99999) + "a"; b.String() != want {
