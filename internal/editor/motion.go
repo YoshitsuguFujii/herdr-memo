@@ -126,7 +126,7 @@ func down(m *moving) (Cursor, bool) {
 		line := min(m.cur.Line+m.n, len(m.lines)-1)
 		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
 	}
-	return m.rowsAway(m.n, m.width, m.Down)
+	return m.rowsAway(m.n, m.width)
 }
 
 func up(m *moving) (Cursor, bool) {
@@ -134,22 +134,22 @@ func up(m *moving) (Cursor, bool) {
 		line := max(m.cur.Line-m.n, 0)
 		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
 	}
-	return m.rowsAway(m.n, m.width, m.Up)
+	return m.rowsAway(-m.n, m.width)
 }
 
-// rowsAway is where n steps of Up or Down go; the column they aim for stays set, as it does when they move.
-func (b *Buffer) rowsAway(n, width int, step func(int)) (Cursor, bool) {
-	from := b.cur
-	for range n {
-		was := b.cur
-		step(width)
-		if b.cur == was {
-			break
-		}
+// rowsAway is where n screen rows down go, or up for a negative n, stopping at the first or the last row;
+// the column they aim for stays set, as it does when Up and Down move.
+func (b *Buffer) rowsAway(n, width int) (Cursor, bool) {
+	rows := b.Rows(width)
+	ri, x := b.cursorRow(rows)
+	if b.goalX < 0 {
+		b.goalX = x
 	}
-	to := b.cur
-	b.cur = from
-	return to, to != from
+	target := min(max(ri+n, 0), len(rows)-1)
+	if target == ri {
+		return b.cur, false
+	}
+	return Cursor{Line: rows[target].Line, Col: b.colAt(rows[target], b.goalX)}, true
 }
 
 func lineEnd(m *moving) (Cursor, bool) {

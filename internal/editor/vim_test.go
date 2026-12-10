@@ -107,6 +107,8 @@ func TestACountRepeatsAMotionOrACommand(t *testing.T) {
 		"counts that multiply past the largest stop":   {"a b c d e", "$99999d99999b", "e", Cursor{0, 0}},
 		"99999n over many matches goes round them":     {strings.Repeat("x ", 30000), "/x\r99999n", strings.Repeat("x ", 30000), Cursor{0, 20000}},
 		"9999J joins that many lines":                  {strings.Repeat("a\n", 10000), "9999J", strings.Repeat("a ", 9998) + "a\na\n", Cursor{0, 19995}},
+		"99999j over many lines stops on the last":     {strings.Repeat("a\n", 20000), "99999j", strings.Repeat("a\n", 20000), Cursor{20000, 0}},
+		"99999k over many lines stops on the first":    {strings.Repeat("a\n", 20000), "G99999k", strings.Repeat("a\n", 20000), Cursor{0, 0}},
 	})
 }
 
