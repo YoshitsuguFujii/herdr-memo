@@ -120,7 +120,6 @@ func right(m *moving) (Cursor, bool) {
 	return Cursor{Line: m.cur.Line, Col: min(m.cur.Col+m.n, last)}, m.cur.Col < last || m.op
 }
 
-// down moves by screen rows on its own, and by lines for an operator.
 func down(m *moving) (Cursor, bool) {
 	if m.op {
 		line := min(m.cur.Line+m.n, len(m.lines)-1)

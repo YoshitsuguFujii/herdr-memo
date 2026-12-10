@@ -83,11 +83,11 @@ func (v *Vim) Key(b *Buffer, k rune, width int) {
 			v.typed(func(b *Buffer) { b.Type(k) })
 		}
 	default:
-		v.normal(b, k, width)
+		v.commandKey(b, k, width)
 	}
 }
 
-func (v *Vim) normal(b *Buffer, r rune, width int) {
+func (v *Vim) commandKey(b *Buffer, r rune, width int) {
 	keys := []rune(v.pending + string(r))
 	v.pending = ""
 	parse := parseCommand
