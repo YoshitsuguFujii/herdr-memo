@@ -5,6 +5,9 @@ type Mode int
 const (
 	Normal Mode = iota
 	Insert
+	// Visual selects from one character to another, and VisualLine whole lines.
+	Visual
+	VisualLine
 )
 
 // Vim is the state vim keys keep beside the buffer. Its one register lives only in the memo.
@@ -26,14 +29,18 @@ type Vim struct {
 	// search is the last text searched for, which n and N find again; query is the search being typed.
 	search search
 	query  *query
+	// anchor is where the selection of visual mode started; the cursor is its other end.
+	anchor Cursor
 	// message is what the last key has to say on the bottom row, such as a search that found nothing.
 	message string
 }
 
-// edit is a change . can make again: the command, and what was typed in the insert it started.
+// edit is a change . can make again: the command, and what was typed in the insert it started. A change
+// made in visual mode keeps how much text it took.
 type edit struct {
-	cmd   command
-	typed []func(*Buffer)
+	cmd    command
+	typed  []func(*Buffer)
+	region *region
 }
 
 type register struct {
@@ -62,6 +69,10 @@ func (v *Vim) Key(b *Buffer, k rune, width int) (changed bool) {
 	case v.mode == Insert && k == CtrlC:
 		v.toNormal(b)
 		return false
+	case k == CtrlC && v.mode != Normal:
+		v.pending = ""
+		v.leaveVisual(b)
+		return false
 	case v.mode == Insert:
 		if !b.Type(k) {
 			return false
@@ -75,7 +86,11 @@ func (v *Vim) Key(b *Buffer, k rune, width int) (changed bool) {
 func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 	keys := []rune(v.pending + string(r))
 	v.pending = ""
-	c, p := parseCommand(keys)
+	parse := parseCommand
+	if v.mode != Normal {
+		parse = parseVisual
+	}
+	c, p := parse(keys)
 	switch {
 	case p == incomplete:
 		v.pending = string(keys)
@@ -88,9 +103,15 @@ func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 		return v.travel(b, &v.future, &v.history, c.times())
 	}
 	before := snapshot{b.String(), b.cur}
-	if c.what == "." {
+	if sel, ok := v.Selected(b); ok && c.op != 0 {
+		before.cur = sel.From
+	}
+	switch {
+	case c.what == ".":
 		v.repeat(b, c, width)
-	} else {
+	case v.mode != Normal:
+		v.runVisual(b, c, width)
+	default:
 		v.run(b, c, width)
 		if c.changes() && (b.String() != before.text || v.mode == Insert) {
 			v.last, v.recording = edit{cmd: c}, v.mode == Insert
@@ -120,6 +141,8 @@ func (v *Vim) Escape(b *Buffer) (leave bool) {
 		v.pending = ""
 	case v.mode == Insert:
 		v.toNormal(b)
+	case v.mode != Normal:
+		v.mode = Normal
 	default:
 		return true
 	}
@@ -132,6 +155,7 @@ func (v *Vim) Reset(b *Buffer) {
 	if v.mode == Insert {
 		v.toNormal(b)
 	}
+	v.leaveVisual(b)
 }
 
 func (v *Vim) toNormal(b *Buffer) {
@@ -153,7 +177,11 @@ func (v *Vim) repeat(b *Buffer, c command, width int) {
 	if c.count > 0 {
 		v.last.cmd.count = c.count
 	}
-	v.run(b, v.last.cmd, width)
+	if v.last.region != nil {
+		v.operateTimes(b, v.last.cmd, v.last.region.at(b))
+	} else {
+		v.run(b, v.last.cmd, width)
+	}
 	if v.mode == Insert {
 		for _, typed := range v.last.typed {
 			typed(b)
@@ -187,6 +215,7 @@ func (v *Vim) Paste(b *Buffer, text string) {
 		v.typed(func(b *Buffer) { b.Insert(text) })
 		return
 	}
+	v.leaveVisual(b)
 	before := snapshot{b.String(), b.cur}
 	b.Insert(text)
 	v.remember(before)
@@ -201,6 +230,7 @@ func (v *Vim) Forget(b *Buffer) {
 	if v.change != nil {
 		v.change = &snapshot{b.String(), b.cur}
 	}
+	v.leaveVisual(b)
 	if v.mode == Normal {
 		v.settle(b)
 	}
@@ -210,11 +240,19 @@ func (v *Vim) Forget(b *Buffer) {
 // and in insert mode leaves . to type only what comes after it, where the cursor is then.
 func (v *Vim) Moved(b *Buffer) {
 	v.pending = ""
-	if v.mode == Normal {
+	if v.mode != Insert {
 		v.settle(b)
 	}
 	if v.recording {
 		v.last = edit{cmd: command{what: "i"}}
+	}
+}
+
+// leaveVisual goes back to normal mode from visual mode.
+func (v *Vim) leaveVisual(b *Buffer) {
+	if v.mode == Visual || v.mode == VisualLine {
+		v.mode = Normal
+		v.settle(b)
 	}
 }
 

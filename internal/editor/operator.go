@@ -123,7 +123,8 @@ func (v *Vim) yank(b *Buffer, s span) {
 	v.reg = register{text: b.text(s), lines: s.lines}
 }
 
-// put puts the register n times. It leaves the cursor on the last character put, or on the first line put.
+// put puts the register n times. It leaves the cursor on the last character put, or at the start of what
+// it put when that takes more than one line.
 func (v *Vim) put(b *Buffer, after bool, n int) {
 	if v.reg.lines {
 		at := b.cur.Line
@@ -146,8 +147,12 @@ func (v *Vim) put(b *Buffer, after bool, n int) {
 	if after && len(b.lines[b.cur.Line]) > 0 {
 		b.cur.Col++
 	}
+	start := b.cur
 	b.Insert(strings.Repeat(v.reg.text, n))
 	b.cur.Col--
+	if strings.Contains(v.reg.text, "\n") {
+		b.cur = start
+	}
 }
 
 // replace puts text in place of the n clusters from the cursor, and nothing when the line has fewer.

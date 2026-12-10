@@ -25,8 +25,8 @@ func (s *Screen) draw() {
 			prompt.x = s.putText(0, h, prompt.text, plain)
 		} else {
 			x := 0
-			if s.Vim != nil && s.Vim.Mode() == editor.Insert {
-				x = s.putText(x, h, "-- INSERT -- ", heading)
+			if s.Vim != nil {
+				x = s.putText(x, h, modeLabels[s.Vim.Mode()], heading)
 			}
 			s.putText(x, h, s.status(), warning)
 		}
@@ -34,18 +34,23 @@ func (s *Screen) draw() {
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
 	s.top = scrollTop(s.top, cursorRow, h)
+	sel, selecting := s.selection()
 	for y := 0; y < h && s.top+y < len(rows); y++ {
 		r := rows[s.top+y]
 		line := s.buf.Line(r.Line)
 		style := lineStyle(line)
 		x := 0
-		for _, c := range line[r.Start:r.End] {
+		for i, c := range line[r.Start:r.End] {
 			text := editor.Printable(c.Text)
 			if c.Text == "\t" {
 				text = " "
 			}
-			s.screen.Put(x, y, text, style)
+			s.screen.Put(x, y, text, style.Reverse(selecting && sel.Has(r.Line, r.Start+i)))
 			x += c.Width
+		}
+		// An empty line shows it is selected with one cell, as in vim.
+		if len(line) == 0 && selecting && sel.Has(r.Line, 0) {
+			s.screen.Put(0, y, " ", plain.Reverse(true))
 		}
 	}
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
@@ -102,8 +107,23 @@ func (s *Screen) putText(x, y int, text string, style tcell.Style) int {
 }
 
 var cursorShapes = map[editor.Mode]tcell.CursorStyle{
-	editor.Normal: tcell.CursorStyleSteadyBlock,
-	editor.Insert: tcell.CursorStyleSteadyBar,
+	editor.Normal:     tcell.CursorStyleSteadyBlock,
+	editor.Insert:     tcell.CursorStyleSteadyBar,
+	editor.Visual:     tcell.CursorStyleSteadyBlock,
+	editor.VisualLine: tcell.CursorStyleSteadyBlock,
+}
+
+var modeLabels = map[editor.Mode]string{
+	editor.Insert:     "-- INSERT -- ",
+	editor.Visual:     "-- VISUAL -- ",
+	editor.VisualLine: "-- VISUAL LINE -- ",
+}
+
+func (s *Screen) selection() (editor.Selection, bool) {
+	if s.Vim == nil {
+		return editor.Selection{}, false
+	}
+	return s.Vim.Selected(s.buf)
 }
 
 func (s *Screen) status() string {

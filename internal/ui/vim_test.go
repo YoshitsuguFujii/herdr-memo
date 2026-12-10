@@ -142,6 +142,61 @@ func TestTheBottomRowShowsInsertModeBeforeTheWarningAndIsEmptyInNormalMode(t *te
 	}
 }
 
+func TestTheBottomRowShowsVisualMode(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, sim := openVimScreen(t, store, k, 60, 5)
+	typeInto(s, "v")
+	if got := lastRow(s, sim); got != "-- VISUAL --" {
+		t.Fatalf("visual mode bottom row = %q", got)
+	}
+	typeInto(s, "V")
+	if got := lastRow(s, sim); got != "-- VISUAL LINE --" {
+		t.Fatalf("visual line mode bottom row = %q", got)
+	}
+}
+
+// reversed is which characters of a row are drawn reversed, as R and ., up to the last reversed one.
+func reversed(sim tcell.SimulationScreen, y int) string {
+	cells, w, _ := sim.GetContents()
+	var sb strings.Builder
+	for _, c := range cells[y*w : (y+1)*w] {
+		_, _, attrs := c.Style.Decompose()
+		switch {
+		case len(c.Runes) == 0: // the right half of a wide character
+		case attrs&tcell.AttrReverse != 0:
+			sb.WriteByte('R')
+		default:
+			sb.WriteByte('.')
+		}
+	}
+	return strings.TrimRight(sb.String(), ".")
+}
+
+func TestTheSelectionIsDrawnReversed(t *testing.T) {
+	store, k := savedMemo(t, "abcd\n\nefgh\nメモ")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "lvjjl")
+	s.draw()
+	for y, want := range []string{".RRR", "R", "RRR", ""} {
+		if got := reversed(sim, y); got != want {
+			t.Fatalf("row %d reversed %q, want %q", y, got, want)
+		}
+	}
+	typeInto(s, "Vj")
+	s.draw()
+	if got := reversed(sim, 3); got != "RR" {
+		t.Fatalf("a wide line in the line selection reversed %q", got)
+	}
+	press(s, tcell.KeyEscape)
+	s.draw()
+	if got := reversed(sim, 0); got != "" {
+		t.Fatalf("after Esc row 0 reversed %q", got)
+	}
+	if s.quitting {
+		t.Fatal("Esc in visual mode closed the popup")
+	}
+}
+
 func TestTheCursorIsABlockInNormalModeAndABarInInsertMode(t *testing.T) {
 	store, k := savedMemo(t, "memo")
 	s, sim := openVimScreen(t, store, k, 40, 10)

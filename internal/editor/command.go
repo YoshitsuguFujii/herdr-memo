@@ -46,6 +46,8 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	"~": func(_ *Vim, b *Buffer, c command) { b.toggleCase(c.times()) },
 	"J": func(_ *Vim, b *Buffer, c command) { b.join(max(c.count, 2)) },
 	"/": func(v *Vim, _ *Buffer, c command) { v.query = &query{count: c.count} },
+	"v": func(v *Vim, b *Buffer, _ command) { v.visual(b, Visual) },
+	"V": func(v *Vim, b *Buffer, _ command) { v.visual(b, VisualLine) },
 	// u, Ctrl+R and . are run by normal, which keeps the steps they take back and make.
 	"u":           nil,
 	string(CtrlR): nil,

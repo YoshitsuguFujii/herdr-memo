@@ -217,12 +217,13 @@ func TestKeysThatStandForAnOperatorWithAMotion(t *testing.T) {
 
 func TestYankAndPutUseOneRegister(t *testing.T) {
 	checkVim(t, map[string]vimCase{
-		"yy p puts the line below":           {"a\nb", "yyp", "a\na\nb", Cursor{1, 0}},
-		"yy P puts the line above":           {"a\nb", "jyykP", "b\na\nb", Cursor{0, 0}},
-		"dd p moves the line down":           {"a\nb\nc", "ddp", "b\na\nc", Cursor{1, 0}},
-		"x p swaps two characters":           {"abc", "xp", "bac", Cursor{0, 1}},
-		"x P puts the character back":        {"abc", "lxP", "abc", Cursor{0, 1}},
-		"p with nothing yanked does nothing": {"abc", "p", "abc", Cursor{0, 0}},
+		"yy p puts the line below":                               {"a\nb", "yyp", "a\na\nb", Cursor{1, 0}},
+		"yy P puts the line above":                               {"a\nb", "jyykP", "b\na\nb", Cursor{0, 0}},
+		"dd p moves the line down":                               {"a\nb\nc", "ddp", "b\na\nc", Cursor{1, 0}},
+		"x p swaps two characters":                               {"abc", "xp", "bac", Cursor{0, 1}},
+		"x P puts the character back":                            {"abc", "lxP", "abc", Cursor{0, 1}},
+		"p with nothing yanked does nothing":                     {"abc", "p", "abc", Cursor{0, 0}},
+		"p of more than one line leaves the cursor at its start": {"ab\ncd", "lvjy$p", "abb\ncd\ncd", Cursor{0, 2}},
 	})
 }
 
@@ -358,6 +359,52 @@ func TestTextPastedIntoTheSearchGoesOnOneLine(t *testing.T) {
 	v.Paste(b, "b\nc")
 	if prompt, _ := v.Prompt(); prompt != "/bc" || b.String() != "a\nbc" {
 		t.Fatalf("prompt %q, text %q", prompt, b.String())
+	}
+}
+
+func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"v and motions select, d deletes":                     {"abcdef", "lvlld", "aef", Cursor{0, 1}},
+		"the selection can go back from where it started":     {"abcdef", "$vhhd", "abc", Cursor{0, 2}},
+		"x deletes the selection":                             {"abc", "lvhx", "c", Cursor{0, 0}},
+		"y yanks the selection and goes to its start":         {"ab\ncd", "lvjyP", "ab\ncdb\ncd", Cursor{0, 1}},
+		"c changes the selection":                             {"abc def", "vecX\x1b", "X def", Cursor{0, 0}},
+		"V selects lines":                                     {"a\nb\nc", "Vjd", "c", Cursor{0, 0}},
+		"c on lines changes them to one":                      {"ab\ncd\ne", "VjcX\x1b", "X\ne", Cursor{0, 0}},
+		"> shifts the selected lines":                         {"a\nb\nc", "Vj>", "  a\n  b\nc", Cursor{0, 2}},
+		"2> shifts them twice":                                {"a\nb\nc", "Vj2>", "    a\n    b\nc", Cursor{0, 4}},
+		"< takes blanks off the selected lines":               {"  a\n  b", "Vj<", "a\nb", Cursor{0, 0}},
+		"V after v selects lines":                             {"ab\ncd", "lvVd", "cd", Cursor{0, 0}},
+		"v again leaves visual mode":                          {"abc", "vlvx", "ac", Cursor{0, 1}},
+		"Esc leaves visual mode":                              {"abc", "vl\x1bx", "ac", Cursor{0, 1}},
+		"Ctrl+C leaves visual mode":                           {"abc", "vl\x03x", "ac", Cursor{0, 1}},
+		"a selection ending on an empty line takes its break": {"a\n\nb", "vjd", "b", Cursor{0, 0}},
+		"a count moves further":                               {"a b c d", "v2wd", " d", Cursor{0, 0}},
+		"f moves the end of the selection":                    {"abc,d", "vf,d", "d", Cursor{0, 0}},
+		"/ moves the end of the selection":                    {"ab cd", "v/c\rd", "d", Cursor{0, 0}},
+		". deletes as many characters again":                  {"abcdef", "lvlld.", "a", Cursor{0, 0}},
+		". deletes as many lines again":                       {"a\nb\nc\nd\ne", "Vjd.", "e", Cursor{0, 0}},
+		"u takes back what the selection did":                 {"abc", "vldu", "abc", Cursor{0, 0}},
+	})
+	if leave := vimKeys(NewVim(), NewBuffer("abc"), "v\x1b"); leave {
+		t.Fatal("Esc in visual mode left the memo")
+	}
+}
+
+func TestTheSelectionHasTheTextBetweenItsEnds(t *testing.T) {
+	b, v := NewBuffer("abc\ndef"), NewVim()
+	vimKeys(v, b, "lvj")
+	sel, ok := v.Selected(b)
+	if !ok || sel.Has(0, 0) || !sel.Has(0, 1) || !sel.Has(0, 3) || !sel.Has(1, 1) || sel.Has(1, 2) {
+		t.Fatalf("charwise selection %+v", sel)
+	}
+	vimKeys(v, b, "V")
+	if sel, _ := v.Selected(b); !sel.Has(0, 0) || !sel.Has(1, 2) {
+		t.Fatalf("linewise selection %+v", sel)
+	}
+	vimKeys(v, b, "\x1b")
+	if _, ok := v.Selected(b); ok {
+		t.Fatal("a selection in normal mode")
 	}
 }
 
