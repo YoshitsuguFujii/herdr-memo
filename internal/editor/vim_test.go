@@ -479,6 +479,9 @@ func TestTextPastedIntoTheSearchGoesOnOneLine(t *testing.T) {
 	if prompt, _ := v.Prompt(); prompt != "/bc" || b.String() != "a\nbc" {
 		t.Fatalf("prompt %q, text %q", prompt, b.String())
 	}
+	if got := lit(v, b); got[1] != "HH" {
+		t.Fatalf("the pasted search is lit %q, want the match it has", got)
+	}
 }
 
 func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
@@ -585,7 +588,7 @@ func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
 		"typing in insert mode":          func(v *Vim, b *Buffer) { vimKeys(v, b, "iZ") },
 		"a change that starts an insert": func(v *Vim, b *Buffer) { vimKeys(v, b, "cwZ") },
 		"a paste":                        func(v *Vim, b *Buffer) { v.Paste(b, "Z") },
-		"text replaced from outside":     func(v *Vim, b *Buffer) { b.SetText("zz"); v.Forget(b) },
+		"text replaced from outside":     func(v *Vim, b *Buffer) { b.SetText("zz ab"); v.Forget(b) },
 		"coming into the memo":           func(v *Vim, b *Buffer) { v.Reset(b) },
 	}
 	for name, change := range changing {
