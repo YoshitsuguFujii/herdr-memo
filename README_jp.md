@@ -86,9 +86,9 @@ description = "memo popup"
 ### 編集
 
 - 文字を打つとそのまま入り、少しあとにバックグラウンドで保存します
-- `Enter`、`Backspace`、`Delete`（`Ctrl-D`）、矢印キー（`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`）、`Home` / `End`（`Ctrl-A` / `Ctrl-E`）、`PageUp` / `PageDown` は通常どおりに動きます。`Tab` は空白 2 つを入れます
+- `Enter`、`Backspace`、`Delete`（`Ctrl-D`）、矢印キー（`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`）、`Home` / `End`（`Ctrl-A` / `Ctrl-E`）、`PageUp` / `PageDown` は通常どおりに動きます。`Tab` は空白 2 つを入れます。[vim のキー](#vim-のキー)がオンのときは、ノーマルモードと visual モードの `Ctrl-D` は半画面ずつ動きます
 - 見出しは端末のテーマの青の太字、チェック済みの項目（`- [x]`）は薄く表示します。それ以外は書いたとおりに表示します
-- メモペインでも popup でも、クリックでカーソルが動き、ホイールで本文が動きます。ドラッグで文字を選ぶときは、端末がマウスの報告を飛ばすためのキー（多くの端末では Shift、iTerm2 では Option）を押しながら選んでください
+- メモペインでも popup でも、クリックでカーソルが動き、ホイールで本文が動きます。ドラッグで文字を選ぶときや、Linux の端末で中クリックで貼り付けるときは、端末がマウスの報告を飛ばすためのキー（多くの端末では Shift、iTerm2 では Option）を押しながら操作してください
 - 日本語入力（IME）に対応しています。端末のカーソルは入力している位置にあります
 - popup は、`Esc` か、`toggle`・`popup`・`hide`・`edit` に割り当てたキーで閉じます
 

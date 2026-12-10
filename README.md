@@ -90,11 +90,13 @@ To remember them: `m` for memo, `i` for insert, `f` for floating.
 
 - Typing inserts text, and the memo saves a moment later in the background
 - `Enter`, `Backspace`, `Delete` (`Ctrl-D`), arrow keys (`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`),
-  `Home` / `End` (`Ctrl-A` / `Ctrl-E`) and `PageUp` / `PageDown` work as usual. `Tab` inserts two spaces
+  `Home` / `End` (`Ctrl-A` / `Ctrl-E`) and `PageUp` / `PageDown` work as usual. `Tab` inserts two spaces.
+  With [vim keys](#vim-keys), `Ctrl-D` scrolls half a screen in normal and visual mode
 - Headings are drawn bold in your terminal theme's blue, and checked items (`- [x]`) dim. Everything else
   is shown as written
 - Click to move the cursor, and scroll with the wheel, in the memo pane and in a popup. To select text with
-  a drag, hold the key your terminal uses to get past mouse reporting, such as Shift (Option in iTerm2)
+  a drag, or to paste with a middle click in a Linux terminal, hold the key your terminal uses to get past
+  mouse reporting, such as Shift (Option in iTerm2)
 - Input methods (IME) work: the terminal cursor sits where you type
 - A popup closes on `Esc` or on the keys bound to `toggle`, `popup`, `hide` or `edit`
 

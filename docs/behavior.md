@@ -25,7 +25,7 @@ Details the [README](../README.md) leaves out: what happens in less common cases
 - With nothing typed, `Enter` after `/` finds the last text searched again, and `Backspace` closes the
   search. A search that finds nothing says so on the bottom row
 - A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
-  does not run it
+  does not run it. A yank of no text, such as `yy` on an empty line, leaves the clipboard as it was
 
 ## Keys in a popup
 
