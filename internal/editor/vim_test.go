@@ -479,9 +479,6 @@ func TestTextPastedIntoTheSearchGoesOnOneLine(t *testing.T) {
 	if prompt, _ := v.Prompt(); prompt != "/bc" || b.String() != "a\nbc" {
 		t.Fatalf("prompt %q, text %q", prompt, b.String())
 	}
-	if got := lit(v, b); got[1] != "HH" {
-		t.Fatalf("the pasted search is lit %q, want the match it has", got)
-	}
 }
 
 func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
@@ -533,7 +530,7 @@ func TestAShiftStaysInVisualModeOnTheSameSelectionWhileOtherOperatorsLeaveIt(t *
 		"> again shifts the same lines":                                  {"a\nb\nc", "Vj>>", "    a\n    b\nc", Cursor{1, 0}},
 		"< after > takes the blanks off again":                           {"a\nb\nc", "Vj><", "a\nb\nc", Cursor{1, 0}},
 		"a count on the next > shifts that many times":                   {"a\nb", "Vj>2>", "      a\n      b", Cursor{1, 0}},
-		"the characters selected stay selected":                          {"abcd\nefgh", "lvj>>", "    abcd\n    efgh", Cursor{1, 1}},
+		"the ends keep their lines and columns":                          {"abcd\nefgh", "lvj>>", "    abcd\n    efgh", Cursor{1, 1}},
 		"the ends move onto the last character of a line < made shorter": {"  ab\n  cd", "lllvj<d", "a", Cursor{0, 0}},
 		"d after > takes the selected lines":                             {"a\nb\nc", "Vj>d", "c", Cursor{0, 0}},
 		"Esc after > goes to normal mode":                                {"a\nb\nc", "Vj>\x1bx", "  a\n b\nc", Cursor{1, 0}},
@@ -558,24 +555,40 @@ func lit(v *Vim, b *Buffer) []string {
 	return out
 }
 
+// litAnywhere is whether the search lights any cluster of the text.
+func litAnywhere(v *Vim, b *Buffer) bool {
+	for _, row := range lit(v, b) {
+		if strings.Contains(row, "H") {
+			return true
+		}
+	}
+	return false
+}
+
 func TestTheSearchLightsEveryMatchOfItInTheText(t *testing.T) {
 	cases := map[string]struct {
 		text, keys string
-		want       []string
+		// paste is text pasted after the keys, for a search filled in from the clipboard.
+		paste string
+		want  []string
 	}{
-		"as the search is typed":                      {"ab\ncab", "/ab", []string{"HH", ".HH"}},
-		"after Enter":                                 {"ab\ncab", "/ab\r", []string{"HH", ".HH"}},
-		"a search of nothing lights nothing":          {"ab", "/", []string{".."}},
-		"n keeps the matches lit":                     {"ab\ncab", "/ab\rn", []string{"HH", ".HH"}},
-		"N keeps the matches lit":                     {"ab\ncab", "/ab\rN", []string{"HH", ".HH"}},
-		"* lights only whole words":                   {"ab abc", "*", []string{"HH...."}},
-		"a wide match is lit from its first cluster":  {"メモ帳\nメモ", "/メモ\r", []string{"HH.", "HH"}},
-		"Esc in the search goes back to the last one": {"ab x", "/ab\r/x\x1b", []string{"HH.."}},
-		"a search that finds nothing lights nothing":  {"ab", "/zz\r", []string{".."}},
+		"as the search is typed":                      {text: "ab\ncab", keys: "/ab", want: []string{"HH", ".HH"}},
+		"after Enter":                                 {text: "ab\ncab", keys: "/ab\r", want: []string{"HH", ".HH"}},
+		"a search of nothing lights nothing":          {text: "ab", keys: "/", want: []string{".."}},
+		"a pasted search is lit":                      {text: "ab\ncab", keys: "/", paste: "ab", want: []string{"HH", ".HH"}},
+		"n keeps the matches lit":                     {text: "ab\ncab", keys: "/ab\rn", want: []string{"HH", ".HH"}},
+		"N keeps the matches lit":                     {text: "ab\ncab", keys: "/ab\rN", want: []string{"HH", ".HH"}},
+		"* lights only whole words":                   {text: "ab abc", keys: "*", want: []string{"HH...."}},
+		"a wide match is lit from its first cluster":  {text: "メモ帳\nメモ", keys: "/メモ\r", want: []string{"HH.", "HH"}},
+		"Esc in the search goes back to the last one": {text: "ab x", keys: "/ab\r/x\x1b", want: []string{"HH.."}},
+		"a search that finds nothing lights nothing":  {text: "ab", keys: "/zz\r", want: []string{".."}},
 	}
 	for name, c := range cases {
 		b, v := NewBuffer(c.text), NewVim()
 		vimKeys(v, b, c.keys)
+		if c.paste != "" {
+			v.Paste(b, c.paste)
+		}
 		if got := lit(v, b); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q after %q is lit %q, want %q", name, c.text, c.keys, got, c.want)
 		}
@@ -589,7 +602,6 @@ func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
 		"a change that starts an insert": func(v *Vim, b *Buffer) { vimKeys(v, b, "cwZ") },
 		"a paste":                        func(v *Vim, b *Buffer) { v.Paste(b, "Z") },
 		"text replaced from outside":     func(v *Vim, b *Buffer) { b.SetText("zz ab"); v.Forget(b) },
-		"coming into the memo":           func(v *Vim, b *Buffer) { v.Reset(b) },
 	}
 	for name, change := range changing {
 		b, v := NewBuffer("ab ab"), NewVim()
@@ -598,12 +610,18 @@ func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
 			t.Fatalf("%s: before the change the text is lit %q", name, got)
 		}
 		change(v, b)
-		for _, row := range lit(v, b) {
-			if strings.Contains(row, "H") {
-				t.Errorf("%s: still lit %q", name, lit(v, b))
-				break
-			}
+		if litAnywhere(v, b) {
+			t.Errorf("%s: still lit %q", name, lit(v, b))
 		}
+	}
+}
+
+func TestComingIntoTheMemoPutsTheSearchMatchesOut(t *testing.T) {
+	b, v := NewBuffer("ab ab"), NewVim()
+	vimKeys(v, b, "/ab\r")
+	v.Reset(b)
+	if litAnywhere(v, b) {
+		t.Fatalf("still lit %q", lit(v, b))
 	}
 }
 
