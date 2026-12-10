@@ -1,0 +1,142 @@
+package editor
+
+import (
+	"slices"
+	"strings"
+)
+
+// command is a normal mode command: [count] operator [count] (operator | motion), [count] motion, or
+// [count] action.
+type command struct {
+	// count is the count typed, 0 for none; the counts before and after an operator multiply.
+	count int
+	// op is one of operators; 0 for none.
+	op rune
+	// what is the motion or the action, or the operator again for whole lines (the second d of dd).
+	what string
+}
+
+func (c command) times() int { return max(c.count, 1) }
+
+const operators = "dcy"
+
+// aliases are the keys that stand for an operator with its motion.
+var aliases = map[rune]string{
+	'x': "dl", 'X': "dh", 'D': "d$", 'C': "c$", 's': "cl", 'S': "cc", 'Y': "yy",
+}
+
+// actions are the commands that are neither a motion nor an operator.
+var actions = map[string]func(v *Vim, b *Buffer, c command){
+	"p": func(v *Vim, b *Buffer, c command) { v.put(b, true, c.times()) },
+	"P": func(v *Vim, b *Buffer, c command) { v.put(b, false, c.times()) },
+	"i": func(v *Vim, b *Buffer, _ command) { v.insertAt(b, b.cur.Col) },
+	"a": func(v *Vim, b *Buffer, _ command) { v.insertAt(b, min(b.cur.Col+1, len(b.lines[b.cur.Line]))) },
+	"I": func(v *Vim, b *Buffer, _ command) { v.insertAt(b, b.firstNonBlank(b.cur.Line)) },
+	"A": func(v *Vim, b *Buffer, _ command) { v.insertAt(b, len(b.lines[b.cur.Line])) },
+	"o": func(v *Vim, b *Buffer, _ command) { v.openLine(b, b.cur.Line+1) },
+	"O": func(v *Vim, b *Buffer, _ command) { v.openLine(b, b.cur.Line) },
+	// u is run by Normal, which keeps the steps it takes back.
+	"u": nil,
+}
+
+type parsed int
+
+const (
+	// incomplete keys are the start of a command.
+	incomplete parsed = iota
+	invalid
+	complete
+)
+
+func parseCommand(keys []rune) (command, parsed) {
+	var c command
+	c.count, keys = readCount(keys)
+	if len(keys) == 0 {
+		return c, incomplete
+	}
+	if alias, ok := aliases[keys[0]]; ok && len(keys) == 1 {
+		keys = []rune(alias)
+	}
+	if strings.ContainsRune(operators, keys[0]) {
+		c.op = keys[0]
+		var count int
+		count, keys = readCount(keys[1:])
+		if count > 0 {
+			c.count = max(c.count, 1) * count
+		}
+		if len(keys) == 1 && keys[0] == c.op {
+			c.what = string(c.op)
+			return c, complete
+		}
+		return c.readMotion(keys)
+	}
+	if _, ok := actions[string(keys)]; ok {
+		c.what = string(keys)
+		return c, complete
+	}
+	return c.readMotion(keys)
+}
+
+func (c *command) readMotion(keys []rune) (command, parsed) {
+	name := string(keys)
+	if _, ok := motions[name]; ok {
+		c.what = name
+		return *c, complete
+	}
+	for m := range motions {
+		if len(m) > len(name) && strings.HasPrefix(m, name) {
+			return *c, incomplete
+		}
+	}
+	return *c, invalid
+}
+
+// readCount reads a count from the start of keys; a 0 there is a motion, not a count.
+func readCount(keys []rune) (int, []rune) {
+	n := 0
+	for len(keys) > 0 && '0' <= keys[0] && keys[0] <= '9' && (n > 0 || keys[0] != '0') {
+		n = min(n*10+int(keys[0]-'0'), maxCount)
+		keys = keys[1:]
+	}
+	return n, keys
+}
+
+// maxCount keeps a count typed by mistake from running for ever.
+const maxCount = 99999
+
+func (v *Vim) run(b *Buffer, c command, width int) {
+	if act, ok := actions[c.what]; ok {
+		act(v, b, c)
+		return
+	}
+	m := &moving{Buffer: b, n: c.times(), count: c.count, op: c.op != 0, width: width}
+	if c.op == 0 {
+		b.move(motions[c.what], m)
+		return
+	}
+	if c.what == string(c.op) {
+		last := min(b.cur.Line+c.times()-1, len(b.lines)-1)
+		v.operate(b, c.op, span{from: b.cur, to: Cursor{Line: last}, lines: true})
+		return
+	}
+	mo := motions[c.what]
+	if c.op == 'c' && c.what == "w" && !b.onBlank() {
+		mo = motion{reach: inclusive, to: endOfWord(true)}
+	}
+	to, ok := mo.to(m)
+	if !ok {
+		return
+	}
+	v.operate(b, c.op, b.spanOf(b.cur, to, mo.reach))
+}
+
+func (v *Vim) insertAt(b *Buffer, col int) {
+	b.toCol(col)
+	v.mode = Insert
+}
+
+func (v *Vim) openLine(b *Buffer, at int) {
+	b.lines = slices.Insert(b.lines, at, []Cluster(nil))
+	b.cur, b.goalX = Cursor{Line: at}, -1
+	v.mode = Insert
+}

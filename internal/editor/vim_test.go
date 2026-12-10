@@ -80,6 +80,57 @@ func TestNormalModeDeletesAndChanges(t *testing.T) {
 	})
 }
 
+func TestACountRepeatsAMotionOrACommand(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"3j goes three lines down":                     {"a\nb\nc\nd", "3j", "a\nb\nc\nd", Cursor{3, 0}},
+		"3w goes three words on":                       {"foo bar baz qux", "3w", "foo bar baz qux", Cursor{0, 12}},
+		"3G goes to the third line":                    {"a\nb\n  c\nd", "3G", "a\nb\n  c\nd", Cursor{2, 2}},
+		"2gg goes to the second line":                  {"a\nb\nc", "G2gg", "a\nb\nc", Cursor{1, 0}},
+		"2dd deletes two lines":                        {"a\nb\nc\nd", "j2dd", "a\nd", Cursor{1, 0}},
+		"dd with a count past the end stops there":     {"a\nb\nc", "j5dd", "a", Cursor{0, 0}},
+		"d2w deletes two words":                        {"foo bar baz qux", "d2w", "baz qux", Cursor{0, 0}},
+		"counts before and after an operator multiply": {"a b c d e", "2d2w", "e", Cursor{0, 0}},
+		"3x deletes three characters":                  {"abcdef", "3x", "def", Cursor{0, 0}},
+		"x with a count stops at the line end":         {"abc", "l5x", "a", Cursor{0, 0}},
+		"2yy yanks two lines":                          {"a\nb\nc", "2yyGp", "a\nb\nc\na\nb", Cursor{3, 0}},
+		"3p puts three times":                          {"ab", "x3p", "baaa", Cursor{0, 3}},
+		"10 is a count, not 1 and the motion 0":        {"abcdefghijkl", "10l", "abcdefghijkl", Cursor{0, 10}},
+	})
+}
+
+func TestEachOperatorTakesTheTextAMotionMovesOver(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"de deletes to the end of the word":              {"foo bar", "lde", "f bar", Cursor{0, 1}},
+		"db deletes back to the start of the word":       {"foo bar", "$db", "foo r", Cursor{0, 4}},
+		"d$ deletes to the end of the line":              {"foo bar", "wd$", "foo ", Cursor{0, 3}},
+		"d0 deletes back to the start of the line":       {"foo bar", "wd0", "bar", Cursor{0, 0}},
+		"d^ deletes back to the first non-blank":         {"  foo bar", "wwd^", "  bar", Cursor{0, 2}},
+		"dh deletes the character before":                {"abc", "ldh", "bc", Cursor{0, 0}},
+		"dj deletes the line and the one below":          {"a\nb\nc", "dj", "c", Cursor{0, 0}},
+		"dk deletes the line and the one above":          {"a\nb\nc", "jdk", "c", Cursor{0, 0}},
+		"dG deletes to the last line":                    {"a\nb\nc", "jdG", "a", Cursor{0, 0}},
+		"dgg deletes to the first line":                  {"a\nb\nc", "jdgg", "c", Cursor{0, 0}},
+		"cb changes back to the start of the word":       {"foo bar", "$cbX\x1b", "foo Xr", Cursor{0, 4}},
+		"yw yanks the word and its blanks":               {"foo bar", "ywP", "foo foo bar", Cursor{0, 3}},
+		"ye leaves the cursor where it was":              {"foo bar", "ye$p", "foo barfoo", Cursor{0, 9}},
+		"db at the start of a line keeps the line break": {"foo bar\nbaz", "jdb", "foo \nbaz", Cursor{0, 3}},
+		"dw that ends on a later line takes whole lines": {"foo\n\nbar", "d2w", "bar", Cursor{0, 0}},
+		"dw on the last word deletes to the end":         {"foo bar", "wdw", "foo ", Cursor{0, 3}},
+		"a motion that cannot move deletes nothing":      {"abc", "dh", "abc", Cursor{0, 0}},
+		"a key that is no motion ends the operator":      {"abc", "dあx", "bc", Cursor{0, 0}},
+	})
+}
+
+func TestKeysThatStandForAnOperatorWithAMotion(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"X deletes the character before":         {"abc", "lX", "bc", Cursor{0, 0}},
+		"s changes the character":                {"abc", "lsX\x1b", "aXc", Cursor{0, 1}},
+		"S changes the whole line":               {"  ab\ncd", "SX\x1b", "X\ncd", Cursor{0, 0}},
+		"Y yanks the line":                       {"ab\ncd", "Yjp", "ab\ncd\nab", Cursor{2, 0}},
+		"2D deletes to the end of the next line": {"abc\ndef\ng", "l2D", "a\ng", Cursor{0, 0}},
+	})
+}
+
 func TestYankAndPutUseOneRegister(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		"yy p puts the line below":           {"a\nb", "yyp", "a\na\nb", Cursor{1, 0}},

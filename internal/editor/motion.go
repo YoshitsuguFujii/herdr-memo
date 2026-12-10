@@ -21,11 +21,21 @@ const (
 // A motion moves the cursor, alone or as the reach of an operator.
 type motion struct {
 	reach reach
-	// to is where the motion goes from the cursor, n times over; false when it cannot move. An operator's
-	// motion (op) may go past the last character of a line.
-	to func(b *Buffer, n int, op bool, width int) (Cursor, bool)
+	// to is where the motion goes from the cursor; false when it cannot move.
+	to func(m *moving) (Cursor, bool)
 	// vertical motions keep aiming for the column the cursor had before the first of them.
 	vertical bool
+}
+
+// moving is what a motion goes by.
+type moving struct {
+	*Buffer
+	// n is how many times to move: the count, or 1 without one.
+	n     int
+	count int
+	// op is set for an operator's motion, which may go past the last character of a line.
+	op    bool
+	width int
 }
 
 var motions = map[string]motion{
@@ -33,9 +43,9 @@ var motions = map[string]motion{
 	"l": {reach: exclusive, to: right},
 	"j": {reach: linewise, to: down, vertical: true},
 	"k": {reach: linewise, to: up, vertical: true},
-	"0": {reach: exclusive, to: func(b *Buffer, _ int, _ bool, _ int) (Cursor, bool) { return Cursor{Line: b.cur.Line}, true }},
-	"^": {reach: exclusive, to: func(b *Buffer, _ int, _ bool, _ int) (Cursor, bool) {
-		return Cursor{Line: b.cur.Line, Col: b.firstNonBlank(b.cur.Line)}, true
+	"0": {reach: exclusive, to: func(m *moving) (Cursor, bool) { return Cursor{Line: m.cur.Line}, true }},
+	"^": {reach: exclusive, to: func(m *moving) (Cursor, bool) {
+		return Cursor{Line: m.cur.Line, Col: m.firstNonBlank(m.cur.Line)}, true
 	}},
 	"$":  {reach: inclusive, to: lineEnd},
 	"w":  {reach: exclusive, to: wordForward},
@@ -46,126 +56,186 @@ var motions = map[string]motion{
 }
 
 // move runs a motion on its own.
-func (b *Buffer) move(m motion, n, width int) {
-	to, ok := m.to(b, n, false, width)
+func (b *Buffer) move(mo motion, m *moving) {
+	to, ok := mo.to(m)
 	if !ok {
 		return
 	}
 	goalX := b.goalX
 	b.cur, b.goalX = to, -1
-	if m.vertical {
+	if mo.vertical {
 		b.goalX = goalX
 	}
 }
 
-func left(b *Buffer, n int, _ bool, _ int) (Cursor, bool) {
-	return Cursor{Line: b.cur.Line, Col: max(b.cur.Col-n, 0)}, b.cur.Col > 0
+func left(m *moving) (Cursor, bool) {
+	return Cursor{Line: m.cur.Line, Col: max(m.cur.Col-m.n, 0)}, m.cur.Col > 0
 }
 
-func right(b *Buffer, n int, op bool, _ int) (Cursor, bool) {
-	last := len(b.lines[b.cur.Line])
-	if !op {
+func right(m *moving) (Cursor, bool) {
+	last := len(m.lines[m.cur.Line])
+	if !m.op {
 		last--
 	}
-	return Cursor{Line: b.cur.Line, Col: min(b.cur.Col+n, last)}, b.cur.Col < last
+	return Cursor{Line: m.cur.Line, Col: min(m.cur.Col+m.n, last)}, m.cur.Col < last
 }
 
 // down moves by screen rows on its own, and by lines for an operator.
-func down(b *Buffer, n int, op bool, width int) (Cursor, bool) {
-	if op {
-		line := min(b.cur.Line+n, len(b.lines)-1)
-		return Cursor{Line: line, Col: b.cur.Col}, line != b.cur.Line
+func down(m *moving) (Cursor, bool) {
+	if m.op {
+		line := min(m.cur.Line+m.n, len(m.lines)-1)
+		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
 	}
-	return b.rowsAway(n, width, b.Down)
+	return m.rowsAway(m.n, m.width, m.Down)
 }
 
-func up(b *Buffer, n int, op bool, width int) (Cursor, bool) {
-	if op {
-		line := max(b.cur.Line-n, 0)
-		return Cursor{Line: line, Col: b.cur.Col}, line != b.cur.Line
+func up(m *moving) (Cursor, bool) {
+	if m.op {
+		line := max(m.cur.Line-m.n, 0)
+		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
 	}
-	return b.rowsAway(n, width, b.Up)
+	return m.rowsAway(m.n, m.width, m.Up)
 }
 
 // rowsAway is where n steps of Up or Down go; the column they aim for stays set, as it does when they move.
 func (b *Buffer) rowsAway(n, width int, step func(int)) (Cursor, bool) {
 	from := b.cur
 	for range n {
+		was := b.cur
 		step(width)
+		if b.cur == was {
+			break
+		}
 	}
 	to := b.cur
 	b.cur = from
 	return to, to != from
 }
 
-func lineEnd(b *Buffer, n int, _ bool, _ int) (Cursor, bool) {
-	line := min(b.cur.Line+n-1, len(b.lines)-1)
-	return Cursor{Line: line, Col: max(len(b.lines[line])-1, 0)}, true
+func lineEnd(m *moving) (Cursor, bool) {
+	line := min(m.cur.Line+m.n-1, len(m.lines)-1)
+	return Cursor{Line: line, Col: max(len(m.lines[line])-1, 0)}, true
 }
 
-// lineNumbered goes to line n counted from 1, or to line def without a count; -1 is the last line.
-func lineNumbered(def int) func(b *Buffer, n int, op bool, width int) (Cursor, bool) {
-	return func(b *Buffer, _ int, _ bool, _ int) (Cursor, bool) {
+// lineNumbered goes to the line the count numbers from 1, or to line def without a count; -1 is the last line.
+func lineNumbered(def int) func(m *moving) (Cursor, bool) {
+	return func(m *moving) (Cursor, bool) {
 		line := def
-		if line < 0 {
-			line = len(b.lines) - 1
+		switch {
+		case m.count > 0:
+			line = min(m.count, len(m.lines)) - 1
+		case line < 0:
+			line = len(m.lines) - 1
 		}
-		return Cursor{Line: line, Col: b.firstNonBlank(line)}, true
+		return Cursor{Line: line, Col: m.firstNonBlank(line)}, true
 	}
 }
 
-// wordForward stops on the last character when no word follows, and an operator's past the end of the text.
-// For an operator, a next word that starts a later line ends the reach at the end of the line before, as in
-// vim.
-func wordForward(b *Buffer, n int, op bool, _ int) (Cursor, bool) {
-	sp := b.spots()
-	i := b.spotIndex(sp)
-	for range n {
-		if i >= len(sp) {
-			break
+// wordForward is vim's w. An operator's w stops at the end of the line the last word it moves over ends,
+// and at the end of the text when no word follows.
+func wordForward(m *moving) (Cursor, bool) {
+	c := m.cur
+	stopAtLineEnd := m.op
+	done := func() (Cursor, bool) {
+		if !m.op && c.Col > 0 && c.Col == len(m.lines[c.Line]) {
+			c.Col--
 		}
-		i = nextWordStart(sp, i)
+		return c, c != m.cur
 	}
-	if i >= len(sp) {
-		if op {
-			last := len(b.lines) - 1
-			return Cursor{Line: last, Col: len(b.lines[last])}, true
+	for count := m.n - 1; count >= 0; count-- {
+		class := m.classAt(c)
+		lastLine := c.Line == len(m.lines)-1
+		step := m.step(&c)
+		if step == endOfText || step != withinLine && lastLine {
+			return done()
 		}
-		return sp[len(sp)-1].at, true
+		ends := func() bool { return step == endOfText || step != withinLine && stopAtLineEnd && count == 0 }
+		if ends() {
+			return done()
+		}
+		if class != blank {
+			for m.classAt(c) == class {
+				if step = m.step(&c); ends() {
+					return done()
+				}
+			}
+		}
+		for m.classAt(c) == blank && len(m.lines[c.Line]) > 0 {
+			if step = m.step(&c); ends() {
+				return done()
+			}
+		}
 	}
-	to := sp[i].at
-	if op && to.Line > b.cur.Line && to.Col <= b.firstNonBlank(to.Line) {
-		return Cursor{Line: to.Line - 1, Col: len(b.lines[to.Line-1])}, true
-	}
-	return to, true
+	return done()
 }
 
-func wordBackward(b *Buffer, n int, _ bool, _ int) (Cursor, bool) {
-	sp := b.spots()
-	i := b.spotIndex(sp)
-	for range n {
+type stepped int
+
+const (
+	withinLine stepped = iota
+	toNextLine
+	ontoLineEnd
+	endOfText
+)
+
+// step moves c to the next place a word motion passes: each cluster, and the end of each line.
+func (b *Buffer) step(c *Cursor) stepped {
+	switch n := len(b.lines[c.Line]); {
+	case c.Col < n-1:
+		c.Col++
+		return withinLine
+	case c.Col == n-1:
+		c.Col++
+		return ontoLineEnd
+	case c.Line < len(b.lines)-1:
+		*c = Cursor{Line: c.Line + 1}
+		return toNextLine
+	}
+	return endOfText
+}
+
+// classAt is the class of the cluster at c; the end of a line is blank.
+func (b *Buffer) classAt(c Cursor) charClass {
+	line := b.lines[c.Line]
+	if c.Col >= len(line) {
+		return blank
+	}
+	return classOf(line[c.Col])
+}
+
+func wordBackward(m *moving) (Cursor, bool) {
+	sp := m.spots()
+	i := m.spotIndex(sp)
+	for range m.n {
 		i = prevWordStart(sp, i)
 	}
-	return sp[i].at, sp[i].at != b.cur
+	return sp[i].at, sp[i].at != m.cur
 }
 
 // endOfWord with stay set counts the end of the word the cursor is on as the first end, so cw changes only
 // the rest of that word.
-func endOfWord(stay bool) func(b *Buffer, n int, op bool, width int) (Cursor, bool) {
-	return func(b *Buffer, n int, _ bool, _ int) (Cursor, bool) {
-		sp := b.spots()
-		i := b.spotIndex(sp)
+func endOfWord(stay bool) func(m *moving) (Cursor, bool) {
+	return func(m *moving) (Cursor, bool) {
+		sp := m.spots()
+		i := m.spotIndex(sp)
+		n := m.n
 		if stay && (i+1 >= len(sp) || sp[i+1].class != sp[i].class) {
 			n--
-			if n == 0 {
-				return b.cur, true
-			}
 		}
 		for range n {
 			i = wordEnd(sp, i)
 		}
 		return sp[i].at, true
 	}
+}
+
+// indent is how many blanks start the line.
+func (b *Buffer) indent(line int) int {
+	n := 0
+	for n < len(b.lines[line]) && classOf(b.lines[line][n]) == blank {
+		n++
+	}
+	return n
 }
 
 func (b *Buffer) firstNonBlank(line int) int {

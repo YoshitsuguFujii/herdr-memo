@@ -25,9 +25,13 @@ func (b *Buffer) spanOf(from, to Cursor, r reach) span {
 	case inclusive:
 		to.Col = min(to.Col+1, len(b.lines[to.Line]))
 	case exclusive:
-		// An end at the start of a later line stops at the end of the line before, as in vim.
+		// An end at the start of a later line stops at the end of the line before, and takes whole lines from
+		// a start in the indent, as in vim.
 		if to.Col == 0 && to.Line > from.Line {
 			to = Cursor{Line: to.Line - 1, Col: len(b.lines[to.Line-1])}
+			if from.Col <= b.indent(from.Line) {
+				return span{from: from, to: to, lines: true}
+			}
 		}
 	}
 	return span{from: from, to: to}
@@ -102,16 +106,18 @@ func (v *Vim) yank(b *Buffer, s span) {
 	v.reg = register{text: b.text(s), lines: s.lines}
 }
 
-// put leaves the cursor on the last character put, or on the first line put.
-func (v *Vim) put(b *Buffer, after bool) {
+// put puts the register n times. It leaves the cursor on the last character put, or on the first line put.
+func (v *Vim) put(b *Buffer, after bool, n int) {
 	if v.reg.lines {
 		at := b.cur.Line
 		if after {
 			at++
 		}
 		var lines [][]Cluster
-		for _, text := range strings.Split(v.reg.text, "\n") {
-			lines = append(lines, clusters(text))
+		for range n {
+			for _, text := range strings.Split(v.reg.text, "\n") {
+				lines = append(lines, clusters(text))
+			}
 		}
 		b.lines = slices.Insert(b.lines, at, lines...)
 		b.toLine(at)
@@ -123,6 +129,6 @@ func (v *Vim) put(b *Buffer, after bool) {
 	if after && len(b.lines[b.cur.Line]) > 0 {
 		b.cur.Col++
 	}
-	b.Insert(v.reg.text)
+	b.Insert(strings.Repeat(v.reg.text, n))
 	b.cur.Col--
 }

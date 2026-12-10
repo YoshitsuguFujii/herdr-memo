@@ -1,10 +1,5 @@
 package editor
 
-import (
-	"slices"
-	"strings"
-)
-
 type Mode int
 
 const (
@@ -15,7 +10,7 @@ const (
 // Vim is the state vim keys keep beside the buffer. Its one register lives only in the memo.
 type Vim struct {
 	mode Mode
-	// pending is the first key of a two-key command, such as the d of dd.
+	// pending is the start of a command typed so far, such as the d of dd.
 	pending string
 	reg     register
 	history []snapshot
@@ -38,76 +33,20 @@ func NewVim() *Vim { return &Vim{} }
 
 func (v *Vim) Mode() Mode { return v.mode }
 
-// command is a vim command: an operator with the motion it acts on, a motion alone, or an action.
-type command struct {
-	// op is d, c or y; 0 for no operator.
-	op rune
-	// what is the motion, the action, or the operator again for whole lines (the second d of dd).
-	what string
-}
-
-// commands are the key sequences vim keys take.
-var commands = map[string]command{
-	"h": {what: "h"}, "l": {what: "l"}, "j": {what: "j"}, "k": {what: "k"}, "0": {what: "0"}, "^": {what: "^"},
-	"$": {what: "$"}, "w": {what: "w"}, "b": {what: "b"}, "e": {what: "e"}, "gg": {what: "gg"}, "G": {what: "G"},
-
-	"x": {op: 'd', what: "l"}, "D": {op: 'd', what: "$"}, "dw": {op: 'd', what: "w"}, "dd": {op: 'd', what: "d"},
-	"C": {op: 'c', what: "$"}, "cw": {op: 'c', what: "w"}, "cc": {op: 'c', what: "c"}, "yy": {op: 'y', what: "y"},
-
-	"p": {what: "p"}, "P": {what: "P"}, "i": {what: "i"}, "a": {what: "a"}, "I": {what: "I"}, "A": {what: "A"},
-	"o": {what: "o"}, "O": {what: "O"},
-}
-
-// actions are the commands that are neither a motion nor an operator.
-var actions = map[string]func(v *Vim, b *Buffer){
-	"p": func(v *Vim, b *Buffer) { v.put(b, true) },
-	"P": func(v *Vim, b *Buffer) { v.put(b, false) },
-	"i": func(v *Vim, b *Buffer) { v.insertAt(b, b.cur.Col) },
-	"a": func(v *Vim, b *Buffer) { v.insertAt(b, min(b.cur.Col+1, len(b.lines[b.cur.Line]))) },
-	"I": func(v *Vim, b *Buffer) { v.insertAt(b, b.firstNonBlank(b.cur.Line)) },
-	"A": func(v *Vim, b *Buffer) { v.insertAt(b, len(b.lines[b.cur.Line])) },
-	"o": func(v *Vim, b *Buffer) { v.openLine(b, b.cur.Line+1) },
-	"O": func(v *Vim, b *Buffer) { v.openLine(b, b.cur.Line) },
-}
-
-func (v *Vim) run(b *Buffer, c command, width int) {
-	if act, ok := actions[c.what]; ok {
-		act(v, b)
-		return
-	}
-	if c.op == 0 {
-		b.move(motions[c.what], 1, width)
-		return
-	}
-	if c.what == string(c.op) {
-		v.operate(b, c.op, span{from: b.cur, to: b.cur, lines: true})
-		return
-	}
-	m := motions[c.what]
-	if c.op == 'c' && c.what == "w" && !b.onBlank() {
-		m = motion{reach: inclusive, to: endOfWord(true)}
-	}
-	to, ok := m.to(b, 1, true, width)
-	if !ok {
-		return
-	}
-	v.operate(b, c.op, b.spanOf(b.cur, to, m.reach))
-}
-
 // Normal runs a key typed in normal mode and reports whether the text changed. Each command is one step
 // for u to take back; a command that enters insert mode takes the text typed until Esc into its step.
 func (v *Vim) Normal(b *Buffer, r rune, width int) (changed bool) {
-	keys := v.pending + string(r)
+	keys := []rune(v.pending + string(r))
 	v.pending = ""
-	if keys == "u" {
-		return v.undo(b)
-	}
-	c, ok := commands[keys]
-	if !ok {
-		if startsCommand(keys) {
-			v.pending = keys
-		}
+	c, p := parseCommand(keys)
+	switch {
+	case p == incomplete:
+		v.pending = string(keys)
 		return false
+	case p == invalid:
+		return false
+	case c.what == "u":
+		return v.undo(b, c.times())
 	}
 	before := snapshot{b.String(), b.cur}
 	v.run(b, c, width)
@@ -121,15 +60,6 @@ func (v *Vim) Normal(b *Buffer, r rune, width int) (changed bool) {
 		v.history = append(v.history, before)
 	}
 	return changed
-}
-
-func startsCommand(keys string) bool {
-	for k := range commands {
-		if len(k) > len(keys) && strings.HasPrefix(k, keys) {
-			return true
-		}
-	}
-	return false
 }
 
 func (v *Vim) Escape(b *Buffer) (leave bool) {
@@ -202,26 +132,15 @@ func (v *Vim) settle(b *Buffer) {
 	}
 }
 
-func (v *Vim) undo(b *Buffer) bool {
+func (v *Vim) undo(b *Buffer, n int) bool {
 	if len(v.history) == 0 {
 		return false
 	}
-	last := v.history[len(v.history)-1]
-	v.history = v.history[:len(v.history)-1]
+	last := v.history[max(len(v.history)-n, 0)]
+	v.history = v.history[:max(len(v.history)-n, 0)]
 	b.SetText(last.text)
 	b.cur = last.cur
 	b.clampCursor()
 	v.settle(b)
 	return true
-}
-
-func (v *Vim) insertAt(b *Buffer, col int) {
-	b.toCol(col)
-	v.mode = Insert
-}
-
-func (v *Vim) openLine(b *Buffer, at int) {
-	b.lines = slices.Insert(b.lines, at, []Cluster(nil))
-	b.cur, b.goalX = Cursor{Line: at}, -1
-	v.mode = Insert
 }
