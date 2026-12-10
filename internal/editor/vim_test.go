@@ -530,14 +530,14 @@ func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
 
 func TestAShiftStaysInVisualModeOnTheSameSelectionWhileOtherOperatorsLeaveIt(t *testing.T) {
 	checkVim(t, map[string]vimCase{
-		"> again shifts the same lines":                {"a\nb\nc", "Vj>>", "    a\n    b\nc", Cursor{1, 0}},
-		"< after > takes the blanks off again":         {"a\nb\nc", "Vj><", "a\nb\nc", Cursor{1, 0}},
-		"a count on the next > shifts that many times": {"a\nb", "Vj>2>", "      a\n      b", Cursor{1, 0}},
-		"the characters selected stay selected":        {"abcd\nefgh", "lvj>>", "    abcd\n    efgh", Cursor{1, 1}},
-		"ends left past their line move onto it":       {"  ab\n  cd", "lllvj<d", "a", Cursor{0, 0}},
-		"d after > takes the selected lines":           {"a\nb\nc", "Vj>d", "c", Cursor{0, 0}},
-		"Esc after > goes to normal mode":              {"a\nb\nc", "Vj>\x1bx", "  a\n b\nc", Cursor{1, 0}},
-		"after Esc, . shifts as many lines again":      {"a\nb\nc\nd", "Vj>\x1bj.", "  a\n  b\n  c\n  d", Cursor{2, 2}},
+		"> again shifts the same lines":                                  {"a\nb\nc", "Vj>>", "    a\n    b\nc", Cursor{1, 0}},
+		"< after > takes the blanks off again":                           {"a\nb\nc", "Vj><", "a\nb\nc", Cursor{1, 0}},
+		"a count on the next > shifts that many times":                   {"a\nb", "Vj>2>", "      a\n      b", Cursor{1, 0}},
+		"the characters selected stay selected":                          {"abcd\nefgh", "lvj>>", "    abcd\n    efgh", Cursor{1, 1}},
+		"the ends move onto the last character of a line < made shorter": {"  ab\n  cd", "lllvj<d", "a", Cursor{0, 0}},
+		"d after > takes the selected lines":                             {"a\nb\nc", "Vj>d", "c", Cursor{0, 0}},
+		"Esc after > goes to normal mode":                                {"a\nb\nc", "Vj>\x1bx", "  a\n b\nc", Cursor{1, 0}},
+		"after Esc, . shifts as many lines again":                        {"a\nb\nc\nd", "Vj>\x1bj.", "  a\n  b\n  c\n  d", Cursor{2, 2}},
 	})
 }
 
