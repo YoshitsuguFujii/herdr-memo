@@ -252,12 +252,14 @@ func (v *Vim) Paste(b *Buffer, text string) {
 }
 
 // Forget drops the steps u could take back, for text replaced from outside: taking them back would
-// throw away the change made elsewhere. An insert with a count ends without typing its text again into
-// that text.
+// throw away the change made elsewhere. An insert under way goes on as one without a count, so neither its
+// end nor . types into that text what was typed before.
 func (v *Vim) Forget(b *Buffer) {
 	v.pending = ""
 	v.history, v.future = nil, nil
-	v.recording = false
+	if v.recording {
+		v.last = edit{cmd: command{what: "i"}}
+	}
 	if v.change != nil {
 		v.change = &snapshot{b.String(), b.cur}
 	}

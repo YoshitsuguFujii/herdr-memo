@@ -574,6 +574,17 @@ func TestAChangeFromOutsideDuringAnInsertWithACountIsNotTypedIntoIt(t *testing.T
 	}
 }
 
+func TestAfterAChangeFromOutsideDotTypesOnlyWhatTheInsertTookAfterIt(t *testing.T) {
+	b, v := NewBuffer("abc"), NewVim()
+	vimKeys(v, b, "3ifoo")
+	b.SetText("x")
+	v.Forget(b)
+	vimKeys(v, b, "bar"+string(esc)+"$.")
+	if b.String() != "xbabarr" {
+		t.Fatalf(". typed what came before the change from outside: %q", b.String())
+	}
+}
+
 func TestResetEndsTheInsertAsEscDoes(t *testing.T) {
 	b, v := NewBuffer("a"), NewVim()
 	vimKeys(v, b, "AX")
