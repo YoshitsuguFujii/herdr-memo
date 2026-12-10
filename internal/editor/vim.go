@@ -300,7 +300,6 @@ func (v *Vim) settle(b *Buffer) {
 	}
 }
 
-// remember keeps the text before a change as a step for u; a new change leaves nothing for Ctrl+R.
 func (v *Vim) remember(before snapshot) {
 	v.history = append(v.history, before)
 	v.future = nil

@@ -29,7 +29,6 @@ func (v *Vim) Selected(b *Buffer) (Selection, bool) {
 	return Selection{From: from, To: to, Lines: v.mode == VisualLine}, true
 }
 
-// visualOps are the keys that act on the selection.
 const visualOps = operators + "x"
 
 func parseVisual(keys []rune) (command, parsed) {

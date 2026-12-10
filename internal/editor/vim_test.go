@@ -234,20 +234,20 @@ func TestTextObjectsTakeTheTextAroundTheCursor(t *testing.T) {
 
 func TestReplaceToggleCaseAndJoin(t *testing.T) {
 	checkVim(t, map[string]vimCase{
-		"r replaces the character":                      {"abc", "lrx", "axc", Cursor{0, 1}},
-		"3r replaces three characters":                  {"abcd", "3rx", "xxxd", Cursor{0, 2}},
-		"r with a count past the line end does nothing": {"abc", "4rx", "abc", Cursor{0, 0}},
-		"r replaces with a wide character":              {"abc", "rあ", "あbc", Cursor{0, 0}},
-		"r and Ctrl+C replace nothing":                  {"abc", "r\x03x", "bc", Cursor{0, 0}},
-		"~ switches the case and moves on":              {"abC", "~", "AbC", Cursor{0, 1}},
-		"~ with a count stops at the line end":          {"abC", "5~", "ABc", Cursor{0, 2}},
-		"J joins the next line with a space":            {"a\n  b\nc", "J", "a b\nc", Cursor{0, 1}},
-		"J adds no space after a blank":                 {"a \nb", "J", "a b", Cursor{0, 2}},
-		"J adds no space before a )":                    {"a\n)b", "J", "a)b", Cursor{0, 1}},
-		"3J joins three lines":                          {"a\nb\nc\nd", "3J", "a b c\nd", Cursor{0, 3}},
-		"J adds no space for an empty line":             {"a\n\nb", "3J", "a b", Cursor{0, 1}},
-		"J on the last line does nothing":               {"a\nb", "jJ", "a\nb", Cursor{1, 0}},
-		"J keeps an ideographic space the line starts":  {"a\n\t　b", "J", "a 　b", Cursor{0, 1}},
+		"r replaces the character":                                   {"abc", "lrx", "axc", Cursor{0, 1}},
+		"3r replaces three characters":                               {"abcd", "3rx", "xxxd", Cursor{0, 2}},
+		"r with a count past the line end does nothing":              {"abc", "4rx", "abc", Cursor{0, 0}},
+		"r replaces with a wide character":                           {"abc", "rあ", "あbc", Cursor{0, 0}},
+		"r and Ctrl+C replace nothing":                               {"abc", "r\x03x", "bc", Cursor{0, 0}},
+		"~ switches the case and moves on":                           {"abC", "~", "AbC", Cursor{0, 1}},
+		"~ with a count stops at the line end":                       {"abC", "5~", "ABc", Cursor{0, 2}},
+		"J joins the next line with a space":                         {"a\n  b\nc", "J", "a b\nc", Cursor{0, 1}},
+		"J adds no space after a blank":                              {"a \nb", "J", "a b", Cursor{0, 2}},
+		"J adds no space before a )":                                 {"a\n)b", "J", "a)b", Cursor{0, 1}},
+		"3J joins three lines":                                       {"a\nb\nc\nd", "3J", "a b c\nd", Cursor{0, 3}},
+		"J adds no space for an empty line":                          {"a\n\nb", "3J", "a b", Cursor{0, 1}},
+		"J on the last line does nothing":                            {"a\nb", "jJ", "a\nb", Cursor{1, 0}},
+		"J keeps an ideographic space at the start of the next line": {"a\n\t　b", "J", "a 　b", Cursor{0, 1}},
 	})
 }
 

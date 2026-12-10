@@ -137,7 +137,7 @@ func up(m *moving) (Cursor, bool) {
 }
 
 // rowsAway is where n screen rows down go, or up for a negative n, stopping at the first or the last row;
-// the column they aim for stays set, as it does when Up and Down move.
+// the column they aim for stays set.
 func (b *Buffer) rowsAway(n, width int) (Cursor, bool) {
 	rows := b.Rows(width)
 	ri, x := b.cursorRow(rows)
