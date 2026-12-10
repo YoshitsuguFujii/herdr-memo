@@ -64,32 +64,28 @@ func NewVim() *Vim { return &Vim{} }
 
 func (v *Vim) Mode() Mode { return v.mode }
 
-// Key runs a key, typed in any mode, and reports whether the text changed. Each command is one step for u
-// to take back; a command that enters insert mode takes the text typed until Esc into its step.
-func (v *Vim) Key(b *Buffer, k rune, width int) (changed bool) {
+// Key runs a key, typed in any mode. Each command is one step for u to take back; a command that enters
+// insert mode takes the text typed until Esc into its step.
+func (v *Vim) Key(b *Buffer, k rune, width int) {
 	v.message = ""
 	switch {
 	case v.query != nil:
 		v.queryKey(b, k, width)
-		return false
 	case v.mode == Insert && k == CtrlC:
 		v.toNormal(b)
-		return false
 	case k == CtrlC && v.mode != Normal:
 		v.pending = ""
 		v.leaveVisual(b)
-		return false
 	case v.mode == Insert:
-		if !b.Type(k) {
-			return false
+		if b.Type(k) {
+			v.typed(func(b *Buffer) { b.Type(k) })
 		}
-		v.typed(func(b *Buffer) { b.Type(k) })
-		return true
+	default:
+		v.normal(b, k, width)
 	}
-	return v.normal(b, k, width)
 }
 
-func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
+func (v *Vim) normal(b *Buffer, r rune, width int) {
 	keys := []rune(v.pending + string(r))
 	v.pending = ""
 	parse := parseCommand
@@ -100,13 +96,15 @@ func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 	switch {
 	case p == incomplete:
 		v.pending = string(keys)
-		return false
+		return
 	case p == invalid:
-		return false
+		return
 	case c.what == "u":
-		return v.travel(b, &v.history, &v.future, c.times())
+		v.travel(b, &v.history, &v.future, c.times())
+		return
 	case c.what == string(CtrlR):
-		return v.travel(b, &v.future, &v.history, c.times())
+		v.travel(b, &v.future, &v.history, c.times())
+		return
 	}
 	before := snapshot{b.String(), b.cur}
 	if sel, ok := v.Selected(b); ok && c.op != 0 {
@@ -123,16 +121,14 @@ func (v *Vim) normal(b *Buffer, r rune, width int) (changed bool) {
 			v.last, v.recording = edit{cmd: c}, v.mode == Insert
 		}
 	}
-	changed = b.String() != before.text
 	if v.mode == Insert {
 		v.change = &before
-		return changed
+		return
 	}
 	v.settle(b)
-	if changed {
+	if b.String() != before.text {
 		v.remember(before)
 	}
-	return changed
 }
 
 // Message is what the last key has to say, such as a search that found nothing.
@@ -302,9 +298,9 @@ func (v *Vim) remember(before snapshot) {
 
 // travel takes n steps back for u, from history into future, or forward again for Ctrl+R, from future into
 // history. The cursor goes where it was before the change, or to the start of the selection it was made on.
-func (v *Vim) travel(b *Buffer, from, to *[]snapshot, n int) bool {
+func (v *Vim) travel(b *Buffer, from, to *[]snapshot, n int) {
 	if len(*from) == 0 {
-		return false
+		return
 	}
 	for ; n > 0 && len(*from) > 0; n-- {
 		step := (*from)[len(*from)-1]
@@ -315,5 +311,4 @@ func (v *Vim) travel(b *Buffer, from, to *[]snapshot, n int) bool {
 	}
 	b.clampCursor()
 	v.settle(b)
-	return true
 }
