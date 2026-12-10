@@ -142,6 +142,41 @@ func TestFindingACharacterInTheLine(t *testing.T) {
 	})
 }
 
+func TestTextObjectsTakeTheTextAroundTheCursor(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"diw deletes the word":                            {"foo.bar baz", "diw", ".bar baz", Cursor{0, 0}},
+		"diw on blanks deletes the blanks":                {"a  b", "ldiw", "ab", Cursor{0, 1}},
+		"diw deletes a run of one script":                 {"abc日本語のメモ", "fのdiw", "abc日本語メモ", Cursor{0, 6}},
+		"daw deletes the word and the blanks after it":    {"foo bar  baz", "wdaw", "foo baz", Cursor{0, 4}},
+		"daw on the last word takes the blanks before it": {"foo bar", "$daw", "foo", Cursor{0, 2}},
+		"daw on blanks takes the word after them":         {"a  b", "ldaw", "a", Cursor{0, 0}},
+		"diW deletes up to the blanks":                    {"foo.bar baz", "diW", " baz", Cursor{0, 0}},
+		"daW deletes up to the next WORD":                 {"foo.bar baz", "daW", "baz", Cursor{0, 0}},
+		"yiw yanks the word under the cursor":             {"foo bar", "lyiw$p", "foo barfoo", Cursor{0, 9}},
+		`di" deletes inside the quotes`:                   {`say "hi" now`, `fhdi"`, `say "" now`, Cursor{0, 5}},
+		`da" takes the quotes and the blanks after them`:  {`say "hi" now`, `da"`, "say now", Cursor{0, 4}},
+		`da" takes the blanks before when none follow`:    {`say "hi"`, `fhda"`, "say", Cursor{0, 2}},
+		`di" between two pairs takes the text between`:    {`a "b" c "d"`, `fcdi"`, `a "b""d"`, Cursor{0, 5}},
+		`di" on a closing quote takes its pair`:           {`a "b" c "d"`, `$di"`, `a "b" c ""`, Cursor{0, 9}},
+		`ci" before the quotes changes the first pair`:    {`x = "a"`, `ci"b` + "\x1b", `x = "b"`, Cursor{0, 5}},
+		"di' deletes inside single quotes":                {"say 'hi'", "fhdi'", "say ''", Cursor{0, 5}},
+		"di' with one quote does nothing":                 {"it's", "di'", "it's", Cursor{0, 0}},
+		"di( deletes inside the parentheses":              {"f(a, b) x", "fadi(", "f() x", Cursor{0, 2}},
+		"da( takes the parentheses":                       {"f(a, b) x", "fada(", "f x", Cursor{0, 1}},
+		"di) is di(":                                      {"f(a, b) x", "fadi)", "f() x", Cursor{0, 2}},
+		"di( takes the innermost pair":                    {"(a (b) c)", "fbda(", "(a  c)", Cursor{0, 3}},
+		"di( on a closing parenthesis takes its pair":     {"(a (b) c)", "$di(", "()", Cursor{0, 1}},
+		"di( across lines":                                {"f(a,\n b) x", "jdi(", "f() x", Cursor{0, 2}},
+		"di( outside parentheses takes the next pair":     {"a (b) c", "di(", "a () c", Cursor{0, 3}},
+		"di[ deletes inside the brackets":                 {"a [b] c", "fbdi[", "a [] c", Cursor{0, 3}},
+		"di{ deletes the lines of a block":                {"if {\n  a\n  b\n}", "jdi{", "if {\n}", Cursor{1, 0}},
+		"ci{ changes the lines of a block to one":         {"if {\n  a\n  b\n}", "jci{X\x1b", "if {\nX\n}", Cursor{1, 0}},
+		"di{ on an empty block does nothing":              {"x {}", "f{di{", "x {}", Cursor{0, 3}},
+		"di( with no parentheses does nothing":            {"abc", "di(", "abc", Cursor{0, 0}},
+		"diw on an empty line does nothing":               {"a\n\nb", "jdiw", "a\n\nb", Cursor{1, 0}},
+	})
+}
+
 func TestKeysThatStandForAnOperatorWithAMotion(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		"X deletes the character before":         {"abc", "lX", "bc", Cursor{0, 0}},

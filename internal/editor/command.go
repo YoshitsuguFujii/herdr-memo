@@ -66,9 +66,12 @@ func parseCommand(keys []rune) (command, parsed) {
 		if count > 0 {
 			c.count = max(c.count, 1) * count
 		}
-		if len(keys) == 1 && keys[0] == c.op {
+		switch {
+		case len(keys) == 1 && keys[0] == c.op:
 			c.what = string(c.op)
 			return c, complete
+		case len(keys) > 0 && (keys[0] == 'i' || keys[0] == 'a'):
+			return c.readObject(keys)
 		}
 		return c.readMotion(keys)
 	}
@@ -77,6 +80,26 @@ func parseCommand(keys []rune) (command, parsed) {
 		return c, complete
 	}
 	return c.readMotion(keys)
+}
+
+func (c *command) readObject(keys []rune) (command, parsed) {
+	if len(keys) == 1 {
+		return *c, incomplete
+	}
+	if _, ok := objects[keys[1]]; !ok || len(keys) > 2 {
+		return *c, invalid
+	}
+	c.what = string(keys)
+	return *c, complete
+}
+
+// object is the text object of an operator's command, such as the iw of diw.
+func (c command) object() (obj object, around, ok bool) {
+	keys := []rune(c.what)
+	if c.op == 0 || len(keys) != 2 || keys[0] != 'i' && keys[0] != 'a' {
+		return nil, false, false
+	}
+	return objects[keys[1]], keys[0] == 'a', true
 }
 
 // takesChar are the keys followed by a character to find.
@@ -148,6 +171,12 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 	if c.what == string(c.op) {
 		last := min(b.cur.Line+c.times()-1, len(b.lines)-1)
 		v.operate(b, c.op, span{from: b.cur, to: Cursor{Line: last}, lines: true})
+		return
+	}
+	if obj, around, ok := c.object(); ok {
+		if from, to, ok := obj(b, around); ok {
+			v.operate(b, c.op, b.spanOf(from, to, exclusive))
+		}
 		return
 	}
 	mo := motions[c.what]

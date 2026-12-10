@@ -84,6 +84,7 @@ func (v *Vim) operate(b *Buffer, op rune, s span) {
 		}
 	case 'd':
 		if s.empty() {
+			b.cur = s.from
 			return
 		}
 		v.yank(b, s)
