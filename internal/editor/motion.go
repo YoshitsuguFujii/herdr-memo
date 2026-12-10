@@ -40,8 +40,8 @@ type moving struct {
 	// arg is the character f, F, t and T find; again is set when ; or , find it again.
 	arg   string
 	again bool
-	// search is the text n and N find.
-	search search
+	// found are the places n and N go to, in the order of the text.
+	found []Cursor
 }
 
 var motions = map[string]motion{

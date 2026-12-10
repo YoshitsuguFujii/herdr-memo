@@ -194,13 +194,12 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 		v.search, c.what = s, "n"
 		b.toCol(start)
 	}
-	m.search = v.search
 	if c.what == "n" || c.what == "N" {
-		switch {
-		case v.search.text == "":
+		if v.search.text == "" {
 			v.message = "No search to repeat"
 			return
-		case len(b.matches(v.search)) == 0:
+		}
+		if m.found = b.matches(v.search); len(m.found) == 0 {
 			v.message = "Not found: " + v.search.text
 			return
 		}

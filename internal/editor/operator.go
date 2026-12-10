@@ -208,16 +208,16 @@ func (b *Buffer) join(n int) {
 	if last == b.cur.Line {
 		return
 	}
-	text := lineText(b.lines[b.cur.Line])
+	joined := slices.Clone(b.lines[b.cur.Line])
 	at := 0
 	for l := b.cur.Line + 1; l <= last; l++ {
-		next := lineText(b.lines[l][b.indent(l):])
-		at = len(clusters(text))
-		if text != "" && !strings.HasSuffix(text, " ") && !strings.HasSuffix(text, "\t") && next != "" && !strings.HasPrefix(next, ")") {
-			text += " "
+		next := b.lines[l][b.indent(l):]
+		at = len(joined)
+		if len(joined) > 0 && !spaceOrTab(joined[len(joined)-1]) && len(next) > 0 && !strings.HasPrefix(next[0].Text, ")") {
+			joined = append(joined, clusters(" ")...)
 		}
-		text += next
+		joined = append(joined, next...)
 	}
-	b.lines = slices.Replace(b.lines, b.cur.Line, last+1, clusters(text))
+	b.lines = slices.Replace(b.lines, b.cur.Line, last+1, clusters(lineText(joined)))
 	b.toCol(at)
 }

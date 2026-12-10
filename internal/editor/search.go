@@ -1,5 +1,7 @@
 package editor
 
+import "slices"
+
 // search is text to find, as typed: no pattern. A whole word search, from *, finds it only where no
 // letter of the same kind joins it on either side.
 type search struct {
@@ -43,32 +45,22 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 
 // find goes to the nth match after the cursor, or before it, going round past either end of the text.
 func find(m *moving, forward bool) (Cursor, bool) {
-	matches := m.matches(m.search)
-	if len(matches) == 0 {
+	count := len(m.found)
+	if count == 0 {
 		return m.cur, false
 	}
-	at := m.cur
-	for range m.n {
-		next := -1
-		for i, c := range matches {
-			if forward && before(at, c) {
-				next = i
-				break
-			}
-			if !forward && before(c, at) {
-				next = i
-			}
+	if forward {
+		after := slices.IndexFunc(m.found, func(c Cursor) bool { return before(m.cur, c) })
+		if after < 0 {
+			after = count
 		}
-		switch {
-		case next >= 0:
-			at = matches[next]
-		case forward:
-			at = matches[0]
-		default:
-			at = matches[len(matches)-1]
-		}
+		return m.found[(after+m.n-1)%count], true
 	}
-	return at, true
+	upTo := slices.IndexFunc(m.found, func(c Cursor) bool { return !before(c, m.cur) })
+	if upTo < 0 {
+		upTo = count
+	}
+	return m.found[((upTo-m.n)%count+count)%count], true
 }
 
 // matches are the places the search text starts, in the order of the text.

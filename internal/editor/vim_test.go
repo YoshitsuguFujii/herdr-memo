@@ -105,6 +105,8 @@ func TestACountRepeatsAMotionOrACommand(t *testing.T) {
 		"3p puts three times":                          {"ab", "x3p", "baaa", Cursor{0, 3}},
 		"10 is a count, not 1 and the motion 0":        {"abcdefghijkl", "10l", "abcdefghijkl", Cursor{0, 10}},
 		"counts that multiply past the largest stop":   {"a b c d e", "$99999d99999b", "e", Cursor{0, 0}},
+		"99999n over many matches goes round them":     {strings.Repeat("x ", 30000), "/x\r99999n", strings.Repeat("x ", 30000), Cursor{0, 20000}},
+		"9999J joins that many lines":                  {strings.Repeat("a\n", 10000), "9999J", strings.Repeat("a ", 9998) + "a\na\n", Cursor{0, 19995}},
 	})
 }
 
@@ -361,6 +363,8 @@ func TestCtrlRMakesAgainWhatUndoTookBack(t *testing.T) {
 		"Ctrl+R makes the step again":                          {"abc", "xu\x12", "bc", Cursor{0, 0}},
 		"Ctrl+R goes where the change started":                 {"a\nb\nc", "jddggu\x12", "a\nc", Cursor{1, 0}},
 		"a count takes that many steps":                        {"abcd", "xxxuuu2\x12", "cd", Cursor{0, 0}},
+		"u with a count takes that many steps back":            {"abcd", "xxx2u", "bcd", Cursor{0, 0}},
+		"u with a count past the first step stops there":       {"abcd", "xx5u", "abcd", Cursor{0, 0}},
 		"an insert is one step":                                {"a", "AXY\x1bu\x12", "aXY", Cursor{0, 0}},
 		"Ctrl+R with nothing taken back does nothing":          {"abc", "x\x12", "bc", Cursor{0, 0}},
 		"a new change leaves nothing for Ctrl+R":               {"abc", "xux\x12", "bc", Cursor{0, 0}},
@@ -425,6 +429,8 @@ func TestSearchingForText(t *testing.T) {
 		"N finds the one before":                          {"x a x a x", "/x\rnN", "x a x a x", Cursor{0, 4}},
 		"N goes round to the bottom":                      {"x a x", "/x\rNN", "x a x", Cursor{0, 4}},
 		"2n finds the second next":                        {"x x x x", "/x\r2n", "x x x x", Cursor{0, 6}},
+		"n with a count past the matches goes round":      {"x a x a x", "/x\r4n", "x a x a x", Cursor{0, 8}},
+		"N with a count past the matches goes round":      {"x a x a x", "/x\r4N", "x a x a x", Cursor{0, 0}},
 		"n with nothing searched does nothing":            {"ab", "n", "ab", Cursor{0, 0}},
 		"dn deletes up to the next match":                 {"a foo b foo", "/foo\r0dn", "foo b foo", Cursor{0, 0}},
 		"* finds the word under the cursor whole":         {"foo foobar foo", "*", "foo foobar foo", Cursor{0, 11}},

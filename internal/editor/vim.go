@@ -302,13 +302,16 @@ func (v *Vim) travel(b *Buffer, from, to *[]snapshot, n int) {
 	if len(*from) == 0 {
 		return
 	}
+	text := b.String()
+	var step snapshot
 	for ; n > 0 && len(*from) > 0; n-- {
-		step := (*from)[len(*from)-1]
+		step = (*from)[len(*from)-1]
 		*from = (*from)[:len(*from)-1]
-		*to = append(*to, snapshot{b.String(), step.cur})
-		b.SetText(step.text)
-		b.cur = step.cur
+		*to = append(*to, snapshot{text, step.cur})
+		text = step.text
 	}
+	b.SetText(text)
+	b.cur = step.cur
 	b.clampCursor()
 	v.settle(b)
 }
