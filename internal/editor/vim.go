@@ -118,7 +118,7 @@ func (v *Vim) normal(b *Buffer, r rune, width int) {
 	default:
 		v.run(b, c, width)
 	}
-	if c.changes() && (took != nil || b.String() != before.text || v.mode == Insert) {
+	if c.changes() && (b.String() != before.text || v.mode == Insert) {
 		v.last, v.recording = edit{cmd: c, region: took}, v.mode == Insert
 	}
 	if v.mode == Insert {
