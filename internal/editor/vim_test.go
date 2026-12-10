@@ -378,20 +378,21 @@ func TestCtrlRMakesAgainWhatUndoTookBack(t *testing.T) {
 
 func TestDotMakesTheLastChangeAgain(t *testing.T) {
 	checkVim(t, map[string]vimCase{
-		". deletes again":                                  {"a b c d", "dw.", "c d", Cursor{0, 0}},
-		"a count replaces the change's count":              {"a b c d e f", "d2w3.", "f", Cursor{0, 0}},
-		". changes again with the text typed":              {"foo bar baz", "cwX\x1bw.", "X X baz", Cursor{0, 2}},
-		". inserts the text again":                         {"a\nb", "AXY\x1bj.", "aXY\nbXY", Cursor{1, 2}},
-		". types Backspace again":                          {"ab\ncd", "AX\x7fY\x1bj.", "abY\ncdY", Cursor{1, 2}},
-		". opens a line again":                             {"a", "oX\x1b.", "a\nX\nX", Cursor{2, 0}},
-		". after a motion still makes the change":          {"abc", "x$.", "b", Cursor{0, 0}},
-		"a yank is no change for .":                        {"abc", "xyl.", "c", Cursor{0, 0}},
-		". puts again":                                     {"a", "yyp.", "a\na\na", Cursor{2, 0}},
-		". replaces again":                                 {"abcd", "rxl.", "xxcd", Cursor{0, 1}},
-		". finds the same character again":                 {"f(a) g(b)", "dt)w.", ") )", Cursor{0, 2}},
-		". is one step for u":                              {"a b c", "dw.u", "b c", Cursor{0, 0}},
-		". with no change before it does nothing":          {"abc", "l.", "abc", Cursor{0, 1}},
-		"a change that changed nothing is no change for .": {"abc", "xdh.", "c", Cursor{0, 0}},
+		". deletes again":                                             {"a b c d", "dw.", "c d", Cursor{0, 0}},
+		"a count replaces the change's count":                         {"a b c d e f", "d2w3.", "f", Cursor{0, 0}},
+		". changes again with the text typed":                         {"foo bar baz", "cwX\x1bw.", "X X baz", Cursor{0, 2}},
+		". inserts the text again":                                    {"a\nb", "AXY\x1bj.", "aXY\nbXY", Cursor{1, 2}},
+		". types Backspace again":                                     {"ab\ncd", "AX\x7fY\x1bj.", "abY\ncdY", Cursor{1, 2}},
+		". opens a line again":                                        {"a", "oX\x1b.", "a\nX\nX", Cursor{2, 0}},
+		". after a motion still makes the change":                     {"abc", "x$.", "b", Cursor{0, 0}},
+		"a yank is no change for .":                                   {"abc", "xyl.", "c", Cursor{0, 0}},
+		". puts again":                                                {"a", "yyp.", "a\na\na", Cursor{2, 0}},
+		". replaces again":                                            {"abcd", "rxl.", "xxcd", Cursor{0, 1}},
+		". finds the same character again":                            {"f(a) g(b)", "dt)w.", ") )", Cursor{0, 2}},
+		". is one step for u":                                         {"a b c", "dw.u", "b c", Cursor{0, 0}},
+		". with no change before it does nothing":                     {"abc", "l.", "abc", Cursor{0, 1}},
+		"a change that changed nothing is no change for .":            {"abc", "xdh.", "c", Cursor{0, 0}},
+		"an insert that typed nothing is the change for ., as in vim": {"abc", "xi\x1b.", "bc", Cursor{0, 0}},
 	})
 }
 
@@ -626,6 +627,17 @@ func TestTextReplacedFromOutsideCannotBeTakenBack(t *testing.T) {
 	}
 }
 
+func TestTextReplacedFromOutsideCannotBeRedoneOver(t *testing.T) {
+	b, v := NewBuffer("ab"), NewVim()
+	vimKeys(v, b, "xu")
+	b.SetText("from outside")
+	v.Forget(b)
+	vimKeys(v, b, "\x12")
+	if b.String() != "from outside" {
+		t.Fatalf("after Ctrl+R %q", b.String())
+	}
+}
+
 func TestAnInsertGoingOnWhenTextIsReplacedFromOutsideTakesBackOnlyWhatIsTypedAfter(t *testing.T) {
 	b, v := NewBuffer("a"), NewVim()
 	vimKeys(v, b, "AX")
@@ -634,5 +646,22 @@ func TestAnInsertGoingOnWhenTextIsReplacedFromOutsideTakesBackOnlyWhatIsTypedAft
 	vimKeys(v, b, "Y\x1bu")
 	if b.String() != "aX\nfrom outside" {
 		t.Fatalf("after u %q", b.String())
+	}
+}
+
+func TestJMovesByScreenRowsOnItsOwnAndByLinesForAnOperator(t *testing.T) {
+	const width = 4
+	keys := func(text, keys string) *Buffer {
+		b, v := NewBuffer(text), NewVim()
+		for _, r := range keys {
+			v.Key(b, r, width)
+		}
+		return b
+	}
+	if b := keys("abcdefgh\nij", "j"); b.Cursor() != (Cursor{0, 4}) {
+		t.Errorf("j went to %+v, want the second row of the wrapped line", b.Cursor())
+	}
+	if b := keys("abcdefgh\nij\nkl", "dj"); b.String() != "kl" {
+		t.Errorf("dj left %q, want the wrapped line and the next one gone", b.String())
 	}
 }
