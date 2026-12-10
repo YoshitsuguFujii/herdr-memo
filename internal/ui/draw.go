@@ -83,8 +83,8 @@ func (s *Screen) prompt() (prompted, bool) {
 	return prompted{text: text}, ok
 }
 
-// bottomRow is whether the bottom row is kept for the mode and the warnings. With vim keys it is kept whenever
-// the screen has more than one row, so the text does not move as the mode changes.
+// bottomRow is whether the bottom row is kept off the text. With vim keys it is kept whenever the screen has
+// more than one row, so the text does not move as the mode changes.
 func (s *Screen) bottomRow() bool {
 	_, h := s.screen.Size()
 	return (s.status() != "" || s.Vim != nil) && h > 1

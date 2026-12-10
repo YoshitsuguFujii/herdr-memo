@@ -269,7 +269,6 @@ func endOfWord(stay bool) func(m *moving) (Cursor, bool) {
 	}
 }
 
-// indent is how many blanks start the line.
 func (b *Buffer) indent(line int) int {
 	n := 0
 	for n < len(b.lines[line]) && classOf(b.lines[line][n]) == blank {

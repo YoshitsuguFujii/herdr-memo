@@ -95,7 +95,7 @@ func TestWithVimKeysAClickEndsVisualModeAndKeepsInsertMode(t *testing.T) {
 	}
 }
 
-func TestAClickOnTheBottomRowDoesNotMoveTheCursor(t *testing.T) {
+func TestWithVimKeysAClickOnTheBottomRowDoesNotMoveTheCursor(t *testing.T) {
 	store, k := savedMemo(t, numberedLines(30))
 	s, _ := openVimScreen(t, store, k, 40, 10)
 	s.draw()

@@ -64,8 +64,10 @@ func words(class func(Cluster) charClass) object {
 	}
 }
 
-// quoted takes the text between two quotes on the line: the pair the cursor is in or on, or else the first
-// pair after it. A quote after a backslash is text. Around it takes the quotes, and the blanks after them,
+// quoted takes the text between the quotes nearest the cursor on either side, on its line; between two pairs
+// that is the text between them, as in vim. On a quote it takes the pair that quote opens or closes,
+// counting from the start of the line, and before the first quote the first pair. A quote after a
+// backslash is text. Around it takes the quotes, and the blanks after them,
 // or before them when none follow. Inside with a count of 2 or more, it takes the quotes but no blanks, as
 // vim does.
 func quoted(q string) object {
@@ -182,7 +184,6 @@ func (b *Buffer) nextOnLine(open string) (Cursor, bool) {
 	return b.cur, false
 }
 
-// matching finds the close bracket that pairs with the open one at o.
 func (b *Buffer) matching(o Cursor, open, close string) (Cursor, bool) {
 	depth := 0
 	for p := o; b.forth(&p); {

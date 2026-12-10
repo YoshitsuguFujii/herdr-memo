@@ -7,7 +7,7 @@ const (
 	Enter     rune = '\r'
 	Tab       rune = '\t'
 	Backspace rune = 0x7f
-	// Delete deletes the character after the cursor, as Ctrl+D does.
+	// The Delete key does as Ctrl+D does.
 	Delete rune = 0x04
 	CtrlR  rune = 0x12
 	// CtrlC goes to normal mode as Esc does, but never leaves the memo.
@@ -15,7 +15,7 @@ const (
 )
 
 // Type edits the text as a key typed without vim keys, or in insert mode, does. It reports whether the key
-// is one that edits; Tab inserts two spaces.
+// is one that edits.
 func (b *Buffer) Type(k rune) bool {
 	switch {
 	case k == Enter:
