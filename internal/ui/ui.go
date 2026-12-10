@@ -399,7 +399,7 @@ const wheelRows = 3
 func (s *Screen) scroll(rows int) {
 	w, _ := s.screen.Size()
 	h := s.textHeight()
-	s.top = min(max(s.top+rows, 0), max(len(s.buf.Rows(w))-h, 0))
+	s.moveTop(rows)
 	for {
 		row, _ := s.buf.Screen(w)
 		was := s.buf.Cursor()
@@ -427,10 +427,16 @@ func (s *Screen) halfPage(down bool) {
 	if down {
 		step, by = s.buf.Down, n
 	}
-	s.top = min(max(s.top+by, 0), max(len(s.buf.Rows(w))-s.textHeight(), 0))
+	s.moveTop(by)
 	for range n {
 		step(w)
 	}
+}
+
+// moveTop moves the top row of the screen by rows, no further than the first row or the last screenful.
+func (s *Screen) moveTop(rows int) {
+	w, _ := s.screen.Size()
+	s.top = min(max(s.top+rows, 0), max(len(s.buf.Rows(w))-s.textHeight(), 0))
 }
 
 // A change from outside while keys are being typed is merged with the typed text by the next save.
