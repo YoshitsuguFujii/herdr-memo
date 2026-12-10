@@ -113,11 +113,16 @@ func (b *Buffer) Rows(width int) []Row {
 	return rows
 }
 
-// MoveTo puts the cursor on the cluster drawn at column x of row, an index into Rows(width): on a wide
-// cluster from either of its cells, and past the end of a row on its last cluster, or at the end of its line.
+// MoveTo puts the cursor on the cluster drawn at column x of row, an index into Rows(width).
 func (b *Buffer) MoveTo(width, row, x int) {
 	rows := b.Rows(width)
 	r := rows[min(row, len(rows)-1)]
+	b.cur, b.goalX = Cursor{Line: r.Line, Col: b.colAt(r, x)}, -1
+}
+
+// colAt is the cluster of row r drawn at column x: a wide cluster from either of its cells, and past the end
+// of the row its last cluster, or the end of its line.
+func (b *Buffer) colAt(r Row, x int) int {
 	line := b.lines[r.Line]
 	col, used := r.Start, 0
 	for col < r.End && used+line[col].Width <= x {
@@ -128,5 +133,5 @@ func (b *Buffer) MoveTo(width, row, x int) {
 	if col == r.End && r.End < len(line) && col > r.Start {
 		col--
 	}
-	b.cur, b.goalX = Cursor{Line: r.Line, Col: col}, -1
+	return col
 }

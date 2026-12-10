@@ -141,18 +141,7 @@ func (b *Buffer) moveRows(width, delta int) {
 	if target < 0 || target >= len(rows) {
 		return
 	}
-	r := rows[target]
-	line := b.lines[r.Line]
-	col, used := r.Start, 0
-	for col < r.End && used+line[col].Width <= b.goalX {
-		used += line[col].Width
-		col++
-	}
-	// Stay before the last cluster of a wrapped row, or the cursor would show on the next row.
-	if col == r.End && r.End < len(line) && col > r.Start {
-		col--
-	}
-	b.cur = Cursor{Line: r.Line, Col: col}
+	b.cur = Cursor{Line: rows[target].Line, Col: b.colAt(rows[target], b.goalX)}
 }
 
 // Screen returns the cursor's index among Rows(width) and its column in cells.
