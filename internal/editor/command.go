@@ -145,8 +145,7 @@ func readCount(keys []rune) (int, []rune) {
 	return n, keys
 }
 
-// readChar reads a key followed by the character it acts on, such as the a of fa. A control key there ends
-// the command.
+// readChar reads a key followed by the character it acts on, such as the a of fa.
 func (c *command) readChar(keys []rune) (command, parsed) {
 	switch {
 	case len(keys) == 1:

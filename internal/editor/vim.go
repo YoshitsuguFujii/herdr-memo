@@ -179,7 +179,7 @@ func (v *Vim) toNormal(b *Buffer) {
 	v.settle(b)
 }
 
-// repeat makes the last change again at the cursor; a count replaces the one it had.
+// repeat makes the last change again at the cursor.
 func (v *Vim) repeat(b *Buffer, c command, width int) {
 	if v.last.cmd.what == "" {
 		return
@@ -228,7 +228,7 @@ func (v *Vim) typed(edit func(*Buffer)) {
 }
 
 // Paste inserts pasted text; in normal mode it is a step of its own for u. Into a search being typed, it goes
-// without its line breaks.
+// without its line breaks, tabs and other control characters.
 func (v *Vim) Paste(b *Buffer, text string) {
 	v.pending = ""
 	if v.query != nil {
@@ -282,7 +282,6 @@ func (v *Vim) Moved(b *Buffer, from Cursor) {
 	}
 }
 
-// Clicked follows a click on the text, which ends visual mode, as in vim.
 func (v *Vim) Clicked(b *Buffer) { v.leaveVisual(b) }
 
 func (v *Vim) leaveVisual(b *Buffer) {
