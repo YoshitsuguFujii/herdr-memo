@@ -17,15 +17,14 @@ var (
 
 func (s *Screen) draw() {
 	s.screen.Clear()
-	w, h := s.screen.Size()
-	// With vim keys the bottom row is kept for the mode whenever the screen has more than one row, so the text does not move as the mode changes.
-	if status := s.status(); (status != "" || s.Vim != nil) && h > 1 {
-		h--
+	w, _ := s.screen.Size()
+	h := s.textHeight()
+	if s.bottomRow() {
 		x := 0
 		if s.Vim != nil && s.Vim.Mode() == editor.Insert {
 			x = s.putText(x, h, "-- INSERT -- ", heading)
 		}
-		s.putText(x, h, status, warning)
+		s.putText(x, h, s.status(), warning)
 	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
@@ -50,6 +49,22 @@ func (s *Screen) draw() {
 		s.screen.SetCursorStyle(cursorShapes[s.Vim.Mode()])
 	}
 	s.screen.Show()
+}
+
+// bottomRow is whether the bottom row is kept for the mode and the warnings. With vim keys it is kept whenever
+// the screen has more than one row, so the text does not move as the mode changes.
+func (s *Screen) bottomRow() bool {
+	_, h := s.screen.Size()
+	return (s.status() != "" || s.Vim != nil) && h > 1
+}
+
+// textHeight is how many rows the text has.
+func (s *Screen) textHeight() int {
+	_, h := s.screen.Size()
+	if s.bottomRow() {
+		h--
+	}
+	return h
 }
 
 // putText writes text on one row from column x and returns the column after it.
