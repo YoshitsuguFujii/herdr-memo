@@ -53,7 +53,7 @@ func parseVisual(keys []rune) (command, parsed) {
 }
 
 // runVisual runs a command in visual mode: a motion moves the end of the selection, and an operator acts
-// on the selection and goes back to normal mode. > and < shift the lines as many times as the count says.
+// on the selection and goes back to normal mode.
 func (v *Vim) runVisual(b *Buffer, c command, width int) {
 	switch {
 	case c.what == "v" || c.what == "V":

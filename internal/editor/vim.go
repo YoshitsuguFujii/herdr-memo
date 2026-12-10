@@ -258,7 +258,6 @@ func (v *Vim) Clicked(b *Buffer) {
 	v.Moved(b)
 }
 
-// leaveVisual goes back to normal mode from visual mode.
 func (v *Vim) leaveVisual(b *Buffer) {
 	if v.mode == Visual || v.mode == VisualLine {
 		v.mode = Normal
@@ -280,7 +279,7 @@ func (v *Vim) remember(before snapshot) {
 }
 
 // travel takes n steps back for u, from history into future, or forward again for Ctrl+R, from future into
-// history. The cursor goes where the change it takes back or makes again started.
+// history. The cursor goes where it was before the change, or to the start of the selection it was made on.
 func (v *Vim) travel(b *Buffer, from, to *[]snapshot, n int) bool {
 	if len(*from) == 0 {
 		return false

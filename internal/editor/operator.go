@@ -73,7 +73,6 @@ func (b *Buffer) remove(s span) {
 	b.cur, b.goalX = s.from, -1
 }
 
-// operate runs operator op on the span.
 func (v *Vim) operate(b *Buffer, op rune, s span) {
 	switch op {
 	case 'y':

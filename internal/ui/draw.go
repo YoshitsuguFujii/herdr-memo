@@ -90,7 +90,6 @@ func (s *Screen) bottomRow() bool {
 	return (s.status() != "" || s.Vim != nil) && h > 1
 }
 
-// textHeight is how many rows the text has.
 func (s *Screen) textHeight() int {
 	_, h := s.screen.Size()
 	if s.bottomRow() {
