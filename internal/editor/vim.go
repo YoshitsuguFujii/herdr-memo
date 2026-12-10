@@ -114,6 +114,12 @@ func (v *Vim) normal(b *Buffer, r rune, width int) {
 		sel, _ := v.Selected(b)
 		before.cur = sel.From
 		took = v.operateOnSelection(b, c, sel)
+	case v.mode != Normal:
+		if obj, around, ok := c.object(); ok {
+			v.selectObject(b, obj, around, c.times())
+		} else {
+			v.run(b, c, width)
+		}
 	default:
 		v.run(b, c, width)
 	}

@@ -48,8 +48,20 @@ func parseVisual(keys []rune) (command, parsed) {
 	case strings.ContainsRune("vV/", keys[0]) && len(keys) == 1:
 		c.what = string(keys[0])
 		return c, complete
+	case keys[0] == 'i' || keys[0] == 'a':
+		return c.readObject(keys)
 	}
 	return c.readMotion(keys)
+}
+
+// selectObject selects the text the object takes, by characters even from line-wise visual mode as in vim;
+// the selection stays when the object is not around the cursor.
+func (v *Vim) selectObject(b *Buffer, obj object, around bool, n int) {
+	from, to, ok := obj(b, around, n)
+	if !ok || from == to || !b.back(&to) {
+		return
+	}
+	v.anchor, b.cur, v.mode = from, to, Visual
 }
 
 func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
