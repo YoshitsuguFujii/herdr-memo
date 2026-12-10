@@ -378,7 +378,6 @@ func (s *Screen) move(ev *tcell.EventKey) {
 	}
 }
 
-// mouse moves the cursor to where the left button is pressed, and scrolls with the wheel.
 func (s *Screen) mouse(ev *tcell.EventMouse) {
 	if _, prompting := s.prompt(); prompting {
 		return
