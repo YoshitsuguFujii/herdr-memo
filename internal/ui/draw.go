@@ -14,8 +14,9 @@ var (
 	// often draw that one in the body text's color, which leaves headings looking plain.
 	heading = tcell.StyleDefault.Bold(true).Foreground(tcell.ColorNavy)
 	label   = tcell.StyleDefault.Bold(true)
-	// The search matches, told apart from the reverse the selection is drawn in.
-	found   = tcell.StyleDefault.Background(tcell.ColorYellow).Foreground(tcell.ColorBlack)
+	// The search matches, told apart from the reverse the selection is drawn in. The palette's yellow, so
+	// the terminal's theme picks the shade, and not the bright one beside it, as for the heading above.
+	found   = tcell.StyleDefault.Background(tcell.ColorOlive).Foreground(tcell.ColorBlack)
 	done    = tcell.StyleDefault.Dim(true)
 	warning = tcell.StyleDefault.Reverse(true)
 )

@@ -228,7 +228,7 @@ func lit(sim tcell.SimulationScreen, y int) string {
 		fg, bg, _ := c.Style.Decompose()
 		switch {
 		case len(c.Runes) == 0: // the right half of a wide character
-		case bg == tcell.ColorYellow && fg == tcell.ColorBlack:
+		case bg == tcell.PaletteColor(3) && fg == tcell.ColorBlack:
 			sb.WriteByte('H')
 		default:
 			sb.WriteByte('.')
