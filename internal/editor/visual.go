@@ -100,8 +100,6 @@ func (v *Vim) operateTimes(b *Buffer, c command, s span) {
 	v.operate(b, c.op, s)
 }
 
-// spanOfSelection is the span of the selected text; a selection that ends on an empty line takes its line
-// break too, as in vim. > and < take only the lines the selection is on.
 func (b *Buffer) spanOfSelection(sel Selection, op rune) span {
 	if sel.Lines || op == '>' || op == '<' {
 		return span{from: sel.From, to: sel.To, lines: true}

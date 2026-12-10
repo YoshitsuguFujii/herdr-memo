@@ -233,7 +233,6 @@ func (b *Buffer) step(c *Cursor) stepped {
 	return endOfText
 }
 
-// classAt is the class of the cluster at c; the end of a line is blank.
 func (b *Buffer) classAt(c Cursor) charClass {
 	line := b.lines[c.Line]
 	if c.Col >= len(line) {
