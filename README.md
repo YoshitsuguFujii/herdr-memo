@@ -152,8 +152,8 @@ When your other panes close and only the memo pane is left in the tab, hiding it
 would close the tab, and the memo with it. The memo pane's bottom row gives a short hint, and Herdr
 notifies you: split a pane to keep working in the tab, or close the tab, which deletes the memo too.
 Whether and where the notification appears follows Herdr's `[ui.toast]` settings, and `delivery` is off
-by default; the bottom row shows whatever the delivery setting. See [the last pane of a
-tab](docs/behavior.md#the-last-pane-of-a-tab).
+by default; the bottom row shows the hint regardless of the delivery setting. See
+[the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
 
 ## Command line
 
