@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -300,6 +301,13 @@ func herdrWith(t *testing.T, focused string, panes ...herdrtest.Pane) (*herdrtes
 	for _, p := range panes {
 		srv.AddPane(p)
 	}
+	var tabs []string
+	for _, p := range panes {
+		if !slices.Contains(tabs, p.Tab) {
+			tabs = append(tabs, p.Tab)
+		}
+	}
+	srv.SetTabs(tabs...)
 	srv.Focus(focused)
 	return srv, Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
 }
@@ -416,5 +424,44 @@ func TestAPaneClosingIsAnErrorWhenHerdrRefusesToListThePanesOfAWorkspaceThatIsTh
 	srv.Fail("pane.list", "internal")
 	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err == nil {
 		t.Error("the hook reported success without the pane list")
+	}
+}
+
+func saveMemos(t *testing.T, c Controller, tabs ...string) {
+	t.Helper()
+	for _, tab := range tabs {
+		k, _ := memo.KeyFor("default", tab)
+		if err := c.Store.Save(k, "memo of "+tab); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Herdr says tab.closed only when the tab itself is closed. A tab or workspace that ends because its
+// last pane closed or exited says only pane.closed or pane.exited.
+func TestATabThatEndedWithItsLastPaneLosesItsMemo(t *testing.T) {
+	for _, name := range []string{"pane.closed", "pane.exited"} {
+		t.Run(name, func(t *testing.T) {
+			_, c := herdrWith(t, "w1:p1", herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1"})
+			saveMemos(t, c, "w1:t1", "w1:t2", "w2:t1")
+			if err := c.HandleEvent("default", name, paneGoneEvent(name), "w1:t2"); err != nil {
+				t.Fatal(err)
+			}
+			if got := remaining(t, c); len(got) != 1 || got[0] != "w1:t1" {
+				t.Fatalf("remaining %v, want only w1:t1", got)
+			}
+		})
+	}
+}
+
+func TestAPaneGoneKeepsEveryMemoWhenTheTabListCannotBeRead(t *testing.T) {
+	srv, c := herdrWith(t, "w1:p1", herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1"})
+	srv.Fail("tab.list", "internal")
+	saveMemos(t, c, "w1:t1", "w1:t2")
+	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err == nil {
+		t.Error("the hook reported success without the tab list")
+	}
+	if got := remaining(t, c); len(got) != 2 {
+		t.Fatalf("remaining %v", got)
 	}
 }

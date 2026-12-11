@@ -199,7 +199,8 @@ $XDG_STATE_HOME/herdr/plugins/herdr-memo/   (default ~/.local/state/herdr/plugin
 
 A memo is deleted:
 
-- When you close its tab, or the workspace that holds the tab
+- When its tab closes, or the workspace that holds the tab, including when the last pane in it
+  closes or its shell exits
 - When Herdr starts and the tab was not restored (for example, Herdr crashed and could not restore
   the session). If Herdr cannot tell herdr-memo which tabs exist, nothing is deleted
 - With `clear` (empties it) or `purge`

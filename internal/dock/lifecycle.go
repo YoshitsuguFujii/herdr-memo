@@ -41,15 +41,17 @@ func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) er
 		if ev.Data.WorkspaceID == "" {
 			return fmt.Errorf("%s: event without an id", name)
 		}
+		// A tab that ends with its last pane gets no tab.closed.
+		forgot := c.Store.OneAtATime(instance, func() error { return c.forgetTabsHerdrNoLongerLists(instance) })
 		if name == "pane.closed" {
-			return c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, "")
+			return errors.Join(forgot, c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, ""))
 		}
 		// Herdr runs this hook with the context of the exited pane's tab. Without it, the tab the user is
 		// in may have been left with only its memo pane long before.
 		if contextTab == "" {
-			return nil
+			return forgot
 		}
-		return c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, contextTab)
+		return errors.Join(forgot, c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, contextTab))
 	case "tab.closed":
 		id, byTab = ev.Data.TabID, true
 	case "workspace.closed":
@@ -139,28 +141,28 @@ func (c Controller) Startup(instance string) error {
 }
 
 func (c Controller) startup(instance string) error {
-	tabs, err := c.Client.TabIDs()
-	if err != nil {
-		return fmt.Errorf("tab list unavailable, keeping every memo: %w", err)
+	if err := c.forgetTabsHerdrNoLongerLists(instance); err != nil {
+		return err
 	}
 	keys, err := c.Store.Keys(instance)
 	if err != nil {
 		return err
 	}
-	live := map[string]bool{}
-	for _, t := range tabs {
-		live[t] = true
-	}
 	var errs []error
 	for _, k := range keys {
-		if !live[k.TabID] {
-			errs = append(errs, c.Store.Delete(k))
-			continue
-		}
 		if c.Store.LoadState(k).PaneID != "" {
 			errs = append(errs, c.run(Restore, k, ""))
 		}
 	}
 	c.Store.RemoveStaleTemps(instance, time.Minute)
 	return errors.Join(errs...)
+}
+
+// A failed request does not mean the tabs are gone.
+func (c Controller) forgetTabsHerdrNoLongerLists(instance string) error {
+	tabs, err := c.Client.TabIDs()
+	if err != nil {
+		return fmt.Errorf("tab list unavailable, keeping every memo: %w", err)
+	}
+	return c.forget(instance, func(k memo.Key) bool { return !slices.Contains(tabs, k.TabID) })
 }
