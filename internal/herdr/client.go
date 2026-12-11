@@ -277,11 +277,11 @@ func (c Client) FocusDirection(paneID, direction string) error {
 	return c.call("pane.focus_direction", map[string]string{"pane_id": paneID, "direction": direction}, nil)
 }
 
+// No position is sent, so Herdr puts the notification in the corner the user set.
 type Notification struct {
-	Title    string `json:"title"`
-	Body     string `json:"body,omitempty"`
-	Position string `json:"position,omitempty"`
-	Sound    string `json:"sound,omitempty"`
+	Title string `json:"title"`
+	Body  string `json:"body,omitempty"`
+	Sound string `json:"sound,omitempty"`
 }
 
 func (c Client) ShowNotification(n Notification) (shown bool, reason string, err error) {

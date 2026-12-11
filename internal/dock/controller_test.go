@@ -360,8 +360,6 @@ func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 			}
 			if got := srv.Notifications(); len(got) != 1 || got[0] != wantOnlyMemoLeft {
 				t.Errorf("notifications %+v, want only %+v", got, wantOnlyMemoLeft)
-			} else if got[0].Position != "" {
-				t.Errorf("notification sent at %q, want no position so Herdr puts it where the user set", got[0].Position)
 			}
 		})
 	}
