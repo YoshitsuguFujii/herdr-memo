@@ -10,19 +10,30 @@ import (
 	"herdr-memo/internal/dock"
 )
 
-// The keys init writes name actions as herdr-memo.<id>, so the manifest needs an action with each id.
+// Herdr finds the action a key names by the plugin id and the action id, so a key does nothing when
+// either is missing from the manifest.
 func TestTheManifestRunsInitAndTheActionsTheKeysNameThroughTheBinary(t *testing.T) {
 	type action struct {
 		ID      string
 		Command []string
 	}
-	var manifest struct{ Actions []action }
+	var manifest struct {
+		ID      string
+		Actions []action
+	}
 	if _, err := toml.DecodeFile("../../herdr-plugin.toml", &manifest); err != nil {
 		t.Fatal(err)
 	}
+	if manifest.ID != dock.PluginID {
+		t.Fatalf("the manifest's plugin id is %q, the keys name %q", manifest.ID, dock.PluginID)
+	}
 	want := []string{"init"}
 	for _, b := range keyBindings {
-		want = append(want, strings.TrimPrefix(b.action, dock.PluginID+"."))
+		id, ok := strings.CutPrefix(b.action, dock.PluginID+".")
+		if !ok {
+			t.Fatalf("key %s names %q, not an action of %s", b.key, b.action, dock.PluginID)
+		}
+		want = append(want, id)
 	}
 	for _, id := range want {
 		i := slices.IndexFunc(manifest.Actions, func(a action) bool { return a.ID == id })
