@@ -164,6 +164,8 @@ pane or popup opens.
   putting a yanked rectangle back as a rectangle (`p` puts its lines as text)
 - `O`, `^` or `[` typed right after `Esc` can be read as the start of a terminal control code, and
   then it and the keys typed after it do not arrive. Leave a moment after `Esc`
+- A key typed with Alt, or with Option where the terminal sends Option as Meta, reads as `Esc` followed
+  by that key: the terminal sends the two the same way
 
 ### Width
 
