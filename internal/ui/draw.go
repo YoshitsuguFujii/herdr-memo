@@ -34,6 +34,10 @@ func (s *Screen) draw() {
 			s.putText(x, h, s.status(), warning)
 		}
 	}
+	s.closeButton = span{}
+	if s.alone && s.Placement == Docked && s.notice == "" && !prompting && s.bottomRow() {
+		s.closeButton = s.drawCloseButton(w, h)
+	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
 	s.top = scrollTop(s.top, cursorRow, h)
@@ -74,6 +78,20 @@ func (s *Screen) draw() {
 		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
 	s.screen.Show()
+}
+
+// drawCloseButton puts the button at the right end of row y, after a blank that parts it from the hint.
+func (s *Screen) drawCloseButton(w, y int) span {
+	text := "[x] Close tab"
+	if !s.closeClicked.IsZero() {
+		text = "[x] Click again to close"
+	}
+	from := w - len(text)
+	if from < 1 {
+		return span{}
+	}
+	s.screen.Put(from-1, y, " ", plain)
+	return span{from: from, to: s.putText(from, y, text, label)}
 }
 
 // prompted is the search being typed, and the column after it on the bottom row once drawn.

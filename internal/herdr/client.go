@@ -241,6 +241,11 @@ func (c Client) ClosePane(paneID string) error {
 	return c.call("pane.close", map[string]string{"pane_id": paneID}, nil)
 }
 
+// Herdr closes the tab's panes with it, and the last tab of a workspace closes the workspace.
+func (c Client) CloseTab(tabID string) error {
+	return c.call("tab.close", map[string]string{"tab_id": tabID}, nil)
+}
+
 // pane.rename without a label takes away the label the pane was given.
 func (c Client) ClearPaneLabel(paneID string) error {
 	return c.call("pane.rename", map[string]string{"pane_id": paneID}, nil)

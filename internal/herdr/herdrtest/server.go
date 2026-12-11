@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -218,6 +219,7 @@ func (s *Server) serve(conn net.Conn) {
 
 type params struct {
 	PaneID      string  `json:"pane_id"`
+	TabID       string  `json:"tab_id"`
 	WorkspaceID string  `json:"workspace_id"`
 	Path        []bool  `json:"path"`
 	Ratio       float64 `json:"ratio"`
@@ -306,6 +308,17 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 			return nil, "pane_not_found"
 		}
 		s.remove(i)
+		return map[string]any{"type": "ok"}, ""
+	case "tab.close":
+		closing := func(pane Pane) bool { return pane.Tab == p.TabID }
+		if !slices.ContainsFunc(s.panes, closing) {
+			return nil, "tab_not_found"
+		}
+		if i := s.find(s.focused); i >= 0 && closing(s.panes[i]) {
+			s.focused = ""
+		}
+		s.panes = slices.DeleteFunc(s.panes, closing)
+		s.tabs = slices.DeleteFunc(s.tabs, func(t string) bool { return t == p.TabID })
 		return map[string]any{"type": "ok"}, ""
 	case "pane.rename":
 		if i < 0 {

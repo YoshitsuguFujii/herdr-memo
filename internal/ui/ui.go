@@ -60,7 +60,17 @@ type Screen struct {
 	notice string
 	// closeAgain is set by a close the popup refused because the memo could not be saved, until the text changes.
 	closeAgain bool
+	// closeButton is the columns of the bottom row the close button was last drawn on.
+	closeButton span
+	// closeClicked is when the close button was clicked once, and zero again after a key or closeClickedFor.
+	closeClicked time.Time
 }
+
+// span is the columns from and up to, not including, to.
+type span struct{ from, to int }
+
+// closeClickedFor is how long the close button waits for the click that closes the tab.
+const closeClickedFor = 3 * time.Second
 
 func (s *Screen) Run() error {
 	if err := s.load(); err != nil {
@@ -181,7 +191,7 @@ func (s *Screen) handle(ev tcell.Event) {
 		s.endPaste()
 		s.pasting, s.pasteSeen = ev.Start(), ev.When()
 	case *tcell.EventKey:
-		s.notice = ""
+		s.notice, s.closeClicked = "", time.Time{}
 		if s.pasting {
 			s.pasteSeen = ev.When()
 			s.collect(ev)
@@ -321,6 +331,9 @@ func NewPopupKeys(configPath string) *keys.Matcher {
 // so the screen does not keep collecting keys as pasted text.
 func (s *Screen) tick(now time.Time) {
 	s.saver.Poll()
+	if !s.closeClicked.IsZero() && now.Sub(s.closeClicked) >= closeClickedFor {
+		s.closeClicked = time.Time{}
+	}
 	if s.pasting && now.Sub(s.pasteSeen) >= time.Second {
 		s.endPaste()
 	}
@@ -390,13 +403,28 @@ func (s *Screen) mouse(ev *tcell.EventMouse) {
 		s.moveCursor(func() { s.scroll(-wheelRows) })
 	case b&tcell.WheelDown != 0:
 		s.moveCursor(func() { s.scroll(wheelRows) })
+	case b&tcell.Button1 != 0 && y == s.textHeight() && x >= s.closeButton.from && x < s.closeButton.to:
+		s.clickClose(ev.When())
 	case b&tcell.Button1 != 0 && y < s.textHeight():
+		s.closeClicked = time.Time{}
 		w, _ := s.screen.Size()
 		// So that gv takes up the selection the click ended, not one stretched to the click.
 		if s.Vim != nil {
 			s.Vim.Clicked(s.buf)
 		}
 		s.moveCursor(func() { s.buf.MoveTo(w, s.top+y, x) })
+	}
+}
+
+// Closing the tab deletes the memo, so the first click only asks for a second one.
+func (s *Screen) clickClose(at time.Time) {
+	if s.closeClicked.IsZero() {
+		s.closeClicked = at
+		return
+	}
+	s.closeClicked = time.Time{}
+	if err := s.Client.CloseTab(s.Key.TabID); err != nil {
+		s.notice = cause(err) + "; could not close the tab"
 	}
 }
 
