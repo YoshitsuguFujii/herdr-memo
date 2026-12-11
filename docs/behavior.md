@@ -90,6 +90,11 @@ log (`herdr plugin log`).
   memo. Split a pane to keep working.", whatever the delivery setting. A search being typed or another
   message, such as a failed save, takes the row instead. The line clears once another pane opens in
   the tab
+- Beside the hint, the right end of the bottom row has a `[x] Close tab` button. The first click turns
+  it into `Click again to close`; the second closes the tab, and the memo with it. A key, a click on the
+  text, or a few seconds without the second click turn it back. With vim keys on, `:q!` closes the tab
+  the same way, and `:q` only says that `:q!` closes it. If Herdr refuses, for example because closing
+  the tab would close a worktree group, the bottom row says why
 
 When that last pane is the plain shell a memo pane leaves after a restart, it
 stays open and becomes one of your panes. Show, toggle and edit open a new memo pane beside it, hide does
