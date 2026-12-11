@@ -168,8 +168,6 @@ func (b *Buffer) rowsAway(n, width int) (Cursor, bool) {
 	return Cursor{Line: rows[target].Line, Col: b.colAt(rows[target], b.goalX)}, true
 }
 
-// aim takes x, the cursor's column, as the one vertical moves aim for, unless one counted the same way, from
-// the start of the line or of the row, is kept.
 func (b *Buffer) aim(x int, byLine bool) {
 	if b.goalX < 0 || b.goalByLine != byLine {
 		b.goalX, b.goalByLine = x, byLine

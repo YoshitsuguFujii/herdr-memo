@@ -494,8 +494,6 @@ func TestAShellKeptAsTheLastPaneOfTheTabDoesNotStopLaterCommandsWhenAProgramWith
 	}
 }
 
-// A program the user started from the shell is not the memo's to close: the shell stays as one of the user's
-// panes.
 func TestALeftoverShellRunningAProgramTheUserStartedStaysAndTheCommandActsAsIfTheMemoWereClosed(t *testing.T) {
 	cases := []struct {
 		cmd  Command

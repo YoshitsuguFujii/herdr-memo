@@ -75,8 +75,6 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	}))
 }
 
-// A leftover is kept as a shell both when it is the last pane of the tab and when a program the user started
-// from it runs in front.
 func (c Controller) observeTab(k memo.Key, saved memo.TabState) (Observed, memo.TabState, error) {
 	now, err := c.Observe(k, saved)
 	if err != nil {

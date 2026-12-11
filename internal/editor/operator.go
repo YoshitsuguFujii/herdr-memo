@@ -194,8 +194,7 @@ func (b *Buffer) toggleCase(n int) {
 	b.toCol(end)
 }
 
-// addToNumber is vim's Ctrl+A on decimal numbers. As in vim, a minus right before the digits makes the number
-// negative even after another number, as in a date, and a number that starts with a zero keeps its width.
+// addToNumber is vim's Ctrl+A on decimal numbers.
 func (b *Buffer) addToNumber(n int) {
 	line := b.lines[b.cur.Line]
 	if inHexOrBinary(line, b.cur.Col) {
@@ -234,9 +233,7 @@ func (b *Buffer) addToNumber(n int) {
 	b.toCol(start + len(text) - 1)
 }
 
-// inHexOrBinary is whether the cluster at col is part of a hexadecimal number written with 0x or a binary
-// one written with 0b, which Ctrl+A leaves as it is. A 0 right after a letter or a digit ends a word or
-// another number, as in 800x600, and starts no such number.
+// Ctrl+A leaves a number written with 0x or 0b as it is.
 func inHexOrBinary(line []Cluster, col int) bool {
 	for i := 0; i < len(line); i++ {
 		end := hexOrBinaryEnd(line, i)

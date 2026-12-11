@@ -794,8 +794,7 @@ func TestWithVimKeysABindingWithAltClosesThePopup(t *testing.T) {
 	}
 }
 
-// A prefix key with Alt is held back in the popup. When no binding follows, it reads as Esc and its key, and
-// an Esc that closes the popup leaves the key typed after the prefix nowhere to go.
+// A prefix key with Alt is held back in the popup.
 func TestWithVimKeysAKeyAfterAnAltPrefixThatClosesThePopupDoesNotReachTheMemo(t *testing.T) {
 	store, k := savedMemo(t, "memo")
 	s, _ := openVimScreen(t, store, k, 40, 10)
