@@ -432,7 +432,7 @@ func (s *Screen) mouse(ev *tcell.EventMouse) {
 		s.moveCursor(func() { s.scroll(-wheelRows) })
 	case b&tcell.WheelDown != 0:
 		s.moveCursor(func() { s.scroll(wheelRows) })
-	case b&tcell.Button1 != 0 && y == s.textHeight() && x >= s.closeButton.from && x < s.closeButton.to:
+	case b&tcell.Button1 != 0 && y == 0 && x >= s.closeButton.from && x < s.closeButton.to:
 		s.clickClose(ev.When())
 	case b&tcell.Button1 != 0 && y < s.textHeight():
 		s.closeClicked = time.Time{}

@@ -32,15 +32,20 @@ func clickCloseTwice(s *Screen, sim tcell.SimulationScreen) {
 }
 
 // clickCloseButton clicks the close button where the screen's loop, drawing before each event, shows it, or
-// the bottom row's last column when it shows none.
+// the top row's last column when it shows none.
 func clickCloseButton(s *Screen, sim tcell.SimulationScreen) {
 	s.draw()
-	w, h := sim.Size()
+	w, _ := sim.Size()
 	x := w - 1
 	if s.closeButton.to > 0 {
 		x = s.closeButton.from
 	}
-	click(s, x, h-1)
+	click(s, x, 0)
+}
+
+func topRow(s *Screen, sim tcell.SimulationScreen) string {
+	s.draw()
+	return row(sim, 0)
 }
 
 func memoTabOpen(srv *herdrtest.Server) bool {
@@ -52,17 +57,19 @@ func memoTabOpen(srv *herdrtest.Server) bool {
 	return false
 }
 
-func TestTheCloseButtonStandsOutRightAfterTheHintAndClosesTheTabOnTheSecondClick(t *testing.T) {
+func TestTheCloseButtonStandsOutAtTheTopRightAndClosesTheTabOnTheSecondClick(t *testing.T) {
 	s, sim, srv := aloneScreen(t)
-	if got := lastRow(s, sim); !strings.HasPrefix(got, hint+"  [x] Close tab") {
-		t.Fatalf("bottom row %q, want the close button after the hint", got)
+	if got := topRow(s, sim); !strings.HasSuffix(got, " [x] Close tab") {
+		t.Fatalf("top row %q, want the close button at its right end", got)
 	}
-	_, h := sim.Size()
-	if _, style, _ := sim.Get(s.closeButton.from, h-1); style != button {
+	if _, style, _ := sim.Get(s.closeButton.from, 0); style != button {
 		t.Errorf("the button is drawn in %v, want %v", style, button)
 	}
+	if got := lastRow(s, sim); got != hint {
+		t.Errorf("bottom row %q, want the hint alone", got)
+	}
 	clickCloseButton(s, sim)
-	if got := lastRow(s, sim); !strings.Contains(got, "Click again to close") {
+	if got := topRow(s, sim); !strings.Contains(got, "Click again to close") {
 		t.Fatalf("bottom row %q after the first click", got)
 	}
 	if !memoTabOpen(srv) {
@@ -82,15 +89,15 @@ func TestADoubleClickOnTheCloseButtonOnlyAsks(t *testing.T) {
 	if !memoTabOpen(srv) {
 		t.Fatal("a double click closed the tab")
 	}
-	if got := lastRow(s, sim); !strings.Contains(got, "Click again to close") {
-		t.Fatalf("bottom row %q, want the button still asking", got)
+	if got := topRow(s, sim); !strings.Contains(got, "Click again to close") {
+		t.Fatalf("top row %q, want the button still asking", got)
 	}
 }
 
 func TestTheCloseButtonAsksAgainAfterAKeyAClickOnTheTextOrAWait(t *testing.T) {
 	cases := map[string]func(s *Screen){
 		"key":           func(s *Screen) { typeInto(s, "a") },
-		"click on text": func(s *Screen) { click(s, 0, 0) },
+		"click on text": func(s *Screen) { click(s, 0, 1) },
 		"wait":          func(s *Screen) { s.tick(time.Now().Add(closeClickedFor)) },
 	}
 	for name, cancel := range cases {
@@ -98,8 +105,8 @@ func TestTheCloseButtonAsksAgainAfterAKeyAClickOnTheTextOrAWait(t *testing.T) {
 			s, sim, srv := aloneScreen(t)
 			clickCloseButton(s, sim)
 			cancel(s)
-			if got := lastRow(s, sim); !strings.Contains(got, "[x] Close tab") {
-				t.Fatalf("bottom row %q, want the button back", got)
+			if got := topRow(s, sim); !strings.Contains(got, "[x] Close tab") {
+				t.Fatalf("top row %q, want the button back", got)
 			}
 			s.closeClicked = s.closeClicked.Add(-closeClickedAfter)
 			clickCloseButton(s, sim)
@@ -114,12 +121,31 @@ func TestTheCloseButtonIsOnlyThereWhileTheMemoPaneIsTheLastPaneOfItsTab(t *testi
 	s, sim, srv := dockedScreen(t)
 	// Vim keys keep the bottom row, which is otherwise empty beside the user's pane.
 	s.Vim = editor.NewVim()
-	if got := lastRow(s, sim); strings.Contains(got, "Close tab") {
-		t.Fatalf("bottom row %q beside the user's pane", got)
+	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
+		t.Fatalf("top row %q beside the user's pane", got)
 	}
 	clickCloseTwice(s, sim)
 	if !memoTabOpen(srv) {
 		t.Fatal("clicks on the bottom row closed a tab with the user's pane in it")
+	}
+}
+
+func TestTheCloseButtonMakesWayForTextOrTheCursorUnderIt(t *testing.T) {
+	s, sim, _ := aloneScreen(t)
+	w, _ := sim.Size()
+	// The longest top line that leaves the blank before the button.
+	fits := w - len(" [x] Close tab ") - 1
+	s.buf.SetText(strings.Repeat("a", fits) + "\n")
+	if got := topRow(s, sim); !strings.Contains(got, "Close tab") {
+		t.Fatalf("top row %q, want the button beside a line that leaves room", got)
+	}
+	s.buf.LineEnd()
+	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
+		t.Errorf("top row %q, want the cursor after the line left alone", got)
+	}
+	s.buf.SetText(strings.Repeat("a", fits+1) + "\n")
+	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
+		t.Errorf("top row %q, want the text left alone", got)
 	}
 }
 

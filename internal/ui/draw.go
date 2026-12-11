@@ -25,7 +25,6 @@ func (s *Screen) draw() {
 	w, _ := s.screen.Size()
 	h := s.textHeight()
 	prompt, prompting := s.prompt()
-	statusEnd := 0
 	if s.bottomRow() {
 		if prompting {
 			prompt.x = s.putText(0, h, prompt.text, plain)
@@ -34,12 +33,8 @@ func (s *Screen) draw() {
 			if s.Vim != nil {
 				x = s.putText(x, h, modeLabels[s.Vim.Mode()], label)
 			}
-			statusEnd = s.putText(x, h, s.status(), warning)
+			s.putText(x, h, s.status(), warning)
 		}
-	}
-	s.closeButton = span{}
-	if s.hinting() && !prompting && s.bottomRow() {
-		s.closeButton = s.drawCloseButton(statusEnd, w, h)
 	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
@@ -69,6 +64,10 @@ func (s *Screen) draw() {
 			s.screen.Put(0, y, " ", plain.Reverse(true))
 		}
 	}
+	s.closeButton = span{}
+	if s.hinting() {
+		s.closeButton = s.drawCloseButton(w, rows, cursorRow, cursorX)
+	}
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
 	switch {
 	case prompting && s.bottomRow():
@@ -83,19 +82,28 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// drawCloseButton puts the button one blank after the hint, or at the row's right end when the hint is too
-// long for both.
-func (s *Screen) drawCloseButton(hintEnd, w, y int) span {
+// drawCloseButton puts the button at the right end of the top row, where a close button is looked for. The
+// text and the cursor there come first: the hint and :q! still tell how to close the tab.
+func (s *Screen) drawCloseButton(w int, rows []editor.Row, cursorRow, cursorX int) span {
 	text := " [x] Close tab "
 	if !s.closeClicked.IsZero() {
 		text = " Click again to close "
 	}
-	from := min(hintEnd+1, w-len(text))
-	if from < 1 {
+	from := w - len(text)
+	used := 0
+	if s.top < len(rows) {
+		r := rows[s.top]
+		for _, c := range s.buf.Line(r.Line)[r.Start:r.End] {
+			used += c.Width
+		}
+	}
+	if cursorRow == s.top {
+		used = max(used, cursorX+1)
+	}
+	if from-1 < used {
 		return span{}
 	}
-	s.screen.Put(from-1, y, " ", plain)
-	return span{from: from, to: s.putText(from, y, text, button)}
+	return span{from: from, to: s.putText(from, 0, text, button)}
 }
 
 // prompted is the search or the command line being typed, and the column after it on the bottom row once drawn.
