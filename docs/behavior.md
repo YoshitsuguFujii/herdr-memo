@@ -114,5 +114,6 @@ popup, as in any other tab.
 A memo pane open when Herdr quits is open again after Herdr restores the tab.
 
 If it cannot be opened again then, the plain shell Herdr restores in its place stays until the next show,
-toggle, edit or hide, which closes it. While a program you started in that shell is running, the shell
-stays instead, as one of your panes, and the memo pane opens beside it.
+toggle, edit or hide, which closes it. While a program you started in that shell runs in the foreground,
+the shell stays instead, as one of your panes, and the memo pane opens beside it. A program stopped with
+Ctrl-Z, or run in the background with `&`, does not keep the shell.
