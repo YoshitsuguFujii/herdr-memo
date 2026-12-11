@@ -82,7 +82,8 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// Without the button, the tab still closes as other tabs do.
+// Where the text or the cursor takes the room, there is no button; the tab still closes the way Herdr closes
+// any tab.
 // Room is kept for the longer label, so the first click does not take the button away.
 func (s *Screen) drawCloseButton(w int, rows []editor.Row, cursorRow, cursorX int) span {
 	const asking = " Click again to close "

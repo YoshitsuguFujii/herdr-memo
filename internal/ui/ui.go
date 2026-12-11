@@ -51,7 +51,8 @@ type Screen struct {
 	rectW     int
 	// beside is the split between the memo and its left neighbor when the width was last read.
 	beside herdr.Split
-	// alone is whether the memo pane was the only pane of its tab when the layout was last read.
+	// alone is whether the memo pane was the only pane of its tab when the panes were last read; before
+	// closing the tab, also whether that tab is the memo's.
 	alone bool
 	// held are keys held back as the start of a binding.
 	held     []*tcell.EventKey

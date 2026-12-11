@@ -168,9 +168,8 @@ pane or popup opens.
 When your other panes close and only the memo pane is left in the tab, hiding it does nothing: Herdr
 would close the tab, and the memo with it. The memo pane's bottom row gives a short hint, and Herdr
 notifies you: split a pane to keep working in the tab, or close the tab, which deletes the memo too.
-To close it from the memo, click the `[x] Close tab` button at the top right twice. The first click
-turns it into `Click again to close`, and a key, a click on the text or a few seconds turn it back. With vim keys on,
-`:q!` closes the tab as well.
+To close it from the memo, click the `[x] Close tab` button at the top right twice, or type `:q!` with
+vim keys on.
 Whether and where the notification appears follows Herdr's `[ui.toast]` settings, and `delivery` is off
 by default; the bottom row shows the hint regardless of the delivery setting. See
 [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).

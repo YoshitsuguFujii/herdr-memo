@@ -24,7 +24,6 @@ func aloneScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Serv
 	return s, sim, srv
 }
 
-// clickCloseTwice clicks the close button, and again once a double click would be over.
 func clickCloseTwice(s *Screen, sim tcell.SimulationScreen) {
 	clickCloseButton(s, sim)
 	waitPastADoubleClick(s)
