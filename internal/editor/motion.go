@@ -142,8 +142,8 @@ func up(m *motionInput) (Cursor, bool) {
 	return m.rowsAway(-m.n, m.width)
 }
 
-// linesAway is where n lines down go, or up for a negative n, stopping at the first or the last line; the
-// column they aim for is counted from the start of a line and stays set.
+// linesAway is where n lines down go, or up for a negative n; the column they aim for is counted from the
+// start of a line and stays set.
 func (b *Buffer) linesAway(n int) (Cursor, bool) {
 	target := min(max(b.cur.Line+n, 0), len(b.lines)-1)
 	x, _ := b.cells(b.cur)

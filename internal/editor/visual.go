@@ -7,7 +7,7 @@ import "strings"
 type Selection struct {
 	From, To Cursor
 	Lines    bool
-	// block is set for a rectangle: on each of its lines, the clusters from the first up to the second.
+	// block is set for a rectangle.
 	block []clusterRange
 	// left and right are the first and last screen columns of a rectangle, counted from the start of a line.
 	left, right int
@@ -142,7 +142,6 @@ func (v *Vim) operateOnBlock(b *Buffer, op rune, sel Selection) {
 	}
 }
 
-// A wide cluster the edge cuts through is taken whole.
 func (b *Buffer) rectangle(top, bottom, left, right int) Selection {
 	sel := Selection{left: left, right: right}
 	for l := top; l <= bottom; l++ {

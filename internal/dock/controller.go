@@ -178,9 +178,8 @@ func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 	return Classify(found, pane.TabID, k.TabID, pane.Label, foreground), nil
 }
 
-// While the process the pane started with has the terminal, rather than a program started from its shell, a
-// process whose argv Herdr did not give may be the memo, so the pane is unknown unless another process is the
-// memo.
+// A process without its argv fails the command rather than be guessed at: if it were the memo, the pane would
+// be closed as a leftover. Only the pane's own process may be the memo, never a program started from its shell.
 func (c Controller) foreground(paneID string) (herdr.Foreground, error) {
 	fg, err := c.Client.Foreground(paneID)
 	if err != nil {
