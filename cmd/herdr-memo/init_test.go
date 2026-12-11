@@ -423,3 +423,25 @@ func TestInitLeavesAConfigItCannotReadOrWouldBreakUnchanged(t *testing.T) {
 		})
 	}
 }
+
+// A config.toml left half written by a failed append needs its content from before to be fixed.
+func TestInitSaysWhereTheBackupIsWhenItCannotAddToTheConfig(t *testing.T) {
+	h := newInitHarness(t, applied, 0)
+	h.writeConfig(t, "[keys]\nprefix = \"ctrl+b\"\n")
+	if err := os.Chmod(h.config, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if code := h.run(t, "init"); code != 1 {
+		t.Fatalf("init exit %d", code)
+	}
+	backups := h.backups(t)
+	if len(backups) != 1 {
+		t.Fatalf("backups = %q", backups)
+	}
+	if !strings.Contains(h.stderr.String(), backups[0]) {
+		t.Errorf("stderr %q does not say where the backup is", h.stderr.String())
+	}
+	if calls := h.herdrCalls(); calls != "" {
+		t.Errorf("herdr calls = %q", calls)
+	}
+}

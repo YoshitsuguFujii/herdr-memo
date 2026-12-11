@@ -127,11 +127,14 @@ func appendToConfig(path, block string) (backup string, err error) {
 		return "", err
 	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
-	if err != nil {
-		return "", err
+	if err == nil {
+		_, err = f.WriteString(block)
+		err = errors.Join(err, f.Close())
 	}
-	_, err = f.WriteString(block)
-	return backup, errors.Join(err, f.Close())
+	if err != nil && backup != "" {
+		return backup, fmt.Errorf("%w; the content of %s before the keys were added is in %s", err, path, backup)
+	}
+	return backup, err
 }
 
 func writeNew(path string, data []byte, mode fs.FileMode) error {
