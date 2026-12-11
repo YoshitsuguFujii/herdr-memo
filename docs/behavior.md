@@ -94,7 +94,7 @@ log (`herdr plugin log`).
   reaches there. The first click turns it into `Click again to close`; the second closes the tab, and the
   memo with it. The second click of a double click does not count. A key, a click on the text, or a few
   seconds without the second click turn it back. Before closing, the memo reads the tab's panes again,
-  and keeps the tab open if another pane is in it. With vim keys on, `:q!` closes the tab the same way,
+  and keeps the tab open if another pane is in it or the memo pane has moved to another tab. With vim keys on, `:q!` closes the tab the same way,
   and `:q` only says that `:q!` closes it. If Herdr refuses, for example because closing the tab would
   close a worktree group, the bottom row says why
 

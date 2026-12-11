@@ -141,7 +141,7 @@ pane or popup opens.
 | Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~` |
 | Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
 | Visual mode | `v` for characters, `V` for lines. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it. `gv` from normal mode selects the last selection again |
-| Command line | `:q` leaves the memo as `Esc` in normal mode does. With only the memo left in the tab, `:q!` closes the tab and `:q` only tells you so. `:w` does nothing: the memo is saved as you type |
+| Command line | `:q` (or `:quit` `:wq` `:x`) leaves the memo as `Esc` in normal mode does. With only the memo left in the tab, `:q!` closes the tab and `:q` only tells you so. `:w` does nothing: the memo is saved as you type |
 
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `>>` and `<<` indent by two spaces
@@ -174,6 +174,8 @@ turns it into `Click again to close`, and a key, a click on the text or a few se
 Whether and where the notification appears follows Herdr's `[ui.toast]` settings, and `delivery` is off
 by default; the bottom row shows the hint regardless of the delivery setting. See
 [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
+
+![Closing the tab left with only the memo, with :q!](docs/images/close.gif)
 
 ## Command line
 

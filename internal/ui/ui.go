@@ -60,7 +60,7 @@ type Screen struct {
 	notice string
 	// closeAgain is set by a close the popup refused because the memo could not be saved, until the text changes.
 	closeAgain bool
-	// closeButton is the columns of the bottom row the close button was last drawn on.
+	// closeButton is the columns of the top row the close button was last drawn on.
 	closeButton span
 	// closeClicked is when the close button was clicked once; zero while it waits for a first click.
 	closeClicked time.Time
@@ -264,8 +264,7 @@ func (s *Screen) editKey(ev *tcell.EventKey) bool {
 	return s.runCommandLine()
 }
 
-// runCommandLine runs the line typed after : and reports whether it left the memo. The memo is saved as it
-// is typed, so the commands that write it only quit.
+// The memo is saved as it is typed, so the commands that write it only quit.
 func (s *Screen) runCommandLine() (left bool) {
 	if s.Vim == nil {
 		return false
@@ -273,6 +272,12 @@ func (s *Screen) runCommandLine() (left bool) {
 	switch line := s.Vim.TakeCommandLine(); line {
 	case "", "w":
 	case "q", "quit", "wq", "x", "q!", "quit!", "wq!", "x!":
+		if s.Placement == Docked {
+			if err := s.readAlone(); err != nil {
+				s.notice = cause(err) + "; could not read the tab's panes"
+				return false
+			}
+		}
 		if s.Placement != Docked || !s.alone {
 			return s.finishEditing()
 		}
@@ -447,28 +452,21 @@ func (s *Screen) mouse(ev *tcell.EventMouse) {
 
 // Closing the tab deletes the memo, so the first click only asks for a second one.
 func (s *Screen) clickClose(at time.Time) {
-	since := at.Sub(s.closeClicked)
 	switch {
-	case s.closeClicked.IsZero() || since >= closeClickedFor:
+	case s.closeClicked.IsZero():
 		s.closeClicked = at
-	case since >= closeClickedAfter:
+	case at.Sub(s.closeClicked) >= closeClickedAfter:
 		s.closeClicked = time.Time{}
 		s.closeTab()
 	}
 }
 
-// Closing the tab closes every pane in it, so the panes are read again: one split off since the last
-// resize would close with the tab.
 func (s *Screen) closeTab() {
-	lay, err := s.Client.Layout(s.PaneID)
-	if err == nil {
-		s.alone = len(lay.Panes) == 1
-	}
-	switch {
+	switch err := s.readAlone(); {
 	case err != nil:
 		s.notice = cause(err) + "; could not close the tab"
 	case !s.alone:
-		s.notice = "Another pane is in the tab; not closing it"
+		s.notice = "Not closing the tab: another pane is in it, or the memo pane moved to another tab"
 	default:
 		s.saver.Flush()
 		if err := s.Client.CloseTab(s.Key.TabID); err != nil {
@@ -586,6 +584,21 @@ func cause(err error) string {
 		err = inner
 	}
 	return err.Error()
+}
+
+// readAlone reads the panes again before closing the tab with them: a pane split off since the last resize
+// would close with the tab, and a memo pane moved to another tab would close its memo's tab instead.
+func (s *Screen) readAlone() error {
+	pane, found, err := s.Client.Pane(s.PaneID)
+	if err != nil {
+		return err
+	}
+	lay, err := s.Client.Layout(s.PaneID)
+	if err != nil {
+		return err
+	}
+	s.alone = found && pane.TabID == s.Key.TabID && len(lay.Panes) == 1
+	return nil
 }
 
 func (s *Screen) fitWidth(remembered int) {

@@ -17,7 +17,7 @@ var (
 	done    = tcell.StyleDefault.Dim(true)
 	warning = tcell.StyleDefault.Reverse(true)
 	// The palette's red, so the terminal's theme picks the shade, and the button stands apart from the hint.
-	button = tcell.StyleDefault.Bold(true).Background(tcell.ColorMaroon).Foreground(tcell.ColorWhite)
+	button = tcell.StyleDefault.Bold(true).Foreground(tcell.ColorMaroon).Reverse(true)
 )
 
 func (s *Screen) draw() {
@@ -65,7 +65,7 @@ func (s *Screen) draw() {
 		}
 	}
 	s.closeButton = span{}
-	if s.hinting() {
+	if s.aloneInTab() && !prompting {
 		s.closeButton = s.drawCloseButton(w, rows, cursorRow, cursorX)
 	}
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
@@ -82,12 +82,13 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// drawCloseButton puts the button at the right end of the top row, where a close button is looked for. The
-// text and the cursor there come first: the hint and :q! still tell how to close the tab.
+// The text and the cursor at the right end of the top row come first; the tab still closes as other tabs do.
+// Room is kept for the longer label, so the first click does not take the button away.
 func (s *Screen) drawCloseButton(w int, rows []editor.Row, cursorRow, cursorX int) span {
+	const asking = " Click again to close "
 	text := " [x] Close tab "
 	if !s.closeClicked.IsZero() {
-		text = " Click again to close "
+		text = asking
 	}
 	from := w - len(text)
 	used := 0
@@ -100,7 +101,7 @@ func (s *Screen) drawCloseButton(w int, rows []editor.Row, cursorRow, cursorX in
 	if cursorRow == s.top {
 		used = max(used, cursorX+1)
 	}
-	if from-1 < used {
+	if w-len(asking)-1 < used {
 		return span{}
 	}
 	return span{from: from, to: s.putText(from, 0, text, button)}
@@ -187,7 +188,7 @@ func (s *Screen) selection() (editor.Selection, bool) {
 func (s *Screen) status() string {
 	err := s.saver.Failed()
 	switch {
-	case s.hinting():
+	case s.aloneInTab():
 		return "Closing this tab deletes the memo. Split a pane to keep working."
 	case err == nil:
 		return s.notice
@@ -197,8 +198,9 @@ func (s *Screen) status() string {
 	return s.notice + ". Not saved: " + err.Error()
 }
 
-// hinting is whether the bottom row has the hint for a tab with only the memo left, and the close button.
-func (s *Screen) hinting() bool {
+// aloneInTab is whether the memo is the only pane of a docked tab with nothing else to say: the bottom row
+// then has the hint, and the top row the close button.
+func (s *Screen) aloneInTab() bool {
 	return s.alone && s.Placement == Docked && s.notice == "" && s.saver.Failed() == nil
 }
 

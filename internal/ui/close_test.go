@@ -7,6 +7,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"herdr-memo/internal/dock"
 	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
@@ -27,8 +28,15 @@ func aloneScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Serv
 // clickCloseTwice clicks the close button, and again once a double click would be over.
 func clickCloseTwice(s *Screen, sim tcell.SimulationScreen) {
 	clickCloseButton(s, sim)
-	s.closeClicked = s.closeClicked.Add(-closeClickedAfter)
+	waitPastADoubleClick(s)
 	clickCloseButton(s, sim)
+}
+
+// waitPastADoubleClick moves the first click of the close button back by as long as a double click lasts.
+func waitPastADoubleClick(s *Screen) {
+	if !s.closeClicked.IsZero() {
+		s.closeClicked = s.closeClicked.Add(-closeClickedAfter)
+	}
 }
 
 // clickCloseButton clicks the close button where the screen's loop, drawing before each event, shows it, or
@@ -70,12 +78,12 @@ func TestTheCloseButtonStandsOutAtTheTopRightAndClosesTheTabOnTheSecondClick(t *
 	}
 	clickCloseButton(s, sim)
 	if got := topRow(s, sim); !strings.Contains(got, "Click again to close") {
-		t.Fatalf("bottom row %q after the first click", got)
+		t.Fatalf("top row %q after the first click", got)
 	}
 	if !memoTabOpen(srv) {
 		t.Fatal("the first click closed the tab")
 	}
-	s.closeClicked = s.closeClicked.Add(-closeClickedAfter)
+	waitPastADoubleClick(s)
 	clickCloseButton(s, sim)
 	if memoTabOpen(srv) {
 		t.Fatalf("panes %+v, want the tab closed by the second click", srv.Panes())
@@ -108,7 +116,7 @@ func TestTheCloseButtonAsksAgainAfterAKeyAClickOnTheTextOrAWait(t *testing.T) {
 			if got := topRow(s, sim); !strings.Contains(got, "[x] Close tab") {
 				t.Fatalf("top row %q, want the button back", got)
 			}
-			s.closeClicked = s.closeClicked.Add(-closeClickedAfter)
+			waitPastADoubleClick(s)
 			clickCloseButton(s, sim)
 			if !memoTabOpen(srv) {
 				t.Fatal("one click after the button came back closed the tab")
@@ -119,31 +127,34 @@ func TestTheCloseButtonAsksAgainAfterAKeyAClickOnTheTextOrAWait(t *testing.T) {
 
 func TestTheCloseButtonIsOnlyThereWhileTheMemoPaneIsTheLastPaneOfItsTab(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
-	// Vim keys keep the bottom row, which is otherwise empty beside the user's pane.
-	s.Vim = editor.NewVim()
 	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
 		t.Fatalf("top row %q beside the user's pane", got)
 	}
 	clickCloseTwice(s, sim)
 	if !memoTabOpen(srv) {
-		t.Fatal("clicks on the bottom row closed a tab with the user's pane in it")
+		t.Fatal("clicks on the top right closed a tab with the user's pane in it")
 	}
 }
 
 func TestTheCloseButtonMakesWayForTextOrTheCursorUnderIt(t *testing.T) {
 	s, sim, _ := aloneScreen(t)
 	w, _ := sim.Size()
-	// The longest top line that leaves the blank before the button.
-	fits := w - len(" [x] Close tab ") - 1
-	s.buf.SetText(strings.Repeat("a", fits) + "\n")
+	// The room is for the longer label the first click shows.
+	longestLineBesideButton := w - len(" Click again to close ") - 1
+	s.buf.SetText(strings.Repeat("a", longestLineBesideButton) + "\n")
 	if got := topRow(s, sim); !strings.Contains(got, "Close tab") {
 		t.Fatalf("top row %q, want the button beside a line that leaves room", got)
 	}
+	clickCloseButton(s, sim)
+	if got := topRow(s, sim); !strings.Contains(got, "Click again to close") {
+		t.Fatalf("top row %q, want the button still there after the first click", got)
+	}
+	s.closeClicked = time.Time{}
 	s.buf.LineEnd()
 	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
 		t.Errorf("top row %q, want the cursor after the line left alone", got)
 	}
-	s.buf.SetText(strings.Repeat("a", fits+1) + "\n")
+	s.buf.SetText(strings.Repeat("a", longestLineBesideButton+1) + "\n")
 	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
 		t.Errorf("top row %q, want the text left alone", got)
 	}
@@ -156,7 +167,7 @@ func TestTheCloseButtonKeepsATabAPaneWasSplitOffInSinceTheLastResize(t *testing.
 	if got := srv.Panes(); len(got) != 2 {
 		t.Fatalf("panes %+v, want the tab kept with the new pane", got)
 	}
-	if got := lastRow(s, sim); !strings.Contains(got, "Another pane is in the tab") {
+	if got := lastRow(s, sim); !strings.Contains(got, "another pane is in it") {
 		t.Fatalf("bottom row %q", got)
 	}
 }
@@ -227,5 +238,78 @@ func TestColonQClosesThePopup(t *testing.T) {
 	press(s, tcell.KeyEnter)
 	if !s.quitting {
 		t.Fatal(":q left the popup open")
+	}
+}
+
+func TestTheOtherWaysVimWritesQuitActAsColonQAndColonQBang(t *testing.T) {
+	for _, line := range []string{"quit", "wq", "x"} {
+		for _, bang := range []bool{false, true} {
+			command := line
+			if bang {
+				command += "!"
+			}
+			t.Run(command, func(t *testing.T) {
+				s, sim, srv := aloneScreen(t)
+				s.Vim = editor.NewVim()
+				typeInto(s, ":"+command)
+				press(s, tcell.KeyEnter)
+				if memoTabOpen(srv) != !bang {
+					t.Fatalf("tab open %v after :%s", memoTabOpen(srv), command)
+				}
+				if got := lastRow(s, sim); !bang && !strings.Contains(got, ":q! closes it") {
+					t.Errorf("bottom row %q after :%s", got, command)
+				}
+			})
+		}
+	}
+}
+
+func TestColonWDoesNothingAsTheMemoIsSavedAsItIsTyped(t *testing.T) {
+	s, sim, srv := aloneScreen(t)
+	s.Vim = editor.NewVim()
+	typeInto(s, ":w")
+	press(s, tcell.KeyEnter)
+	if got := lastRow(s, sim); got != hint {
+		t.Errorf("bottom row %q, want the hint unchanged", got)
+	}
+	if !memoTabOpen(srv) {
+		t.Fatal(":w closed the tab")
+	}
+}
+
+func TestTheCloseButtonKeepsTheTabOfTheMemoOnceTheMemoPaneMovedToAnotherTab(t *testing.T) {
+	s, sim, srv := aloneScreen(t)
+	if err := srv.Client().ClosePane(memoPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Width: 120, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t2", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
+		Rect: herdr.Rect{Width: 120, Height: 40}})
+	clickCloseTwice(s, sim)
+	if !memoTabOpen(srv) {
+		t.Fatal("the button closed the memo's tab, which the user's pane is in")
+	}
+}
+
+func TestTheCloseButtonMakesWayForASearchBeingTyped(t *testing.T) {
+	s, sim, _ := aloneScreen(t)
+	s.Vim = editor.NewVim()
+	typeInto(s, "/a")
+	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
+		t.Fatalf("top row %q, want no button the search takes the clicks of", got)
+	}
+}
+
+func TestColonQDoesNotAskToCloseATabAPaneWasSplitOffInSinceTheLastResize(t *testing.T) {
+	s, sim, srv := aloneScreen(t)
+	s.Vim = editor.NewVim()
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 30, Width: 120, Height: 10}})
+	typeInto(s, ":q")
+	press(s, tcell.KeyEnter)
+	if got := lastRow(s, sim); strings.Contains(got, ":q! closes it") {
+		t.Errorf("bottom row %q, want no word of closing the tab the new pane is in", got)
+	}
+	if !memoTabOpen(srv) {
+		t.Fatal(":q closed the tab")
 	}
 }

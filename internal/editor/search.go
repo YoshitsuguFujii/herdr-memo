@@ -33,8 +33,8 @@ func (v *Vim) Prompt() (string, bool) {
 
 // TakeCommandLine is the line given with Enter after :, once; "" when there is none. The caller runs it.
 func (v *Vim) TakeCommandLine() string {
-	line := v.commandLine
-	v.commandLine = ""
+	line := v.commandLineToRun
+	v.commandLineToRun = ""
 	return line
 }
 
@@ -43,7 +43,7 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 	switch {
 	case k == Enter && q.commandLine:
 		v.query = nil
-		v.commandLine = strings.TrimSpace(string(q.text))
+		v.commandLineToRun = strings.TrimSpace(string(q.text))
 	case k == Enter:
 		v.query = nil
 		if len(q.text) > 0 {
