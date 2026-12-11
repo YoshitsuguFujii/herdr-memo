@@ -284,7 +284,7 @@ func TestCtrlAAndCtrlXAddToTheNumberAtOrAfterTheCursor(t *testing.T) {
 		"a count for . replaces the count":                   {"1", "\x013.", "5", Cursor{0, 0}},
 		". takes off again":                                  {"5", "\x18.", "3", Cursor{0, 0}},
 		"u takes the change back":                            {"x 41", "\x01u", "x 41", Cursor{0, 0}},
-		"Ctrl+A on a line with no number is no change for .": {"5\na", "\x01j\x01k.", "7\na", Cursor{0, 0}},
+		"Ctrl+A on a line with no number is no change for .": {"5\na", "\x18j\x01k.", "3\na", Cursor{0, 0}},
 		"Ctrl+A in visual mode does nothing":                 {"5", "v\x01\x1b", "5", Cursor{0, 0}},
 	})
 }
