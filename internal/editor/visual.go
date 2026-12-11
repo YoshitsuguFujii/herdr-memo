@@ -111,7 +111,6 @@ func (v *Vim) endVisual(b *Buffer) {
 	v.mode = Normal
 }
 
-// reselect is vim's gv.
 func (v *Vim) reselect(b *Buffer) {
 	if v.lastVisual.mode == Normal {
 		return

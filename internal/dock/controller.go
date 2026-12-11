@@ -266,10 +266,8 @@ var onlyMemoLeft = herdr.Notification{
 	Sound: "none",
 }
 
-// A notification Herdr did not show is not an error.
-//   - Herdr answers that it did not when no client is attached, or right after another one it showed
-//   - With a client attached it answers that it did, and the client drops it when `[ui.toast] delivery`
-//     is off
+// A notification Herdr did not show is not an error: Herdr answers that it did not when no client is
+// attached, or right after another one it showed.
 func (c Controller) tellOnlyMemoLeft() {
 	shown, reason, err := c.Client.ShowNotification(onlyMemoLeft)
 	switch {
