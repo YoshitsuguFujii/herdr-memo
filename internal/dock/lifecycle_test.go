@@ -289,8 +289,7 @@ func TestAnEventWithoutItsIDIsAnErrorAndDeletesNothing(t *testing.T) {
 	}
 }
 
-// paneGone is the event Herdr sends when a pane of workspace w1 closes or its shell exits.
-func paneGone(name string) string {
+func paneGoneEvent(name string) string {
 	return `{"event":"` + strings.ReplaceAll(name, ".", "_") + `","data":{"type":"` + strings.ReplaceAll(name, ".", "_") +
 		`","pane_id":"w1:p9","workspace_id":"w1"}}`
 }
@@ -311,7 +310,7 @@ func TestTheUserIsToldWhenAPaneClosingLeavesOnlyTheMemoPaneInTheirTab(t *testing
 	for _, name := range []string{"pane.closed", "pane.exited"} {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
-			if err := c.HandleEvent("default", name, paneGone(name)); err != nil {
+			if err := c.HandleEvent("default", name, paneGoneEvent(name)); err != nil {
 				t.Fatal(err)
 			}
 			if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
@@ -338,7 +337,7 @@ func TestNoNotificationComesUnlessTheTabTheUserIsInHasOnlyARunningMemoPane(t *te
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, tc.focused, tc.panes...)
-			if err := c.HandleEvent("default", "pane.closed", paneGone("pane.closed")); err != nil {
+			if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed")); err != nil {
 				t.Fatal(err)
 			}
 			if got := srv.Notifications(); len(got) != 0 {
@@ -348,12 +347,12 @@ func TestNoNotificationComesUnlessTheTabTheUserIsInHasOnlyARunningMemoPane(t *te
 	}
 }
 
-func TestANotificationHerdrDoesNotShowAfterAPaneClosedGoesToTheLogAndTheHookSucceeds(t *testing.T) {
+func TestANotificationHerdrDoesNotShowAfterAPaneExitedGoesToTheLogAndTheHookSucceeds(t *testing.T) {
 	srv, c := herdrWith(t, runningMemo.ID, runningMemo)
 	srv.Answer("notification.show", `{"type":"notification_show","shown":false,"reason":"disabled"}`)
 	var log strings.Builder
 	c.Log = &log
-	if err := c.HandleEvent("default", "pane.exited", paneGone("pane.exited")); err != nil {
+	if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited")); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(log.String(), "disabled") {
