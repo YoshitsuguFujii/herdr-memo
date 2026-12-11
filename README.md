@@ -94,7 +94,8 @@ To remember them: `m` for memo, `i` for insert, `f` for floating.
 - `Enter`, `Backspace`, `Delete` (`Ctrl-D`), arrow keys (`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`),
   `Home` / `End` (`Ctrl-A` / `Ctrl-E`) and `PageUp` / `PageDown` work as usual. `Tab` inserts two spaces.
   With [vim keys](#vim-keys), `Ctrl-D` scrolls half a screen in normal and visual mode
-- In the memo pane, Herdr takes the key you use as its prefix (`Ctrl-B` by default) first
+- In the memo pane, a key set as Herdr's prefix (`Ctrl-B` by default) goes to Herdr, not to the memo. Press
+  it twice to send it to the memo
 - Headings are drawn bold in your terminal theme's blue, and checked items (`- [x]`) dim. Everything else
   is shown as written
 - Click to move the cursor, and scroll with the wheel, in the memo pane and in a popup. To select text with
