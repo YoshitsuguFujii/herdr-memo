@@ -479,7 +479,7 @@ func TestAShellKeptAsTheLastPaneOfTheTabDoesNotStopLaterCommandsWhenAProgramWith
 	if err := ctl.Run(Hide, k, ""); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetArgv(oldMemo, [][]string{{}})
+	srv.RunInFront(oldMemo, [][]string{{}})
 	if err := ctl.Run(Show, k, ""); err != nil {
 		t.Fatal(err)
 	}

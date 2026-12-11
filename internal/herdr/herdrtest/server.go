@@ -23,7 +23,10 @@ type Pane struct {
 	Label string
 	// Argv lists the pane's foreground processes.
 	Argv [][]string
-	Rect herdr.Rect
+	// ProgramInFront is set when the foreground processes are a program started from the pane's shell,
+	// rather than the pane's own process: its shell, or a plugin pane's command.
+	ProgramInFront bool
+	Rect           herdr.Rect
 }
 
 // MemoArgv is the foreground process of a running memo pane.
@@ -89,12 +92,12 @@ func (s *Server) AddPane(p Pane) {
 	s.panes = append(s.panes, p)
 }
 
-// SetArgv changes the pane's foreground processes, as a program started in it would.
-func (s *Server) SetArgv(paneID string, argv [][]string) {
+// RunInFront starts a program from the pane's shell; argv lists its processes.
+func (s *Server) RunInFront(paneID string, argv [][]string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if i := s.find(paneID); i >= 0 {
-		s.panes[i].Argv = argv
+		s.panes[i].Argv, s.panes[i].ProgramInFront = argv, true
 	}
 }
 
@@ -283,11 +286,17 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 		if i < 0 {
 			return nil, "pane_not_found"
 		}
+		const shellPid = 10
+		group := shellPid
+		if s.panes[i].ProgramInFront {
+			group = shellPid + 1
+		}
 		fg := []map[string]any{}
 		for _, argv := range s.panes[i].Argv {
 			fg = append(fg, map[string]any{"argv": argv})
 		}
-		return map[string]any{"process_info": map[string]any{"foreground_processes": fg}}, ""
+		return map[string]any{"process_info": map[string]any{"shell_pid": shellPid, "foreground_process_group_id": group,
+			"foreground_processes": fg}}, ""
 	case "plugin.pane.open":
 		return s.open(p.PaneOpen)
 	case "plugin.pane.close":
