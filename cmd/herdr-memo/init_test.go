@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -453,7 +454,19 @@ func TestInitMakesNoBackupWhenItCannotOpenTheConfigToAddToIt(t *testing.T) {
 	}
 }
 
+// The limit on the size of files holds for the whole process, the files go test writes for itself included,
+// so the test runs again in a process of its own to set it.
 func TestInitTellsWhereTheBackupIsWhenAddingToTheConfigFailsPartWay(t *testing.T) {
+	const inOwnProcess = "HERDR_MEMO_TEST_IN_OWN_PROCESS"
+	if os.Getenv(inOwnProcess) == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
+		cmd.Env = append(os.Environ(), inOwnProcess+"=1")
+		out, err := cmd.CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()) {
+			t.Fatalf("in its own process: %v\n%s", err, out)
+		}
+		return
+	}
 	h := newInitHarness(t, applied, 0)
 	const config = "[keys]\nprefix = \"ctrl+b\"\n"
 	h.writeConfig(t, config)
