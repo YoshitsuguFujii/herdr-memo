@@ -184,12 +184,17 @@ func TestASearchBeingTypedOrAMessageTakesTheBottomRowFromTheHint(t *testing.T) {
 	if got := lastRow(s, sim); !strings.Contains(got, hint) {
 		t.Fatalf("bottom row %q, want the hint once the memo pane is the tab's last pane", got)
 	}
+	hintStart := hint[:len("Closing this tab")]
 	typeInto(s, "n")
-	if got := lastRow(s, sim); !strings.Contains(got, "No search to repeat") || strings.Contains(got, hint) {
+	if got := lastRow(s, sim); !strings.Contains(got, "No search to repeat") || strings.Contains(got, hintStart) {
 		t.Errorf("bottom row %q, want the message in place of the hint", got)
 	}
 	typeInto(s, "/ab")
-	if got := lastRow(s, sim); !strings.HasPrefix(got, "/ab") || strings.Contains(got, hint) {
+	if got := lastRow(s, sim); !strings.HasPrefix(got, "/ab") || strings.Contains(got, hintStart) {
 		t.Errorf("bottom row %q, want the search being typed in place of the hint", got)
+	}
+	press(s, tcell.KeyEscape)
+	if got := lastRow(s, sim); !strings.Contains(got, hint) {
+		t.Errorf("bottom row %q, want the hint back once the search is given up", got)
 	}
 }
