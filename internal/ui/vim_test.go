@@ -286,6 +286,37 @@ func TestASelectedSearchMatchIsStillDrawnReversed(t *testing.T) {
 	}
 }
 
+func attrsAt(sim tcell.SimulationScreen, x, y int) tcell.AttrMask {
+	cells, w, _ := sim.GetContents()
+	_, _, attrs := cells[y*w+x].Style.Decompose()
+	return attrs
+}
+
+func TestASearchMatchIsLitWithoutLosingHowItsLineIsDrawn(t *testing.T) {
+	store, k := savedMemo(t, "# ab\n- [x] ab")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "/ab")
+	press(s, tcell.KeyEnter)
+	s.draw()
+	cases := []struct {
+		what string
+		x, y int
+		attr tcell.AttrMask
+		lit  string
+	}{
+		{"in a heading", 2, 0, tcell.AttrBold, "..HH"},
+		{"in a checked item", 6, 1, tcell.AttrDim, "......HH"},
+	}
+	for _, c := range cases {
+		if got := lit(sim, c.y); got != c.lit {
+			t.Errorf("row %d lit %q, want %q", c.y, got, c.lit)
+		}
+		if got := attrsAt(sim, c.x, c.y); got&c.attr == 0 {
+			t.Errorf("the match %s is drawn with %v, want %v kept", c.what, got, c.attr)
+		}
+	}
+}
+
 func TestGvSelectsTheSelectionAgainAfterAClickLeftVisualMode(t *testing.T) {
 	store, k := savedMemo(t, "abcdef")
 	s, _ := openVimScreen(t, store, k, 40, 10)

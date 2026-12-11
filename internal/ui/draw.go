@@ -14,9 +14,6 @@ var (
 	// that one in the body text's color, which leaves headings looking plain.
 	heading = tcell.StyleDefault.Bold(true).Foreground(tcell.ColorNavy)
 	label   = tcell.StyleDefault.Bold(true)
-	// The search matches, told apart from the reverse the selection is drawn in. The palette's yellow, so
-	// the terminal's theme picks the shade; not the bright yellow, which themes may draw in the body text's color.
-	found   = tcell.StyleDefault.Background(tcell.ColorOlive).Foreground(tcell.ColorBlack)
 	done    = tcell.StyleDefault.Dim(true)
 	warning = tcell.StyleDefault.Reverse(true)
 )
@@ -135,7 +132,10 @@ func cellStyle(base tcell.Style, selected, matched bool) tcell.Style {
 	case selected:
 		return base.Reverse(true)
 	case matched:
-		return found
+		// The palette's yellow and black, so the terminal's theme picks the shades and the match is told
+		// apart from the reverse the selection is drawn in. Not the bright yellow: themes may draw that one
+		// in the body text's color.
+		return base.Background(tcell.ColorOlive).Foreground(tcell.ColorBlack)
 	}
 	return base
 }
