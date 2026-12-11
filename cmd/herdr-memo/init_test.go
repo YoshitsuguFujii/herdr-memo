@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/BurntSushi/toml"
@@ -449,4 +451,49 @@ func TestInitMakesNoBackupWhenItCannotOpenTheConfigToAddToIt(t *testing.T) {
 	if calls := h.herdrCalls(); calls != "" {
 		t.Errorf("herdr calls = %q", calls)
 	}
+}
+
+func TestInitTellsWhereTheBackupIsWhenAddingToTheConfigFailsPartWay(t *testing.T) {
+	h := newInitHarness(t, applied, 0)
+	const config = "[keys]\nprefix = \"ctrl+b\"\n"
+	h.writeConfig(t, config)
+	limitFileSize(t, len(config))
+	if code := h.run(t, "init"); code != 1 {
+		t.Fatalf("init exit %d", code)
+	}
+	backups := h.backups(t)
+	if len(backups) != 1 {
+		t.Fatalf("backups = %q", backups)
+	}
+	if saved, _ := os.ReadFile(backups[0]); string(saved) != config {
+		t.Fatalf("backup = %q, want the config before init", saved)
+	}
+	if !strings.Contains(h.stderr.String(), backups[0]) {
+		t.Errorf("stderr %q does not tell where the backup is", h.stderr.String())
+	}
+	if calls := h.herdrCalls(); calls != "" {
+		t.Errorf("herdr calls = %q", calls)
+	}
+}
+
+// limitFileSize makes every write of the process that would grow a file past size fail with EFBIG, rather
+// than end the process with SIGXFSZ, until the test ends.
+func limitFileSize(t *testing.T, size int) {
+	t.Helper()
+	var was syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
+		t.Fatal(err)
+	}
+	signal.Ignore(syscall.SIGXFSZ)
+	t.Cleanup(func() { signal.Reset(syscall.SIGXFSZ) })
+	limited := was
+	limited.Cur = uint64(size)
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limited); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
+			t.Error(err)
+		}
+	})
 }
