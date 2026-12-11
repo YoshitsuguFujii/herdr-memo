@@ -74,9 +74,8 @@ func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) er
 	})
 }
 
-// Only the tab the user is in is told about, and only when it is paneTab, the tab the pane left: a tab
-// elsewhere may have been left with only its memo pane long before. pane.closed comes after the pane is
-// gone and does not say its tab, so paneTab is "" for it.
+// A tab elsewhere may have been left with only its memo pane long before. pane.closed comes after the pane
+// is gone and does not say its tab, so paneTab is "" for it.
 //
 // The workspace is gone when its last pane closed, and the memo pane can close before its processes are
 // asked for. Neither leaves a tab with only the memo pane to tell about.
