@@ -525,7 +525,7 @@ func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
 	}
 }
 
-func TestAShiftStaysInVisualModeOnTheSameSelectionWhileOtherOperatorsLeaveIt(t *testing.T) {
+func TestAShiftStaysInVisualModeOnTheSameSelection(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		"> again shifts the same lines":                                  {"a\nb\nc", "Vj>>", "    a\n    b\nc", Cursor{1, 0}},
 		"< after > takes the blanks off again":                           {"a\nb\nc", "Vj><", "a\nb\nc", Cursor{1, 0}},
