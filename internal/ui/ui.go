@@ -282,7 +282,7 @@ func (s *Screen) runCommandLine() (left bool) {
 		if s.Placement != Docked || !s.alone {
 			return s.finishEditing()
 		}
-		// As vim keeps a buffer with changes open on :q, since closing the tab deletes the memo.
+		// Closing the tab deletes the memo, so :q only says how, as vim keeps a changed buffer open on :q.
 		if !strings.HasSuffix(line, "!") {
 			s.notice = "Closing this tab deletes the memo. :q! closes it"
 			return false

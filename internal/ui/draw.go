@@ -82,8 +82,6 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// Where the text or the cursor takes the room, there is no button; the tab still closes the way Herdr closes
-// any tab.
 // Room is kept for the longer label, so the first click does not take the button away.
 func (s *Screen) drawCloseButton(w int, rows []editor.Row, cursorRow, cursorX int) span {
 	const asking = " Click again to close "
@@ -199,7 +197,6 @@ func (s *Screen) status() string {
 	return s.notice + ". Not saved: " + err.Error()
 }
 
-// showsAloneHint is whether the memo is the only pane of a docked tab and nothing else is to be told.
 func (s *Screen) showsAloneHint() bool {
 	return s.alone && s.Placement == Docked && s.notice == "" && s.saver.Failed() == nil
 }

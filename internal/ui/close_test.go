@@ -36,8 +36,7 @@ func waitPastADoubleClick(s *Screen) {
 	}
 }
 
-// clickCloseButton clicks the close button where the screen's loop, drawing before each event, shows it, or
-// the top row's last column when it shows none.
+// The screen is drawn first, as the screen's loop draws it before each event.
 func clickCloseButton(s *Screen, sim tcell.SimulationScreen) {
 	s.draw()
 	w, _ := sim.Size()
