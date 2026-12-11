@@ -209,7 +209,7 @@ func (b *Buffer) addToNumber(n int) {
 	for end < len(line) && digit(line[end]) {
 		end++
 	}
-	if start == end {
+	if start == end || inHexOrBinary(line, start, end) {
 		return
 	}
 	digits := lineText(line[start:end])
@@ -229,6 +229,16 @@ func (b *Buffer) addToNumber(n int) {
 	}
 	b.lines[b.cur.Line] = clusters(lineText(line[:start]) + text + lineText(line[end:]))
 	b.toCol(start + len(text) - 1)
+}
+
+// inHexOrBinary is whether the digits from start up to end are part of a hexadecimal or binary number
+// written with 0x or 0b, which Ctrl+A leaves as it is.
+func inHexOrBinary(line []Cluster, start, end int) bool {
+	basePrefix := func(c Cluster) bool { return slices.Contains([]string{"x", "X", "b", "B"}, c.Text) }
+	if start >= 2 && basePrefix(line[start-1]) && line[start-2].Text == "0" {
+		return true
+	}
+	return lineText(line[start:end]) == "0" && end < len(line) && basePrefix(line[end])
 }
 
 func digit(c Cluster) bool { return len(c.Text) == 1 && '0' <= c.Text[0] && c.Text[0] <= '9' }
