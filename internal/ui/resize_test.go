@@ -149,10 +149,14 @@ func TestEscReturnsToThePaneTheMemoWasOpenedFrom(t *testing.T) {
 	}
 }
 
+const hint = "Closing this tab deletes the memo. Split a pane to keep working."
+
+// The bottom row is cut at the pane's width, so the hint is looked for by its start where it must not be.
+const hintStart = "Closing this tab"
+
 func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *testing.T) {
-	const hint = "Closing this tab deletes the memo. Split a pane to keep working."
 	s, sim, srv := dockedScreen(t)
-	if got := lastRow(s, sim); strings.Contains(got, hint) {
+	if got := lastRow(s, sim); strings.Contains(got, hintStart) {
 		t.Fatalf("bottom row %q beside the user's pane", got)
 	}
 	if err := srv.Client().ClosePane(userPane); err != nil {
@@ -167,13 +171,12 @@ func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *te
 	srv.Move(memoPane, herdr.Rect{Width: 80, Height: 30})
 	sim.SetSize(78, 28)
 	s.handle(tcell.NewEventResize(78, 28))
-	if got := lastRow(s, sim); strings.Contains(got, hint) {
+	if got := lastRow(s, sim); strings.Contains(got, hintStart) {
 		t.Fatalf("bottom row %q after a pane was split off below the memo", got)
 	}
 }
 
-func TestASearchBeingTypedOrAMessageTakesTheBottomRowFromTheHint(t *testing.T) {
-	const hint = "Closing this tab deletes the memo. Split a pane to keep working."
+func TestTheHintMakesWayForASearchOrAMessageAndComesBack(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
 	if err := srv.Client().ClosePane(userPane); err != nil {
@@ -181,10 +184,9 @@ func TestASearchBeingTypedOrAMessageTakesTheBottomRowFromTheHint(t *testing.T) {
 	}
 	srv.SetLayout(herdr.Rect{Width: 80, Height: 40})
 	resized(s, sim, srv, herdr.Rect{Width: 80, Height: 40}, 78)
-	if got := lastRow(s, sim); !strings.Contains(got, hint) {
+	if got := lastRow(s, sim); !strings.HasPrefix(got, hint) {
 		t.Fatalf("bottom row %q, want the hint once the memo pane is the tab's last pane", got)
 	}
-	hintStart := hint[:len("Closing this tab")]
 	typeInto(s, "n")
 	if got := lastRow(s, sim); !strings.Contains(got, "No search to repeat") || strings.Contains(got, hintStart) {
 		t.Errorf("bottom row %q, want the message in place of the hint", got)
@@ -194,7 +196,7 @@ func TestASearchBeingTypedOrAMessageTakesTheBottomRowFromTheHint(t *testing.T) {
 		t.Errorf("bottom row %q, want the search being typed in place of the hint", got)
 	}
 	press(s, tcell.KeyEscape)
-	if got := lastRow(s, sim); !strings.Contains(got, hint) {
+	if got := lastRow(s, sim); !strings.HasPrefix(got, hint) {
 		t.Errorf("bottom row %q, want the hint back once the search is given up", got)
 	}
 }
