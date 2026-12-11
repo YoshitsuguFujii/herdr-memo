@@ -615,13 +615,17 @@ func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
 }
 
 func TestASearchThatAChangeUsesDoesNotLightTheMatches(t *testing.T) {
-	for name, keys := range map[string]string{
-		"d with n":           "/ab\rxdn",
-		". after d with n":   "/ab\rxdnx.",
-		"c with n, then Esc": "/ab\rxcnZ\x1b",
+	for name, tc := range map[string]struct{ keys, want string }{
+		"d with n":           {"/ab\rxdn", "ab ab ab"},
+		". after d with n":   {"/ab\rxdn.", "ab ab"},
+		"c with n, then Esc": {"/ab\rxcnZ\x1b", "ab Zab ab"},
 	} {
 		b, v := NewBuffer("ab ab ab ab"), NewVim()
-		vimKeys(v, b, keys)
+		vimKeys(v, b, tc.keys)
+		if b.String() != tc.want {
+			t.Errorf("%s: the text is %q, want %q", name, b.String(), tc.want)
+			continue
+		}
 		if litAnywhere(v, b) {
 			t.Errorf("%s: %q is lit %q", name, b.String(), lit(v, b))
 		}
