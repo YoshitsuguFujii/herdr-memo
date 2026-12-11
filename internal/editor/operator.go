@@ -198,6 +198,9 @@ func (b *Buffer) toggleCase(n int) {
 // negative even after another number, as in a date, and a number that starts with a zero keeps its width.
 func (b *Buffer) addToNumber(n int) {
 	line := b.lines[b.cur.Line]
+	if inHexOrBinary(line, b.cur.Col) {
+		return
+	}
 	start := b.cur.Col
 	for start < len(line) && !digit(line[start]) {
 		start++
@@ -209,7 +212,7 @@ func (b *Buffer) addToNumber(n int) {
 	for end < len(line) && digit(line[end]) {
 		end++
 	}
-	if start == end || inHexOrBinary(line, start, end) {
+	if start == end || inHexOrBinary(line, start) {
 		return
 	}
 	digits := lineText(line[start:end])
@@ -231,14 +234,45 @@ func (b *Buffer) addToNumber(n int) {
 	b.toCol(start + len(text) - 1)
 }
 
-// inHexOrBinary is whether the digits from start up to end are part of a hexadecimal or binary number
-// written with 0x or 0b, which Ctrl+A leaves as it is.
-func inHexOrBinary(line []Cluster, start, end int) bool {
-	basePrefix := func(c Cluster) bool { return slices.Contains([]string{"x", "X", "b", "B"}, c.Text) }
-	if start >= 2 && basePrefix(line[start-1]) && line[start-2].Text == "0" {
-		return true
+// inHexOrBinary is whether the cluster at col is part of a hexadecimal number written with 0x or a binary
+// one written with 0b, which Ctrl+A leaves as it is. A 0 right after a letter or a digit ends a word or
+// another number, as in 800x600, and starts no such number.
+func inHexOrBinary(line []Cluster, col int) bool {
+	for i := 0; i < len(line); i++ {
+		end := hexOrBinaryEnd(line, i)
+		if i <= col && col < end {
+			return true
+		}
+		i = max(i, end-1)
 	}
-	return lineText(line[start:end]) == "0" && end < len(line) && basePrefix(line[end])
+	return false
+}
+
+// hexOrBinaryEnd is where the hexadecimal or binary number that starts at i ends, or i when none starts there.
+func hexOrBinaryEnd(line []Cluster, i int) int {
+	if i+2 >= len(line) || line[i].Text != "0" || i > 0 && alphanumeric(line[i-1]) {
+		return i
+	}
+	digits := "0123456789abcdefABCDEF"
+	switch line[i+1].Text {
+	case "x", "X":
+	case "b", "B":
+		digits = "01"
+	default:
+		return i
+	}
+	end := i + 2
+	for end < len(line) && len(line[end].Text) == 1 && strings.Contains(digits, line[end].Text) {
+		end++
+	}
+	if end == i+2 {
+		return i
+	}
+	return end
+}
+
+func alphanumeric(c Cluster) bool {
+	return len(c.Text) == 1 && (digit(c) || 'a' <= c.Text[0] && c.Text[0] <= 'z' || 'A' <= c.Text[0] && c.Text[0] <= 'Z')
 }
 
 func digit(c Cluster) bool { return len(c.Text) == 1 && '0' <= c.Text[0] && c.Text[0] <= '9' }
