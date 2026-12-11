@@ -619,24 +619,34 @@ func TestThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
 	}
 }
 
-func TestThePopupOpensWhenHerdrRefusesToTellAboutTheMemoPaneOrTheTabsPanes(t *testing.T) {
+func TestThePopupOpensAndLogsWhyWhenHerdrRefusesARequestOverTheMemoPaneOrTheTabsPanes(t *testing.T) {
 	cases := map[string]struct {
 		refused string
 		before  before
+		program []string
 	}{
-		"the recorded memo pane":                  {"pane.get", memoOpen},
-		"the processes of the recorded memo pane": {"pane.process_info", memoOpen},
-		"the panes of the tab":                    {"pane.list", noMemo},
+		"the recorded memo pane":                              {"pane.get", memoOpen, nil},
+		"the processes of the recorded memo pane":             {"pane.process_info", memoOpen, nil},
+		"the panes of the tab":                                {"pane.list", noMemo, nil},
+		"a new label for a shell kept for the user's program": {"pane.rename", leftoverShell, []string{"vim", "notes.md"}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			srv, ctl, k := tabWith(t, 120, tc.before)
+			if tc.program != nil {
+				srv.RunInFront(oldMemo, [][]string{tc.program})
+			}
+			var log strings.Builder
+			ctl.Log = &log
 			srv.Fail(tc.refused, "internal")
 			if err := ctl.Run(Popup, k, userPane); err != nil {
 				t.Fatal(err)
 			}
 			if got := srv.Popups(); len(got) != 1 {
 				t.Errorf("popups %+v, want one", got)
+			}
+			if !strings.Contains(log.String(), "internal") {
+				t.Errorf("log %q, want the refusal in it", log.String())
 			}
 		})
 	}
