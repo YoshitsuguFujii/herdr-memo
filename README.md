@@ -142,7 +142,7 @@ pane or popup opens.
 | Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~`, `Ctrl-A` `Ctrl-X` to add 1 to or take 1 from a number |
 | Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
 | Visual mode | `v` for characters, `V` for lines, `Ctrl-V` for a rectangle. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it, and on a rectangle `d` `x` `y` `>` `<`. `gv` from normal mode selects the last selection again |
-| Command line | `:q` (or `:quit` `:wq` `:x`) leaves the memo as `Esc` in normal mode does. With only the memo left in the tab, `:q!` closes the tab and `:q` only tells you so. `:w` does nothing: the memo is saved as you type |
+| Command line | `:q` (or `:quit` `:wq` `:x` `:qa` `:wqa` `:xa`) leaves the memo as `Esc` in normal mode does. With only the memo left in the tab, `:q!` closes the tab and `:q` only tells you so. `:w` and `:w!` do nothing: the memo is saved as you type |
 
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `>>` and `<<` indent by two spaces

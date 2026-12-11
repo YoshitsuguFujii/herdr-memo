@@ -237,7 +237,7 @@ func TestColonQClosesThePopup(t *testing.T) {
 }
 
 func TestTheOtherWaysVimWritesQuitActAsColonQAndColonQBang(t *testing.T) {
-	for _, line := range []string{"quit", "wq", "x"} {
+	for _, line := range []string{"quit", "wq", "x", "qa", "qall", "wqa", "wqall", "xa", "xall"} {
 		for _, bang := range []bool{false, true} {
 			command := line
 			if bang {
@@ -260,15 +260,19 @@ func TestTheOtherWaysVimWritesQuitActAsColonQAndColonQBang(t *testing.T) {
 }
 
 func TestColonWDoesNothingAsTheMemoIsSavedAsItIsTyped(t *testing.T) {
-	s, sim, srv := aloneScreen(t)
-	s.Vim = editor.NewVim()
-	typeInto(s, ":w")
-	press(s, tcell.KeyEnter)
-	if got := lastRow(s, sim); got != hint {
-		t.Errorf("bottom row %q, want the hint unchanged", got)
-	}
-	if !memoTabOpen(srv) {
-		t.Fatal(":w closed the tab")
+	for _, command := range []string{"w", "w!"} {
+		t.Run(command, func(t *testing.T) {
+			s, sim, srv := aloneScreen(t)
+			s.Vim = editor.NewVim()
+			typeInto(s, ":"+command)
+			press(s, tcell.KeyEnter)
+			if got := lastRow(s, sim); got != hint {
+				t.Errorf("bottom row %q, want the hint unchanged", got)
+			}
+			if !memoTabOpen(srv) {
+				t.Fatalf(":%s closed the tab", command)
+			}
+		})
 	}
 }
 

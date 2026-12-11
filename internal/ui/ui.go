@@ -274,8 +274,9 @@ func (s *Screen) runCommandLine() (left bool) {
 		return false
 	}
 	switch line := s.Vim.TakeCommandLine(); line {
-	case "", "w":
-	case "q", "quit", "wq", "x", "q!", "quit!", "wq!", "x!":
+	case "", "w", "w!":
+	case "q", "quit", "wq", "x", "qa", "qall", "wqa", "wqall", "xa", "xall",
+		"q!", "quit!", "wq!", "x!", "qa!", "qall!", "wqa!", "wqall!", "xa!", "xall!":
 		if s.Placement == Docked {
 			if err := s.readAlone(); err != nil {
 				s.notice = cause(err) + "; could not read the tab's panes"
