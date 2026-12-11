@@ -105,14 +105,13 @@ type visualEnds struct {
 	anchor, cur Cursor
 }
 
-// endVisual is the one way out of a visual mode; it keeps the selection for gv.
+// endVisual is the one way out of a visual mode.
 func (v *Vim) endVisual(b *Buffer) {
 	v.lastVisual = visualEnds{mode: v.mode, anchor: v.anchor, cur: b.cur}
 	v.mode = Normal
 }
 
-// reselect is vim's gv: the selection of the last visual mode, with its ends brought inside text that has
-// changed since.
+// reselect is vim's gv.
 func (v *Vim) reselect(b *Buffer) {
 	if v.lastVisual.mode == Normal {
 		return

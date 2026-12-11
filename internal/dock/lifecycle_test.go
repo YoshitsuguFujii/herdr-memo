@@ -387,8 +387,6 @@ func TestANotificationHerdrDoesNotShowAfterAPaneExitedGoesToTheLogAndTheHookSucc
 	}
 }
 
-// Herdr sends pane.closed after it has closed the workspace of its last pane, and a pane can be gone
-// before its processes are asked for.
 func TestAPaneClosingWhoseWorkspaceOrPaneIsAlreadyGoneTellsNothingAndTheHookSucceeds(t *testing.T) {
 	cases := map[string]func(t *testing.T) (*herdrtest.Server, Controller){
 		"the workspace closed with its last pane": func(t *testing.T) (*herdrtest.Server, Controller) {

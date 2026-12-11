@@ -130,7 +130,6 @@ var modeLabels = map[editor.Mode]string{
 	editor.VisualLine: "-- VISUAL LINE -- ",
 }
 
-// cellStyle puts the selection over the search matches, as vim does.
 func cellStyle(base tcell.Style, selected, matched bool) tcell.Style {
 	switch {
 	case selected:

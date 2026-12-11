@@ -41,8 +41,7 @@ type Vim struct {
 	// the text puts them out.
 	lit bool
 	// anchor is where the selection of visual mode started; the cursor is its other end.
-	anchor Cursor
-	// lastVisual is the selection gv takes up again.
+	anchor     Cursor
 	lastVisual visualEnds
 	message    string
 }
@@ -265,10 +264,9 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	v.lightOutIfChanged(b, was)
 }
 
-// ReplaceFromOutside puts in text that comes from outside and drops the steps u could take back: taking them back
-// would throw away the change made elsewhere. An insert under way goes on as one without a count, so neither
-// its end nor . types into that text what was typed before. Visual mode is left before the text changes, so gv
-// takes up the selection that was made.
+// The steps u could take back are dropped: taking them back would throw away the change made elsewhere. An
+// insert under way goes on as one without a count, so neither its end nor . types into that text what was
+// typed before. Visual mode is left before the text changes, so gv takes up the selection that was made.
 func (v *Vim) ReplaceFromOutside(b *Buffer, text string) {
 	v.pending = ""
 	v.lit = false
