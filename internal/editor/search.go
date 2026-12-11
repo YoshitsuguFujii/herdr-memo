@@ -40,8 +40,7 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 	}
 }
 
-// litSearch is the search whose matches are lit in the text: the one being typed after /, or the last search
-// while it is lit, which is vim's incsearch and hlsearch.
+// litSearch is vim's incsearch and hlsearch.
 func (v *Vim) litSearch() search {
 	switch {
 	case v.query != nil:
