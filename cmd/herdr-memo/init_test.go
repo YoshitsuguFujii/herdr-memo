@@ -457,9 +457,12 @@ func TestInitTellsWhereTheBackupIsWhenAddingToTheConfigFailsPartWay(t *testing.T
 	h := newInitHarness(t, applied, 0)
 	const config = "[keys]\nprefix = \"ctrl+b\"\n"
 	h.writeConfig(t, config)
-	limitFileSize(t, len(config))
+	limitFileSize(t, len(config)+5)
 	if code := h.run(t, "init"); code != 1 {
 		t.Fatalf("init exit %d", code)
+	}
+	if got := h.readConfig(t); len(got) <= len(config) || !strings.HasPrefix(got, config) {
+		t.Fatalf("config = %q, want the config with the start of the keys added", got)
 	}
 	backups := h.backups(t)
 	if len(backups) != 1 {
