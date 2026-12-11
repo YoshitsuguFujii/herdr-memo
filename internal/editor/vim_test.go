@@ -576,7 +576,7 @@ func TestCtrlVSelectsARectangleForAnOperator(t *testing.T) {
 		"y leaves the text and goes to the top left":               {"abc\ndef", "l\x16jlyx", "ac\ndef", Cursor{0, 1}},
 		"u takes the whole rectangle back at once":                 {"abcd\nefgh", "l\x16jldu", "abcd\nefgh", Cursor{0, 1}},
 		". deletes a rectangle as large again from the cursor":     {"abcd\nefgh\nijkl\nmnop", "\x16jldjj.", "cd\ngh\nkl\nop", Cursor{2, 0}},
-		"> shifts the lines and keeps the rectangle":               {"ab\ncd\nef", "l\x16j>", "  ab\n  cd\nef", Cursor{1, 1}},
+		"> shifts the lines and keeps the rectangle":               {"ab\ncd\nef", "l\x16j>d", " ab\n cd\nef", Cursor{0, 1}},
 		"< takes blanks off the lines":                             {"  ab\n  cd", "\x16j<", "ab\ncd", Cursor{1, 0}},
 		"c does nothing to a rectangle":                            {"abc\ndef", "\x16jcX\x1b", "abc\ndef", Cursor{1, 0}},
 		"Ctrl+V again leaves it":                                   {"abc", "l\x16\x16x", "ac", Cursor{0, 1}},

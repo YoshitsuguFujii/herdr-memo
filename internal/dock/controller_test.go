@@ -617,7 +617,7 @@ func TestThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
 }
 
 // The popup shows the memo whatever the memo pane is doing, so it opens when the memo pane cannot be looked at.
-func TestThePopupOpensWhenHerdrRefusesToTellAboutTheTabsPanes(t *testing.T) {
+func TestThePopupOpensWhenHerdrRefusesToTellAboutTheMemoPaneOrTheTabsPanes(t *testing.T) {
 	cases := map[string]struct {
 		refused string
 		before  before
