@@ -33,7 +33,7 @@ func (c Controller) Run(cmd Command, k memo.Key, callerPane string) error {
 
 func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	saved := c.Store.LoadState(k)
-	now, st, err := c.observeTab(k, saved)
+	now, st, err := c.observeAndReleaseKeptShell(k, saved)
 	if err != nil && cmd == Popup {
 		// The popup needs nothing from the memo pane, so a memo pane Herdr cannot tell about does not keep it shut.
 		fmt.Fprintf(c.Log, "herdr-memo: opening the popup without looking at the memo pane: %v\n", err)
@@ -75,7 +75,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	}))
 }
 
-func (c Controller) observeTab(k memo.Key, saved memo.TabState) (Observed, memo.TabState, error) {
+func (c Controller) observeAndReleaseKeptShell(k memo.Key, saved memo.TabState) (Observed, memo.TabState, error) {
 	now, err := c.Observe(k, saved)
 	if err != nil {
 		return Closed, saved, err
