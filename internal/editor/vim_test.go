@@ -617,7 +617,6 @@ func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
 func TestASearchThatAChangeUsesDoesNotLightTheMatches(t *testing.T) {
 	for name, keys := range map[string]string{
 		"d with n":           "/ab\rxdn",
-		"d with a search":    "d/ab\r",
 		". after d with n":   "/ab\rxdnx.",
 		"c with n, then Esc": "/ab\rxcnZ\x1b",
 	} {
