@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -306,13 +305,6 @@ func herdrWith(t *testing.T, focused string, panes ...herdrtest.Pane) (*herdrtes
 	for _, p := range panes {
 		srv.AddPane(p)
 	}
-	var tabs []string
-	for _, p := range panes {
-		if !slices.Contains(tabs, p.Tab) {
-			tabs = append(tabs, p.Tab)
-		}
-	}
-	srv.SetTabs(tabs...)
 	srv.Focus(focused)
 	return srv, Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
 }

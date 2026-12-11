@@ -34,7 +34,6 @@ type Server struct {
 
 	mu         sync.Mutex
 	panes      []Pane
-	tabs       []string
 	area       herdr.Rect
 	splits     []herdr.Split
 	focused    string
@@ -106,12 +105,6 @@ func (s *Server) Move(paneID string, r herdr.Rect) {
 	if i := s.find(paneID); i >= 0 {
 		s.panes[i].Rect = r
 	}
-}
-
-func (s *Server) SetTabs(tabs ...string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.tabs = tabs
 }
 
 func (s *Server) Focus(paneID string) {
@@ -318,7 +311,6 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 			s.focused = ""
 		}
 		s.panes = slices.DeleteFunc(s.panes, closing)
-		s.tabs = slices.DeleteFunc(s.tabs, func(t string) bool { return t == p.TabID })
 		return map[string]any{"type": "ok"}, ""
 	case "pane.rename":
 		if i < 0 {
@@ -347,9 +339,12 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 		if s.onTabList != nil {
 			s.onTabList()
 		}
+		// Herdr closes a tab with its last pane, so the tabs are those of the panes.
 		tabs := []map[string]string{}
-		for _, t := range s.tabs {
-			tabs = append(tabs, map[string]string{"tab_id": t})
+		for i, pane := range s.panes {
+			if !slices.ContainsFunc(s.panes[:i], func(q Pane) bool { return q.Tab == pane.Tab }) {
+				tabs = append(tabs, map[string]string{"tab_id": pane.Tab})
+			}
 		}
 		return map[string]any{"tabs": tabs}, ""
 	}

@@ -408,7 +408,6 @@ func TestPurgeDeletesWhatItCanWhenOneTabCannotBeDeleted(t *testing.T) {
 func TestTheHookTellsTheUserWhenAShellExitingInTheirTabLeavesOnlyTheMemoPane(t *testing.T) {
 	srv := herdrtest.Start(t)
 	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv})
-	srv.SetTabs("w1:t1")
 	srv.Focus("w1:p2")
 	h := inTab(t, srv.Socket, map[string]string{
 		"HERDR_PLUGIN_CONTEXT_JSON": `{"tab_id":"w1:t1"}`,

@@ -32,7 +32,6 @@ func tabWith(t *testing.T, width int, b before) (*herdrtest.Server, Controller, 
 	t.Helper()
 	srv := herdrtest.Start(t)
 	srv.SetLayout(herdr.Rect{Width: width, Height: 40})
-	srv.SetTabs(tab)
 	srv.AddPane(herdrtest.Pane{ID: userPane, Tab: tab, Rect: herdr.Rect{Width: width, Height: 40}})
 	srv.Focus(userPane)
 	c := Controller{Client: srv.Client(), Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
@@ -305,7 +304,6 @@ func tabWithPanes(t *testing.T, users []herdrtest.Pane, returnPane string) (*her
 	t.Helper()
 	srv := herdrtest.Start(t)
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
-	srv.SetTabs(tab)
 	for _, p := range users {
 		srv.AddPane(p)
 	}
@@ -334,7 +332,6 @@ var stacked = []herdrtest.Pane{
 func tabOfOnly(t *testing.T, b before) (*herdrtest.Server, Controller, memo.Key) {
 	t.Helper()
 	srv, c, k := tabWithPanes(t, []herdrtest.Pane{{ID: "w1:p3", Tab: "w1:t2", Rect: herdr.Rect{Width: 120, Height: 40}}}, "")
-	srv.SetTabs(tab, "w1:t2")
 	argv := herdrtest.MemoArgv
 	if b == leftoverShell {
 		argv = [][]string{{"/bin/bash"}}
@@ -656,7 +653,6 @@ func TestWithoutACallingPaneEditRecordsTheFocusedPaneAsTheReturnPane(t *testing.
 func TestThePopupOpensTheMemoOfTheTabTheCommandIsForNotOfTheTabTheUserIsIn(t *testing.T) {
 	for _, cmd := range []Command{Popup, Toggle, Show, Edit} {
 		srv, ctl, k := tabWith(t, 77, noMemo)
-		srv.SetTabs(tab, "w1:t2")
 		srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2", Rect: herdr.Rect{Width: 77, Height: 40}})
 		srv.Focus("w1:p3")
 		if err := ctl.Run(cmd, k, ""); err != nil {
