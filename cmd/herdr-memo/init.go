@@ -117,21 +117,24 @@ func appendToConfig(path, block string) (backup string, err error) {
 		return "", fmt.Errorf("adding the key bindings would make %s invalid (%v); add them by hand", path, err)
 	}
 	mode := fs.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
+	info, statErr := os.Stat(path)
+	if statErr == nil {
 		mode = info.Mode().Perm()
-		backup = fmt.Sprintf("%s.herdr-memo-backup-%s", path, time.Now().Format("20060102-150405"))
-		if err := writeNew(backup, old, mode); err != nil {
-			return "", fmt.Errorf("cannot back up %s: %w", path, err)
-		}
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", err
 	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, mode)
-	if err == nil {
-		_, err = f.WriteString(block)
-		err = errors.Join(err, f.Close())
+	if err != nil {
+		return "", err
 	}
-	if err != nil && backup != "" {
+	if statErr == nil {
+		backup = fmt.Sprintf("%s.herdr-memo-backup-%s", path, time.Now().Format("20060102-150405"))
+		if err := writeNew(backup, old, mode); err != nil {
+			return "", errors.Join(fmt.Errorf("cannot back up %s: %w", path, err), f.Close())
+		}
+	}
+	_, err = f.WriteString(block)
+	if err = errors.Join(err, f.Close()); err != nil && backup != "" {
 		return backup, fmt.Errorf("%w; the content of %s before the keys were added is in %s", err, path, backup)
 	}
 	return backup, err

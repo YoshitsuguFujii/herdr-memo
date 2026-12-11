@@ -424,22 +424,27 @@ func TestInitLeavesAConfigItCannotReadOrWouldBreakUnchanged(t *testing.T) {
 	}
 }
 
-// A config.toml left half written by a failed append needs its content from before to be fixed.
-func TestInitSaysWhereTheBackupIsWhenItCannotAddToTheConfig(t *testing.T) {
+func TestInitMakesNoBackupWhenItCannotOpenTheConfigToAddToIt(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root opens a read-only file for writing")
+	}
 	h := newInitHarness(t, applied, 0)
-	h.writeConfig(t, "[keys]\nprefix = \"ctrl+b\"\n")
+	const config = "[keys]\nprefix = \"ctrl+b\"\n"
+	h.writeConfig(t, config)
 	if err := os.Chmod(h.config, 0o400); err != nil {
 		t.Fatal(err)
 	}
 	if code := h.run(t, "init"); code != 1 {
 		t.Fatalf("init exit %d", code)
 	}
-	backups := h.backups(t)
-	if len(backups) != 1 {
+	if backups := h.backups(t); len(backups) != 0 {
 		t.Fatalf("backups = %q", backups)
 	}
-	if !strings.Contains(h.stderr.String(), backups[0]) {
-		t.Errorf("stderr %q does not say where the backup is", h.stderr.String())
+	if strings.Contains(h.stderr.String(), ".herdr-memo-backup-") {
+		t.Errorf("stderr %q tells of a backup", h.stderr.String())
+	}
+	if after := h.readConfig(t); after != config {
+		t.Errorf("config changed to %q", after)
 	}
 	if calls := h.herdrCalls(); calls != "" {
 		t.Errorf("herdr calls = %q", calls)
