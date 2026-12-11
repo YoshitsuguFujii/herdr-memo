@@ -359,3 +359,37 @@ func TestANotificationHerdrDoesNotShowAfterAPaneExitedGoesToTheLogAndTheHookSucc
 		t.Errorf("log %q does not say why the notification was not shown", log.String())
 	}
 }
+
+// Herdr sends pane.closed after it has closed the workspace of its last pane, and a pane can be gone
+// before its processes are asked for.
+func TestAPaneClosingWhoseWorkspaceOrPaneIsAlreadyGoneTellsNothingAndTheHookSucceeds(t *testing.T) {
+	cases := map[string]func(t *testing.T) (*herdrtest.Server, Controller){
+		"the workspace closed with its last pane": func(t *testing.T) (*herdrtest.Server, Controller) {
+			return herdrWith(t, "w2:p1", herdrtest.Pane{ID: "w2:p1", Tab: "w2:t1"})
+		},
+		"the memo pane closed before its processes were asked for": func(t *testing.T) (*herdrtest.Server, Controller) {
+			srv, c := herdrWith(t, runningMemo.ID, runningMemo)
+			srv.Fail("pane.process_info", "pane_not_found")
+			return srv, c
+		},
+	}
+	for name, start := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv, c := start(t)
+			if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed")); err != nil {
+				t.Fatal(err)
+			}
+			if got := srv.Notifications(); len(got) != 0 {
+				t.Errorf("notifications %+v, want none", got)
+			}
+		})
+	}
+}
+
+func TestAPaneClosingIsAnErrorWhenHerdrRefusesToListThePanesOfAWorkspaceThatIsThere(t *testing.T) {
+	srv, c := herdrWith(t, runningMemo.ID, runningMemo)
+	srv.Fail("pane.list", "internal")
+	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed")); err == nil {
+		t.Error("the hook reported success without the pane list")
+	}
+}

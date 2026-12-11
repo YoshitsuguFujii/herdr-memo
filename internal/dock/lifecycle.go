@@ -68,8 +68,14 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 
 // Herdr's events do not say which tab a closed pane was in, so the tab looked at is the one the user is
 // in: a tab elsewhere in the workspace may have been left with only its memo pane long before.
+//
+// The workspace is gone when its last pane closed, and the memo pane can close before its processes are
+// asked for. Neither leaves a tab with only the memo pane to tell about.
 func (c Controller) tellIfOnlyMemoLeft(workspaceID string) error {
 	panes, err := c.Client.Panes(workspaceID)
+	if herdr.IsCode(err, "workspace_not_found") {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -82,6 +88,9 @@ func (c Controller) tellIfOnlyMemoLeft(workspaceID string) error {
 		return nil
 	}
 	foreground, err := c.foreground(only.PaneID)
+	if herdr.IsCode(err, "pane_not_found") {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

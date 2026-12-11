@@ -251,6 +251,10 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 				out = append(out, s.info(pane))
 			}
 		}
+		// Herdr closes a workspace with its last pane.
+		if len(out) == 0 {
+			return nil, "workspace_not_found"
+		}
 		return map[string]any{"panes": out}, ""
 	case "pane.layout":
 		if i < 0 {
