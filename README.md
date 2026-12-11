@@ -74,11 +74,13 @@ To remember them: `m` for memo, `i` for insert, `f` for floating.
 
 ## Usage
 
+`prefix` is Herdr's prefix key, `Ctrl-B` by default.
+
 | Key | Action | What it does |
 |---|---|---|
 | `prefix+m` | `herdr-memo.toggle` | Show or hide the memo pane of the current tab |
 | `prefix+i` | `herdr-memo.edit` | Show the memo pane and move focus into it. In the memo pane, move focus back to your pane |
-| `Esc` | | In the memo pane, move focus back to your pane. In a popup, close it (with vim keys: from normal mode) |
+| `Esc` | | In the memo pane, move focus back to your pane. In a popup, close it. With vim keys on, only when pressed in normal mode |
 | `prefix+f` | `herdr-memo.popup` | Show the memo in a popup, whatever the width |
 | | `herdr-memo.show` / `herdr-memo.hide` | Show only / hide only |
 

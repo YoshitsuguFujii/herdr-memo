@@ -71,11 +71,13 @@ description = "memo popup"
 
 ## 使い方
 
+`prefix` は Herdr の prefix キーで、既定は `Ctrl-B` です。
+
 | キー | 操作 | 内容 |
 |---|---|---|
 | `prefix+m` | `herdr-memo.toggle` | いまのタブのメモペインを表示・非表示 |
 | `prefix+i` | `herdr-memo.edit` | メモペインを表示し、フォーカスを移す。メモペインで押すと、元のペインに戻す |
-| `Esc` | | メモペインでは、元のペインにフォーカスを戻す。popup では閉じる（vim のキーではノーマルモードから） |
+| `Esc` | | メモペインでは、元のペインにフォーカスを戻す。popup では閉じる。vim のキーがオンのときは、ノーマルモードで押したときだけ |
 | `prefix+f` | `herdr-memo.popup` | 幅に関係なく、メモを popup で表示 |
 | | `herdr-memo.show` / `herdr-memo.hide` | 表示だけ / 非表示だけ |
 
