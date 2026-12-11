@@ -287,7 +287,7 @@ func TestCtrlAAndCtrlXAddToTheNumberAtOrAfterTheCursor(t *testing.T) {
 		"a number after a hexadecimal number the cursor is on is left as it is":     {"0xA 5", "l\x01", "0xA 5", Cursor{0, 1}},
 		"a number after a hexadecimal number the cursor is before is left as it is": {"a 0x10 5", "\x01", "a 0x10 5", Cursor{0, 0}},
 		"a 0 at the end of another number does not start a hexadecimal number":      {"800x600", "$\x01", "800x601", Cursor{0, 6}},
-		"a 0 at the end of a word does not start a binary number":                   {"a0b5", "$\x01", "a0b6", Cursor{0, 3}},
+		"a 0 at the end of a word does not start a binary number":                   {"a0b1", "$\x01", "a0b2", Cursor{0, 3}},
 		"digits other than 0 and 1 after 0b are a number":                           {"0b2", "$\x01", "0b3", Cursor{0, 2}},
 		". adds again":                                       {"1", "\x01.", "3", Cursor{0, 0}},
 		". adds the count again":                             {"1", "2\x01.", "5", Cursor{0, 0}},
