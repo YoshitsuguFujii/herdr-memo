@@ -293,8 +293,8 @@ func (c Client) ShowNotification(n Notification) (shown bool, reason string, err
 	return r.Shown, r.Reason, err
 }
 
-// Passed on, an incomplete list would make a caller delete the memos of the tabs it leaves out. A Herdr
-// started by a client has a tab before plugins run, so no tabs is not taken for every tab closed.
+// Passed on, an incomplete list would make a caller delete the memos of the tabs it leaves out, so an
+// answer without the list is an error. An empty list is an answer: the caller decides what it means.
 func (c Client) TabIDs() ([]string, error) {
 	var r struct {
 		Tabs []struct {
@@ -304,8 +304,8 @@ func (c Client) TabIDs() ([]string, error) {
 	if err := c.call("tab.list", nil, &r); err != nil {
 		return nil, err
 	}
-	if len(r.Tabs) == 0 {
-		return nil, errors.New("tab.list answered no tabs")
+	if r.Tabs == nil {
+		return nil, errors.New("tab.list answered without tabs")
 	}
 	ids := make([]string, len(r.Tabs))
 	for i, t := range r.Tabs {

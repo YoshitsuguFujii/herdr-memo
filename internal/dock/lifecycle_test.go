@@ -241,8 +241,8 @@ func tabCreated(tab string) string {
 	return `{"event":"tab_created","data":{"type":"tab_created","tab":{"tab_id":"` + tab + `"}}}`
 }
 
-// A command holds the instance while it runs; a tab.closed hook must not delete the memo underneath
-// it, or the command's final state write would bring the closed tab's state back.
+// A command holds the instance while it runs; a hook must not delete the memo underneath it, or the
+// command's final state write would bring the closed tab's state back.
 func TestAHookWaitsForTheRunningCommand(t *testing.T) {
 	events := map[string]string{
 		"tab.closed":  `{"event":"tab_closed","data":{"tab_id":"w1:t1","workspace_id":"w1"}}`,
@@ -484,5 +484,53 @@ func TestTheUserIsStillToldWhenOnlyTheMemoPaneIsLeftAndTheTabListCannotBeRead(t 
 	}
 	if got := srv.Notifications(); len(got) != 1 || got[0] != wantOnlyMemoLeft {
 		t.Errorf("notifications %+v, want only %+v", got, wantOnlyMemoLeft)
+	}
+}
+
+// Herdr keeps running without a client after the last pane of its last workspace exits.
+func TestTheLastTabEndingWithItsLastPaneLosesItsMemo(t *testing.T) {
+	_, c := herdrWith(t, "")
+	saveMemos(t, c, "w1:t1")
+	if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), "w1:t1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 0 {
+		t.Fatalf("remaining %v", got)
+	}
+}
+
+func TestAMemoWrittenForATabMadeWhileThePaneHookRunsIsKept(t *testing.T) {
+	srv, c := herdrWith(t, "w1:p1", herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1"})
+	srv.OnTabList(func() { saveMemos(t, c, "w1:t5") })
+	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := remaining(t, c); len(got) != 1 || got[0] != "w1:t5" {
+		t.Fatalf("remaining %v, want the memo of the new tab", got)
+	}
+}
+
+func TestTheUserIsToldBeforeThePaneHookWaitsForTheRunningCommand(t *testing.T) {
+	srv, c := herdrWith(t, runningMemo.ID, runningMemo)
+	release, holding, hookDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		_ = c.Store.OneAtATime("default", func() error {
+			close(holding)
+			<-release
+			return nil
+		})
+	}()
+	<-holding
+	defer close(release)
+	go func() {
+		hookDone <- c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), runningMemo.Tab)
+	}()
+	deadline := time.After(time.Second)
+	for len(srv.Notifications()) == 0 {
+		select {
+		case <-deadline:
+			t.Fatal("no notification while a command held the instance")
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
 }

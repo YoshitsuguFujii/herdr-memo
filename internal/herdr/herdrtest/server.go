@@ -45,6 +45,7 @@ type Server struct {
 	results    map[string]json.RawMessage
 	next       int
 	afterRatio func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)
+	onTabList  func()
 }
 
 func Start(t *testing.T) *Server {
@@ -144,6 +145,13 @@ func (s *Server) OnRatio(after func(ratio float64) (herdr.Rect, []Pane, []herdr.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.afterRatio = after
+}
+
+// OnTabList runs f each time before tab.list is answered.
+func (s *Server) OnTabList(f func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onTabList = f
 }
 
 func (s *Server) Panes() []Pane {
@@ -322,6 +330,9 @@ func (s *Server) answer(method string, raw json.RawMessage) (any, string) {
 	case "notification.show":
 		return map[string]any{"type": "notification_show", "shown": true, "reason": "shown"}, ""
 	case "tab.list":
+		if s.onTabList != nil {
+			s.onTabList()
+		}
 		tabs := []map[string]string{}
 		for _, t := range s.tabs {
 			tabs = append(tabs, map[string]string{"tab_id": t})

@@ -79,10 +79,11 @@ func (c Controller) handlePaneGone(instance, name, workspaceID, contextTab strin
 		tellErr = c.tellIfOnlyMemoLeft(workspaceID, contextTab)
 	}
 	forgetErr := c.Store.OneAtATime(instance, func() error {
-		closed, err := c.memosOfClosedTabs(instance)
+		keys, tabs, err := c.memosAndTabs(instance)
 		if err != nil {
 			return err
 		}
+		_, closed := byTab(keys, tabs)
 		return c.deleteAll(closed)
 	})
 	return errors.Join(tellErr, forgetErr)
@@ -146,16 +147,17 @@ func (c Controller) Startup(instance string) error {
 }
 
 func (c Controller) startup(instance string) error {
-	closed, err := c.memosOfClosedTabs(instance)
+	keys, tabs, err := c.memosAndTabs(instance)
 	if err != nil {
 		return err
 	}
-	errs := []error{c.deleteAll(closed)}
-	keys, err := c.Store.Keys(instance)
-	if err != nil {
-		return errors.Join(append(errs, err)...)
+	// A Herdr started by a client has a tab before plugins run, so no tabs is not every tab closed.
+	if len(tabs) == 0 {
+		return errors.New("tab.list answered no tabs, keeping every memo")
 	}
-	for _, k := range keys {
+	open, closed := byTab(keys, tabs)
+	errs := []error{c.deleteAll(closed)}
+	for _, k := range open {
 		if c.Store.LoadState(k).PaneID != "" {
 			errs = append(errs, c.run(Restore, k, ""))
 		}
@@ -166,17 +168,29 @@ func (c Controller) startup(instance string) error {
 
 // The memos are listed before the tabs: a tab made in between, with a memo written for it, would
 // otherwise count as closed.
+//
 // A failed request does not mean the tabs are gone.
-func (c Controller) memosOfClosedTabs(instance string) ([]memo.Key, error) {
+func (c Controller) memosAndTabs(instance string) ([]memo.Key, []string, error) {
 	keys, err := c.Store.Keys(instance)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	tabs, err := c.Client.TabIDs()
 	if err != nil {
-		return nil, fmt.Errorf("tab list unavailable, keeping every memo: %w", err)
+		return nil, nil, fmt.Errorf("tab list unavailable, keeping every memo: %w", err)
 	}
-	return slices.DeleteFunc(keys, func(k memo.Key) bool { return slices.Contains(tabs, k.TabID) }), nil
+	return keys, tabs, nil
+}
+
+func byTab(keys []memo.Key, tabs []string) (open, closed []memo.Key) {
+	for _, k := range keys {
+		if slices.Contains(tabs, k.TabID) {
+			open = append(open, k)
+		} else {
+			closed = append(closed, k)
+		}
+	}
+	return open, closed
 }
 
 func (c Controller) deleteAll(keys []memo.Key) error {
