@@ -233,7 +233,6 @@ func (b *Buffer) addToNumber(n int) {
 	b.toCol(start + len(text) - 1)
 }
 
-// Ctrl+A leaves a number written with 0x or 0b as it is.
 func inHexOrBinary(line []Cluster, col int) bool {
 	for i := 0; i < len(line); i++ {
 		end := hexOrBinaryEnd(line, i)
