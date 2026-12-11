@@ -53,12 +53,7 @@ func fakeHerdr(t *testing.T, reply string) string {
 func controllerWithMemos(t *testing.T, socket string, tabs ...string) Controller {
 	t.Helper()
 	c := Controller{Client: herdr.Client{SocketPath: socket, Timeout: 200 * time.Millisecond}, Store: memo.Store{Root: t.TempDir()}, Log: io.Discard}
-	for _, tab := range tabs {
-		k, _ := memo.KeyFor("default", tab)
-		if err := c.Store.Save(k, "memo of "+tab); err != nil {
-			t.Fatal(err)
-		}
-	}
+	saveMemos(t, c, tabs...)
 	return c
 }
 
@@ -249,31 +244,41 @@ func tabCreated(tab string) string {
 // A command holds the instance while it runs; a tab.closed hook must not delete the memo underneath
 // it, or the command's final state write would bring the closed tab's state back.
 func TestAHookWaitsForTheRunningCommand(t *testing.T) {
-	c := controllerWithMemos(t, "", "w1:t1")
-	release, hookDone := make(chan struct{}), make(chan error, 1)
-	holding := make(chan struct{})
-	go func() {
-		_ = c.Store.OneAtATime("default", func() error {
-			close(holding)
-			<-release
-			return nil
+	events := map[string]string{
+		"tab.closed":  `{"event":"tab_closed","data":{"tab_id":"w1:t1","workspace_id":"w1"}}`,
+		"pane.closed": paneGoneEvent("pane.closed"),
+		"pane.exited": paneGoneEvent("pane.exited"),
+	}
+	for name, event := range events {
+		t.Run(name, func(t *testing.T) {
+			_, c := herdrWith(t, "w1:p3", herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
+			saveMemos(t, c, "w1:t1")
+			release, hookDone := make(chan struct{}), make(chan error, 1)
+			holding := make(chan struct{})
+			go func() {
+				_ = c.Store.OneAtATime("default", func() error {
+					close(holding)
+					<-release
+					return nil
+				})
+			}()
+			<-holding
+			go func() {
+				hookDone <- c.HandleEvent("default", name, event, "")
+			}()
+			select {
+			case <-hookDone:
+				t.Fatal("the hook ran while a command held the instance")
+			case <-time.After(200 * time.Millisecond):
+			}
+			close(release)
+			if err := <-hookDone; err != nil {
+				t.Fatal(err)
+			}
+			if got := remaining(t, c); len(got) != 0 {
+				t.Fatalf("remaining %v", got)
+			}
 		})
-	}()
-	<-holding
-	go func() {
-		hookDone <- c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"tab_id":"w1:t1","workspace_id":"w1"}}`, "")
-	}()
-	select {
-	case <-hookDone:
-		t.Fatal("the hook ran while a command held the instance")
-	case <-time.After(200 * time.Millisecond):
-	}
-	close(release)
-	if err := <-hookDone; err != nil {
-		t.Fatal(err)
-	}
-	if got := remaining(t, c); len(got) != 0 {
-		t.Fatalf("remaining %v", got)
 	}
 }
 
@@ -440,11 +445,16 @@ func saveMemos(t *testing.T, c Controller, tabs ...string) {
 // Herdr says tab.closed only when the tab itself is closed. A tab or workspace that ends because its
 // last pane closed or exited says only pane.closed or pane.exited.
 func TestATabThatEndedWithItsLastPaneLosesItsMemo(t *testing.T) {
-	for _, name := range []string{"pane.closed", "pane.exited"} {
+	cases := map[string]struct{ event, exitedTab string }{
+		"pane.closed":                        {"pane.closed", ""},
+		"pane.exited":                        {"pane.exited", "w1:t2"},
+		"pane.exited without the pane's tab": {"pane.exited", ""},
+	}
+	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, c := herdrWith(t, "w1:p1", herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1"})
 			saveMemos(t, c, "w1:t1", "w1:t2", "w2:t1")
-			if err := c.HandleEvent("default", name, paneGoneEvent(name), "w1:t2"); err != nil {
+			if err := c.HandleEvent("default", tc.event, paneGoneEvent(tc.event), tc.exitedTab); err != nil {
 				t.Fatal(err)
 			}
 			if got := remaining(t, c); len(got) != 1 || got[0] != "w1:t1" {
@@ -463,5 +473,16 @@ func TestAPaneGoneKeepsEveryMemoWhenTheTabListCannotBeRead(t *testing.T) {
 	}
 	if got := remaining(t, c); len(got) != 2 {
 		t.Fatalf("remaining %v", got)
+	}
+}
+
+func TestTheUserIsStillToldWhenOnlyTheMemoPaneIsLeftAndTheTabListCannotBeRead(t *testing.T) {
+	srv, c := herdrWith(t, runningMemo.ID, runningMemo)
+	srv.Fail("tab.list", "internal")
+	if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), runningMemo.Tab); err == nil {
+		t.Error("the hook reported success without the tab list")
+	}
+	if got := srv.Notifications(); len(got) != 1 || got[0] != wantOnlyMemoLeft {
+		t.Errorf("notifications %+v, want only %+v", got, wantOnlyMemoLeft)
 	}
 }

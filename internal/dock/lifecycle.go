@@ -41,17 +41,7 @@ func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) er
 		if ev.Data.WorkspaceID == "" {
 			return fmt.Errorf("%s: event without an id", name)
 		}
-		// A tab that ends with its last pane gets no tab.closed.
-		forgot := c.Store.OneAtATime(instance, func() error { return c.forgetTabsHerdrNoLongerLists(instance) })
-		if name == "pane.closed" {
-			return errors.Join(forgot, c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, ""))
-		}
-		// Herdr runs this hook with the context of the exited pane's tab. Without it, the tab the user is
-		// in may have been left with only its memo pane long before.
-		if contextTab == "" {
-			return forgot
-		}
-		return errors.Join(forgot, c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, contextTab))
+		return c.handlePaneGone(instance, name, ev.Data.WorkspaceID, contextTab)
 	case "tab.closed":
 		id, byTab = ev.Data.TabID, true
 	case "workspace.closed":
@@ -74,6 +64,28 @@ func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) er
 		}
 		return c.forget(instance, match)
 	})
+}
+
+// A tab that ends with its last pane gets no tab.closed, so the tabs Herdr still lists decide which
+// memos go.
+func (c Controller) handlePaneGone(instance, name, workspaceID, contextTab string) error {
+	var tellErr error
+	switch {
+	case name == "pane.closed":
+		tellErr = c.tellIfOnlyMemoLeft(workspaceID, "")
+	// Herdr runs the pane.exited hook with the context of the exited pane's tab. Without it, the tab the
+	// user is in may have been left with only its memo pane long before.
+	case contextTab != "":
+		tellErr = c.tellIfOnlyMemoLeft(workspaceID, contextTab)
+	}
+	forgetErr := c.Store.OneAtATime(instance, func() error {
+		closed, err := c.memosOfClosedTabs(instance)
+		if err != nil {
+			return err
+		}
+		return c.deleteAll(closed)
+	})
+	return errors.Join(tellErr, forgetErr)
 }
 
 // A tab elsewhere may have been left with only its memo pane long before. pane.closed comes after the pane
@@ -115,13 +127,7 @@ func (c Controller) forget(instance string, match func(memo.Key) bool) error {
 	if err != nil {
 		return err
 	}
-	var errs []error
-	for _, k := range keys {
-		if match(k) {
-			errs = append(errs, c.Store.Delete(k))
-		}
-	}
-	return errors.Join(errs...)
+	return c.deleteAll(slices.DeleteFunc(keys, func(k memo.Key) bool { return !match(k) }))
 }
 
 func (c Controller) forgetStale(instance string, match func(memo.Key) bool) error {
@@ -135,20 +141,20 @@ func (c Controller) forgetStale(instance string, match func(memo.Key) bool) erro
 // Startup runs once after Herdr restores its session.
 //
 // Herdr answers API requests only after the restore, so a tab list it returns is the restored one.
-// A failed request does not mean the tabs are gone.
 func (c Controller) Startup(instance string) error {
 	return c.Store.OneAtATime(instance, func() error { return c.startup(instance) })
 }
 
 func (c Controller) startup(instance string) error {
-	if err := c.forgetTabsHerdrNoLongerLists(instance); err != nil {
-		return err
-	}
-	keys, err := c.Store.Keys(instance)
+	closed, err := c.memosOfClosedTabs(instance)
 	if err != nil {
 		return err
 	}
-	var errs []error
+	errs := []error{c.deleteAll(closed)}
+	keys, err := c.Store.Keys(instance)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
 	for _, k := range keys {
 		if c.Store.LoadState(k).PaneID != "" {
 			errs = append(errs, c.run(Restore, k, ""))
@@ -158,11 +164,25 @@ func (c Controller) startup(instance string) error {
 	return errors.Join(errs...)
 }
 
+// The memos are listed before the tabs: a tab made in between, with a memo written for it, would
+// otherwise count as closed.
 // A failed request does not mean the tabs are gone.
-func (c Controller) forgetTabsHerdrNoLongerLists(instance string) error {
+func (c Controller) memosOfClosedTabs(instance string) ([]memo.Key, error) {
+	keys, err := c.Store.Keys(instance)
+	if err != nil {
+		return nil, err
+	}
 	tabs, err := c.Client.TabIDs()
 	if err != nil {
-		return fmt.Errorf("tab list unavailable, keeping every memo: %w", err)
+		return nil, fmt.Errorf("tab list unavailable, keeping every memo: %w", err)
 	}
-	return c.forget(instance, func(k memo.Key) bool { return !slices.Contains(tabs, k.TabID) })
+	return slices.DeleteFunc(keys, func(k memo.Key) bool { return slices.Contains(tabs, k.TabID) }), nil
+}
+
+func (c Controller) deleteAll(keys []memo.Key) error {
+	var errs []error
+	for _, k := range keys {
+		errs = append(errs, c.Store.Delete(k))
+	}
+	return errors.Join(errs...)
 }

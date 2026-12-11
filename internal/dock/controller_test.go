@@ -195,6 +195,23 @@ func TestAfterARestartOnlyAMemoPaneThatWasOpenComesBack(t *testing.T) {
 	}
 }
 
+func TestStartupStillReopensTheMemoPanesWhenTheMemoOfAClosedTabCannotBeDeleted(t *testing.T) {
+	srv, ctl, k := tabWith(t, 120, leftoverShell)
+	closed, _ := memo.KeyFor("default", "w9:t1")
+	if err := ctl.Store.Save(closed, "memo of a closed tab"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ctl.Store.Root, "tabs", "default", "w9_t1.json", "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctl.Startup("default"); err == nil {
+		t.Error("startup reported success with a memo it could not delete")
+	}
+	if got := observe(t, srv, ctl, k); got != (after{memoPanes: 1}) {
+		t.Errorf("got %+v, want the memo pane reopened", got)
+	}
+}
+
 func TestAFailedOpenLeavesTheStateNamingNoClosedPane(t *testing.T) {
 	srv, ctl, k := tabWith(t, 120, leftoverShell)
 	srv.Fail("plugin.pane.open", "internal")
