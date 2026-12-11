@@ -83,7 +83,7 @@ func (c Controller) handlePaneGone(instance, name, workspaceID, contextTab strin
 		if err != nil {
 			return err
 		}
-		_, closed := byTab(keys, tabs)
+		_, closed := splitByListedTab(keys, tabs)
 		return c.deleteAll(closed)
 	})
 	return errors.Join(tellErr, forgetErr)
@@ -155,7 +155,7 @@ func (c Controller) startup(instance string) error {
 	if len(tabs) == 0 {
 		return errors.New("tab.list answered no tabs, keeping every memo")
 	}
-	open, closed := byTab(keys, tabs)
+	open, closed := splitByListedTab(keys, tabs)
 	errs := []error{c.deleteAll(closed)}
 	for _, k := range open {
 		if c.Store.LoadState(k).PaneID != "" {
@@ -182,7 +182,7 @@ func (c Controller) memosAndTabs(instance string) ([]memo.Key, []string, error) 
 	return keys, tabs, nil
 }
 
-func byTab(keys []memo.Key, tabs []string) (open, closed []memo.Key) {
+func splitByListedTab(keys []memo.Key, tabs []string) (open, closed []memo.Key) {
 	for _, k := range keys {
 		if slices.Contains(tabs, k.TabID) {
 			open = append(open, k)

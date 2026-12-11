@@ -202,11 +202,12 @@ A memo is deleted:
 - When its tab or the workspace holding it closes, including when the tab's last pane is closed
   or the shell in it exits
 - When Herdr starts and the tab was not restored (for example, Herdr crashed and could not restore
-  the session). If Herdr cannot tell herdr-memo which tabs exist, nothing is deleted
+  the session)
 - With `clear` (empties it) or `purge`
 
 The backups of unsaved text go with the memo, except on `clear`. Quitting and restarting Herdr keeps
-the memos of restored tabs.
+the memos of restored tabs. If Herdr cannot tell herdr-memo which tabs exist when a pane closes or
+Herdr starts, nothing is deleted then.
 
 ## Limitations
 

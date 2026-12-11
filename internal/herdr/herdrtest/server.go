@@ -147,7 +147,8 @@ func (s *Server) OnRatio(after func(ratio float64) (herdr.Rect, []Pane, []herdr.
 	s.afterRatio = after
 }
 
-// OnTabList runs f each time before tab.list is answered.
+// OnTabList runs f each time before tab.list is answered. f runs while the server is locked, so it must
+// not call the server.
 func (s *Server) OnTabList(f func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

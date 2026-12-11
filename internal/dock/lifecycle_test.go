@@ -501,9 +501,14 @@ func TestTheLastTabEndingWithItsLastPaneLosesItsMemo(t *testing.T) {
 
 func TestAMemoWrittenForATabMadeWhileThePaneHookRunsIsKept(t *testing.T) {
 	srv, c := herdrWith(t, "w1:p1", herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1"})
-	srv.OnTabList(func() { saveMemos(t, c, "w1:t5") })
+	k, _ := memo.KeyFor("default", "w1:t5")
+	var saveErr error
+	srv.OnTabList(func() { saveErr = c.Store.Save(k, "memo of a new tab") })
 	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err != nil {
 		t.Fatal(err)
+	}
+	if saveErr != nil {
+		t.Fatal(saveErr)
 	}
 	if got := remaining(t, c); len(got) != 1 || got[0] != "w1:t5" {
 		t.Fatalf("remaining %v, want the memo of the new tab", got)
@@ -521,7 +526,6 @@ func TestTheUserIsToldBeforeThePaneHookWaitsForTheRunningCommand(t *testing.T) {
 		})
 	}()
 	<-holding
-	defer close(release)
 	go func() {
 		hookDone <- c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), runningMemo.Tab)
 	}()
@@ -529,8 +533,33 @@ func TestTheUserIsToldBeforeThePaneHookWaitsForTheRunningCommand(t *testing.T) {
 	for len(srv.Notifications()) == 0 {
 		select {
 		case <-deadline:
+			close(release)
+			<-hookDone
 			t.Fatal("no notification while a command held the instance")
 		case <-time.After(10 * time.Millisecond):
 		}
+	}
+	close(release)
+	if err := <-hookDone; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An empty list says the tabs are gone, so an answer that leaves the list out must not read as one.
+func TestAPaneGoneKeepsEveryMemoWhenHerdrAnswersWithoutTheTabList(t *testing.T) {
+	cases := map[string]string{
+		"result w/o tabs": `{"id":"herdr-memo","result":{"type":"tab_list"}}`,
+		"null tabs":       `{"id":"herdr-memo","result":{"type":"tab_list","tabs":null}}`,
+	}
+	for name, reply := range cases {
+		t.Run(name, func(t *testing.T) {
+			c := controllerWithMemos(t, fakeHerdr(t, reply), "w1:t1", "w1:t2")
+			if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), ""); err == nil {
+				t.Error("the hook reported success without the tab list")
+			}
+			if got := remaining(t, c); len(got) != 2 {
+				t.Fatalf("remaining %v", got)
+			}
+		})
 	}
 }
