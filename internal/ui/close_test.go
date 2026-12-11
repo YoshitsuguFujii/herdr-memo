@@ -32,7 +32,7 @@ func clickCloseTwice(s *Screen, sim tcell.SimulationScreen) {
 
 func waitPastADoubleClick(s *Screen) {
 	if !s.closeClicked.IsZero() {
-		s.closeClicked = s.closeClicked.Add(-closeClickedAfter)
+		s.closeClicked = s.closeClicked.Add(-doubleClickTime)
 	}
 }
 
@@ -102,7 +102,7 @@ func TestTheCloseButtonAsksAgainAfterAKeyAClickOnTheTextOrAWait(t *testing.T) {
 	cases := map[string]func(s *Screen){
 		"key":           func(s *Screen) { typeInto(s, "a") },
 		"click on text": func(s *Screen) { click(s, 0, 1) },
-		"wait":          func(s *Screen) { s.tick(time.Now().Add(closeClickedFor)) },
+		"wait":          func(s *Screen) { s.tick(time.Now().Add(secondClickWait)) },
 	}
 	for name, cancel := range cases {
 		t.Run(name, func(t *testing.T) {

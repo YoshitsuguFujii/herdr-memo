@@ -71,11 +71,11 @@ type Screen struct {
 type span struct{ from, to int }
 
 const (
-	// closeClickedFor is how long the close button waits for the click that closes the tab.
-	closeClickedFor = 3 * time.Second
-	// closeClickedAfter is how long the close button ignores clicks after the first, so that a double click
+	// secondClickWait is how long the close button waits for the click that closes the tab.
+	secondClickWait = 3 * time.Second
+	// doubleClickTime is how long the close button ignores clicks after the first, so that a double click
 	// does not close the tab before the button has asked.
-	closeClickedAfter = 500 * time.Millisecond
+	doubleClickTime = 500 * time.Millisecond
 )
 
 func (s *Screen) Run() error {
@@ -374,7 +374,7 @@ func NewPopupKeys(configPath string) *keys.Matcher {
 // so the screen does not keep collecting keys as pasted text.
 func (s *Screen) tick(now time.Time) {
 	s.saver.Poll()
-	if !s.closeClicked.IsZero() && now.Sub(s.closeClicked) >= closeClickedFor {
+	if !s.closeClicked.IsZero() && now.Sub(s.closeClicked) >= secondClickWait {
 		s.closeClicked = time.Time{}
 	}
 	if s.pasting && now.Sub(s.pasteSeen) >= time.Second {
@@ -464,7 +464,7 @@ func (s *Screen) clickClose(at time.Time) {
 	switch {
 	case s.closeClicked.IsZero():
 		s.closeClicked = at
-	case at.Sub(s.closeClicked) >= closeClickedAfter:
+	case at.Sub(s.closeClicked) >= doubleClickTime:
 		s.closeClicked = time.Time{}
 		s.closeTab()
 	}
