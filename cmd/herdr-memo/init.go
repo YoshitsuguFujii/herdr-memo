@@ -103,7 +103,8 @@ func printList(a *app, title string, lines []string) {
 // appendToConfig returns the backup's path, or "" when it created config.toml.
 func appendToConfig(path, block string) (backup string, err error) {
 	old, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	existed := err == nil
+	if !existed && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
 	switch {
@@ -117,8 +118,11 @@ func appendToConfig(path, block string) (backup string, err error) {
 		return "", fmt.Errorf("adding the key bindings would make %s invalid (%v); add them by hand", path, err)
 	}
 	mode := fs.FileMode(0o644)
-	info, statErr := os.Stat(path)
-	if statErr == nil {
+	if existed {
+		info, err := os.Stat(path)
+		if err != nil {
+			return "", err
+		}
 		mode = info.Mode().Perm()
 	} else if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", err
@@ -127,7 +131,7 @@ func appendToConfig(path, block string) (backup string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if statErr == nil {
+	if existed {
 		backup = fmt.Sprintf("%s.herdr-memo-backup-%s", path, time.Now().Format("20060102-150405"))
 		if err := writeNew(backup, old, mode); err != nil {
 			return "", errors.Join(fmt.Errorf("cannot back up %s: %w", path, err), f.Close())
