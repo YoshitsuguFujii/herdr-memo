@@ -404,6 +404,23 @@ func TestPurgeDeletesWhatItCanWhenOneTabCannotBeDeleted(t *testing.T) {
 	}
 }
 
+// Herdr runs the pane.exited hook with the context of the exited pane's tab.
+func TestTheHookTellsTheUserWhenAShellExitingInTheirTabLeavesOnlyTheMemoPane(t *testing.T) {
+	srv := herdrtest.Start(t)
+	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv})
+	srv.Focus("w1:p2")
+	h := inTab(t, srv.Socket, map[string]string{
+		"HERDR_PLUGIN_CONTEXT_JSON": `{"tab_id":"w1:t1"}`,
+		"HERDR_PLUGIN_EVENT_JSON":   `{"event":"pane_exited","data":{"type":"pane_exited","pane_id":"w1:p1","workspace_id":"w1"}}`,
+	})
+	if code := h.run(t, "hook", "pane.exited"); code != 0 {
+		t.Fatalf("exit %d: %s", code, h.stderr)
+	}
+	if got := srv.Notifications(); len(got) != 1 {
+		t.Errorf("notifications %+v, want one", got)
+	}
+}
+
 // Herdr starts a popup with the context of the tab the user is in. Opened with --tab for another tab,
 // the popup still shows the memo of that other tab.
 func TestAPopupOpenedForAnotherTabShowsThatTabsMemo(t *testing.T) {

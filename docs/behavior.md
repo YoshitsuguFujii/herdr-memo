@@ -76,11 +76,11 @@ When your other panes have closed and the memo pane is the last pane of its tab,
 nothing: Herdr would close the tab with it, and the memo with the tab. The reason goes to the plugin's
 log (`herdr plugin log`).
 
-- When you try to hide the memo pane, and when a pane of the workspace you are in closes or its shell
-  exits while the tab you are looking at has only the memo pane left, Herdr notifies "Only the memo is
-  left in this tab" without a sound. The pane that closed may be in another tab of the workspace. The
-  notification says to split a pane to keep working in the tab, or to close the tab, which deletes the
-  memo too
+- When you try to hide the memo pane, Herdr notifies "Only the memo is left in this tab" without a
+  sound. While the tab you are looking at has only the memo pane left, it notifies the same when a shell
+  in that tab exits, or when a pane of the workspace you are in closes. The pane that closed may be in
+  another tab of the workspace; a shell exiting in another tab gives no notification. The notification
+  says to split a pane to keep working in the tab, or to close the tab, which deletes the memo too
 - Whether and where the notification appears follows Herdr's `[ui.toast] delivery` setting, which is
   off by default. Herdr's in-app toast shows in the corner set by `[ui.toast.herdr] position`. When
   Herdr answers that it did not show it, the reason goes to the plugin's log

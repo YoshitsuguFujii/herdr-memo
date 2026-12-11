@@ -124,7 +124,7 @@ func TestStartupKeepsEveryMemoWhenTheTabListCannotBeRead(t *testing.T) {
 
 func TestClosingATabForgetsOnlyItsMemo(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1", "w1:t2")
-	if err := c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"type":"tab_closed","tab_id":"w1:t2","workspace_id":"w1"}}`); err != nil {
+	if err := c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"type":"tab_closed","tab_id":"w1:t2","workspace_id":"w1"}}`, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 1 || got[0] != "w1:t1" {
@@ -139,7 +139,7 @@ func TestClosingATabForgetsTheCopyOfItsUnsavedText(t *testing.T) {
 	if _, err := c.Store.Rescue(k, "unsaved"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"type":"tab_closed","tab_id":"w1:t1","workspace_id":"w1"}}`); err != nil {
+	if err := c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"type":"tab_closed","tab_id":"w1:t1","workspace_id":"w1"}}`, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := c.Store.UnsavedCopies(k); len(got) != 0 {
@@ -149,7 +149,7 @@ func TestClosingATabForgetsTheCopyOfItsUnsavedText(t *testing.T) {
 
 func TestClosingAWorkspaceForgetsTheMemosOfAllItsTabs(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1", "w1:t2", "w1X:t1")
-	if err := c.HandleEvent("default", "workspace.closed", `{"event":"workspace_closed","data":{"type":"workspace_closed","workspace_id":"w1","workspace":{"workspace_id":"w1"}}}`); err != nil {
+	if err := c.HandleEvent("default", "workspace.closed", `{"event":"workspace_closed","data":{"type":"workspace_closed","workspace_id":"w1","workspace":{"workspace_id":"w1"}}}`, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 1 || got[0] != "w1X:t1" {
@@ -162,10 +162,10 @@ func TestClosingAWorkspaceForgetsTheMemosOfAllItsTabs(t *testing.T) {
 func TestANewTabOrWorkspaceStartsWithoutAMemoLeftFromBeforeTheRestart(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1", "w2:t1", "w2:t2", "w3:t1")
 	serverStartedAt(t, &c, time.Now().Add(time.Second))
-	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1"), ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.HandleEvent("default", "workspace.created", `{"event":"workspace_created","data":{"type":"workspace_created","workspace":{"workspace_id":"w2"}}}`); err != nil {
+	if err := c.HandleEvent("default", "workspace.created", `{"event":"workspace_created","data":{"type":"workspace_created","workspace":{"workspace_id":"w2"}}}`, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 1 || got[0] != "w3:t1" {
@@ -181,7 +181,7 @@ func TestAMemoWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated(t *testing.T
 	if err := c.Store.Save(k, "written right after the tab opened"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.HandleEvent("default", "tab.created", tabCreated("w4:t1")); err != nil {
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w4:t1"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 1 {
@@ -196,7 +196,7 @@ func TestACopyOfUnsavedTextWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated
 	if _, err := c.Store.Rescue(k, "typed right after the tab opened"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.HandleEvent("default", "tab.created", tabCreated("w4:t1")); err != nil {
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w4:t1"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := c.Store.UnsavedCopies(k); len(got) != 1 {
@@ -208,7 +208,7 @@ func TestACopyOfUnsavedTextWrittenSinceTheServerStartedIsKeptWhenItsTabIsCreated
 func TestAMemoFromBeforeTheRestartIsForgottenEvenBeforeTheStartupHookRan(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1")
 	serverStartedAt(t, &c, time.Now().Add(time.Second))
-	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 0 {
@@ -219,7 +219,7 @@ func TestAMemoFromBeforeTheRestartIsForgottenEvenBeforeTheStartupHookRan(t *test
 // Without the server's socket its start is unknown, and nothing counts as stale.
 func TestWithoutAKnownServerStartACreatedTabKeepsItsMemo(t *testing.T) {
 	c := controllerWithMemos(t, "", "w1:t1")
-	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1")); err != nil {
+	if err := c.HandleEvent("default", "tab.created", tabCreated("w1:t1"), ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := remaining(t, c); len(got) != 1 {
@@ -260,7 +260,7 @@ func TestAHookWaitsForTheRunningCommand(t *testing.T) {
 	}()
 	<-holding
 	go func() {
-		hookDone <- c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"tab_id":"w1:t1","workspace_id":"w1"}}`)
+		hookDone <- c.HandleEvent("default", "tab.closed", `{"event":"tab_closed","data":{"tab_id":"w1:t1","workspace_id":"w1"}}`, "")
 	}()
 	select {
 	case <-hookDone:
@@ -280,7 +280,7 @@ func TestAnEventWithoutItsIDIsAnErrorAndDeletesNothing(t *testing.T) {
 	for _, name := range []string{"tab.closed", "workspace.closed", "tab.created", "workspace.created", "pane.closed", "pane.exited"} {
 		c := controllerWithMemos(t, "", "w1:t1")
 		serverStartedAt(t, &c, time.Now().Add(time.Second))
-		if err := c.HandleEvent("default", name, `{"event":"x","data":{"tab_id":"","workspace_id":""}}`); err == nil {
+		if err := c.HandleEvent("default", name, `{"event":"x","data":{"tab_id":"","workspace_id":""}}`, ""); err == nil {
 			t.Errorf("%s without an id reported success", name)
 		}
 		if got := remaining(t, c); len(got) != 1 {
@@ -306,15 +306,42 @@ func herdrWith(t *testing.T, focused string, panes ...herdrtest.Pane) (*herdrtes
 
 var runningMemo = herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: PaneTitle, Argv: herdrtest.MemoArgv}
 
+// Herdr's pane.closed does not say which tab the pane was in, so a pane closed in any tab counts.
 func TestTheUserIsToldWhenAPaneClosingLeavesOnlyTheMemoPaneInTheirTab(t *testing.T) {
-	for _, name := range []string{"pane.closed", "pane.exited"} {
+	srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
+	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
+		t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+	}
+}
+
+func TestTheUserIsToldWhenAShellExitingInTheirTabLeavesOnlyTheMemoPane(t *testing.T) {
+	srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
+	if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), runningMemo.Tab); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
+		t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+	}
+}
+
+// A tab elsewhere may have been left with only its memo pane long before; a shell exiting in another
+// tab did not leave it so.
+func TestAShellExitingOutsideTheTabTheUserIsInTellsNothing(t *testing.T) {
+	cases := map[string]string{
+		"the shell was in another tab": "w1:t2",
+		"Herdr does not say which tab": "",
+	}
+	for name, exitedTab := range cases {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
-			if err := c.HandleEvent("default", name, paneGoneEvent(name)); err != nil {
+			if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), exitedTab); err != nil {
 				t.Fatal(err)
 			}
-			if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
-				t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+			if got := srv.Notifications(); len(got) != 0 {
+				t.Errorf("notifications %+v, want none", got)
 			}
 		})
 	}
@@ -337,7 +364,7 @@ func TestNoNotificationComesUnlessTheTabTheUserIsInHasOnlyARunningMemoPane(t *te
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, tc.focused, tc.panes...)
-			if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed")); err != nil {
+			if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err != nil {
 				t.Fatal(err)
 			}
 			if got := srv.Notifications(); len(got) != 0 {
@@ -352,7 +379,7 @@ func TestANotificationHerdrDoesNotShowAfterAPaneExitedGoesToTheLogAndTheHookSucc
 	srv.Answer("notification.show", `{"type":"notification_show","shown":false,"reason":"disabled"}`)
 	var log strings.Builder
 	c.Log = &log
-	if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited")); err != nil {
+	if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), runningMemo.Tab); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(log.String(), "disabled") {
@@ -376,7 +403,7 @@ func TestAPaneClosingWhoseWorkspaceOrPaneIsAlreadyGoneTellsNothingAndTheHookSucc
 	for name, start := range cases {
 		t.Run(name, func(t *testing.T) {
 			srv, c := start(t)
-			if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed")); err != nil {
+			if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err != nil {
 				t.Fatal(err)
 			}
 			if got := srv.Notifications(); len(got) != 0 {
@@ -389,7 +416,7 @@ func TestAPaneClosingWhoseWorkspaceOrPaneIsAlreadyGoneTellsNothingAndTheHookSucc
 func TestAPaneClosingIsAnErrorWhenHerdrRefusesToListThePanesOfAWorkspaceThatIsThere(t *testing.T) {
 	srv, c := herdrWith(t, runningMemo.ID, runningMemo)
 	srv.Fail("pane.list", "internal")
-	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed")); err == nil {
+	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err == nil {
 		t.Error("the hook reported success without the pane list")
 	}
 }

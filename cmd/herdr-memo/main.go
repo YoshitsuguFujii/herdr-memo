@@ -247,7 +247,7 @@ func (a *app) hook(args []string) error {
 	if args[0] == "startup" {
 		return a.controller().Startup(a.env.Instance())
 	}
-	return a.controller().HandleEvent(a.env.Instance(), args[0], a.env.EventJSON)
+	return a.controller().HandleEvent(a.env.Instance(), args[0], a.env.EventJSON, a.env.Context.TabID)
 }
 
 func (a *app) list() error {

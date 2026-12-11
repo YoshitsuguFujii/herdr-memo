@@ -29,7 +29,7 @@ type Event struct {
 // the ids of closed tabs after a restart, and a memo of a closed tab whose close went unnoticed must not
 // appear in the new tab. Memos written after the start belong to the new tab already (the hook runs a
 // moment after creation).
-func (c Controller) HandleEvent(instance, name, eventJSON string) error {
+func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) error {
 	var ev Event
 	if err := json.Unmarshal([]byte(eventJSON), &ev); err != nil {
 		return fmt.Errorf("%s: unreadable event: %w", name, err)
@@ -41,7 +41,15 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 		if ev.Data.WorkspaceID == "" {
 			return fmt.Errorf("%s: event without an id", name)
 		}
-		return c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID)
+		if name == "pane.closed" {
+			return c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, "")
+		}
+		// Herdr runs this hook with the context of the exited pane's tab. Without it, the tab the user is
+		// in may have been left with only its memo pane long before.
+		if contextTab == "" {
+			return nil
+		}
+		return c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID, contextTab)
 	case "tab.closed":
 		id, byTab = ev.Data.TabID, true
 	case "workspace.closed":
@@ -66,12 +74,13 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 	})
 }
 
-// Herdr's events do not say which tab a closed pane was in, so the tab looked at is the one the user is
-// in: a tab elsewhere in the workspace may have been left with only its memo pane long before.
+// Only the tab the user is in is told about, and only when it is paneTab, the tab the pane left: a tab
+// elsewhere may have been left with only its memo pane long before. pane.closed comes after the pane is
+// gone and does not say its tab, so paneTab is "" for it.
 //
 // The workspace is gone when its last pane closed, and the memo pane can close before its processes are
 // asked for. Neither leaves a tab with only the memo pane to tell about.
-func (c Controller) tellIfOnlyMemoLeft(workspaceID string) error {
+func (c Controller) tellIfOnlyMemoLeft(workspaceID, paneTab string) error {
 	panes, err := c.Client.Panes(workspaceID)
 	if herdr.IsCode(err, "workspace_not_found") {
 		return nil
@@ -84,7 +93,7 @@ func (c Controller) tellIfOnlyMemoLeft(workspaceID string) error {
 		return nil
 	}
 	only := panes[i]
-	if only.Label != PaneTitle {
+	if only.Label != PaneTitle || paneTab != "" && only.TabID != paneTab {
 		return nil
 	}
 	foreground, err := c.foreground(only.PaneID)
