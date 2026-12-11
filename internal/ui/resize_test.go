@@ -149,7 +149,7 @@ func TestEscReturnsToThePaneTheMemoWasOpenedFrom(t *testing.T) {
 }
 
 func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *testing.T) {
-	const hint = "Only the memo is left."
+	const hint = "Only the memo is left. Split a pane, or close the tab (this deletes the memo too)."
 	s, sim, srv := dockedScreen(t)
 	if got := lastRow(s, sim); strings.Contains(got, hint) {
 		t.Fatalf("bottom row %q beside the user's pane", got)
