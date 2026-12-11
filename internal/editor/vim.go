@@ -37,9 +37,7 @@ type Vim struct {
 	// search is the last text searched for, which n and N find again.
 	search search
 	query  *query
-	// lit is whether the matches of search are lit in the text: n, N and * light them, and every change to
-	// the text puts them out.
-	lit bool
+	lit    bool
 	// anchor is where the selection of visual mode started; the cursor is its other end.
 	anchor     Cursor
 	lastVisual visualEnds
@@ -73,23 +71,23 @@ func (v *Vim) Mode() Mode { return v.mode }
 // insert mode takes the text typed until Esc into its step.
 func (v *Vim) Key(b *Buffer, k rune, width int) {
 	v.message = ""
-	before := b.String()
-	switch {
-	case v.query != nil:
-		v.queryKey(b, k, width)
-	case v.mode == Insert && k == CtrlC:
-		v.toNormal(b)
-	case k == CtrlC && v.mode != Normal:
-		v.pending = ""
-		v.leaveVisual(b)
-	case v.mode == Insert:
-		if b.Type(k) {
-			v.recordTyped(func(b *Buffer) { b.Type(k) })
+	v.lightOutIfChanged(b, func() {
+		switch {
+		case v.query != nil:
+			v.queryKey(b, k, width)
+		case v.mode == Insert && k == CtrlC:
+			v.toNormal(b)
+		case k == CtrlC && v.mode != Normal:
+			v.pending = ""
+			v.leaveVisual(b)
+		case v.mode == Insert:
+			if b.Type(k) {
+				v.recordTyped(func(b *Buffer) { b.Type(k) })
+			}
+		default:
+			v.commandKey(b, k, width)
 		}
-	default:
-		v.commandKey(b, k, width)
-	}
-	v.lightOutIfChanged(b, before)
+	})
 }
 
 func (v *Vim) commandKey(b *Buffer, r rune, width int) {
@@ -250,18 +248,18 @@ func (v *Vim) Paste(b *Buffer, text string) {
 		}
 		return
 	}
-	was := b.String()
-	if v.mode == Insert {
-		b.Insert(text)
-		v.recordTyped(func(b *Buffer) { b.Insert(text) })
-	} else {
+	v.lightOutIfChanged(b, func() {
+		if v.mode == Insert {
+			b.Insert(text)
+			v.recordTyped(func(b *Buffer) { b.Insert(text) })
+			return
+		}
 		v.leaveVisual(b)
 		before := snapshot{b.String(), b.cur}
 		b.Insert(text)
 		v.remember(before)
 		v.settle(b)
-	}
-	v.lightOutIfChanged(b, was)
+	})
 }
 
 // The steps u could take back are dropped: taking them back would throw away the change made elsewhere. An

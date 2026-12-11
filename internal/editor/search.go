@@ -51,7 +51,14 @@ func (v *Vim) litSearch() search {
 	return v.search
 }
 
-func (v *Vim) lightOutIfChanged(b *Buffer, before string) {
+// Unlit, the text is not compared: making it into one string takes as long as the memo is.
+func (v *Vim) lightOutIfChanged(b *Buffer, change func()) {
+	if !v.lit {
+		change()
+		return
+	}
+	before := b.String()
+	change()
 	if b.String() != before {
 		v.lit = false
 	}
