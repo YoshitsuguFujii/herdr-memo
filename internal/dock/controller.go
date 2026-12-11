@@ -33,33 +33,9 @@ func (c Controller) Run(cmd Command, k memo.Key, callerPane string) error {
 
 func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	saved := c.Store.LoadState(k)
-	now, err := c.Observe(k, saved)
+	now, st, err := c.observeTab(k, saved)
 	if err != nil {
 		return err
-	}
-	st := saved
-	if now == Closed {
-		st.PaneID, st.ReturnPane = "", ""
-		if st.PaneID, err = c.unrecordedMemoPane(k); err != nil {
-			return err
-		}
-		if st.PaneID != "" {
-			now = Open
-		}
-	}
-	if now == Leftover {
-		last, err := c.lastPaneOfTab(k, st.PaneID)
-		if err != nil {
-			return err
-		}
-		if last {
-			// Still labelled, the kept shell would be taken for a memo pane: searched for a running memo
-			// on every command, and closed as a leftover if a later memo pane's id comes back on it.
-			if err := c.Client.ClearPaneLabel(st.PaneID); err != nil {
-				return err
-			}
-			now, st.PaneID, st.ReturnPane = KeptLeftover, "", ""
-		}
 	}
 	// The memo pane, or its leftover, has the keyboard when a key runs the command from there. It is
 	// neither where Esc should return to nor, once closed, a pane to open beside.
@@ -92,6 +68,39 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	return errors.Join(err, c.Store.UpdateState(k, func(latest *memo.TabState) {
 		latest.PaneID, latest.ReturnPane = st.PaneID, st.ReturnPane
 	}))
+}
+
+// observeTab returns the state of the tab's memo pane, and the tab state that describes it.
+func (c Controller) observeTab(k memo.Key, saved memo.TabState) (Observed, memo.TabState, error) {
+	now, err := c.Observe(k, saved)
+	if err != nil {
+		return Closed, saved, err
+	}
+	st := saved
+	if now == Closed {
+		st.PaneID, st.ReturnPane = "", ""
+		if st.PaneID, err = c.unrecordedMemoPane(k); err != nil {
+			return Closed, saved, err
+		}
+		if st.PaneID != "" {
+			now = Open
+		}
+	}
+	if now == Leftover {
+		last, err := c.lastPaneOfTab(k, st.PaneID)
+		if err != nil {
+			return Closed, saved, err
+		}
+		if last {
+			// Still labelled, the kept shell would be taken for a memo pane: searched for a running memo
+			// on every command, and closed as a leftover if a later memo pane's id comes back on it.
+			if err := c.Client.ClearPaneLabel(st.PaneID); err != nil {
+				return Closed, saved, err
+			}
+			now, st.PaneID, st.ReturnPane = KeptLeftover, "", ""
+		}
+	}
+	return now, st, nil
 }
 
 // apply changes st only for the steps Herdr carried out, so a failure part way leaves the state
