@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -492,16 +491,14 @@ func TestInitTellsWhereTheBackupIsWhenAddingToTheConfigFailsPartWay(t *testing.T
 	}
 }
 
-// limitFileSize makes every write of the process that would grow a file past size fail with EFBIG, rather
-// than end the process with SIGXFSZ, until the test ends.
+// limitFileSize makes every write of the process that would grow a file past size fail with EFBIG until the
+// test ends. The Go runtime catches SIGXFSZ and does nothing, so the process goes on.
 func limitFileSize(t *testing.T, size int) {
 	t.Helper()
 	var was syscall.Rlimit
 	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
 		t.Fatal(err)
 	}
-	signal.Ignore(syscall.SIGXFSZ)
-	t.Cleanup(func() { signal.Reset(syscall.SIGXFSZ) })
 	limited := was
 	limited.Cur = uint64(size)
 	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limited); err != nil {
