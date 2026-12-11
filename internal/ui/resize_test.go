@@ -8,6 +8,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"herdr-memo/internal/dock"
+	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
 	"herdr-memo/internal/memo"
@@ -168,5 +169,27 @@ func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *te
 	s.handle(tcell.NewEventResize(78, 28))
 	if got := lastRow(s, sim); strings.Contains(got, hint) {
 		t.Fatalf("bottom row %q after a pane was split off below the memo", got)
+	}
+}
+
+func TestASearchBeingTypedOrAMessageTakesTheBottomRowFromTheHint(t *testing.T) {
+	const hint = "Closing this tab deletes the memo. Split a pane to keep working."
+	s, sim, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetLayout(herdr.Rect{Width: 80, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 80, Height: 40}, 78)
+	if got := lastRow(s, sim); !strings.Contains(got, hint) {
+		t.Fatalf("bottom row %q, want the hint once the memo pane is the tab's last pane", got)
+	}
+	typeInto(s, "n")
+	if got := lastRow(s, sim); !strings.Contains(got, "No search to repeat") || strings.Contains(got, hint) {
+		t.Errorf("bottom row %q, want the message in place of the hint", got)
+	}
+	typeInto(s, "/ab")
+	if got := lastRow(s, sim); !strings.HasPrefix(got, "/ab") || strings.Contains(got, hint) {
+		t.Errorf("bottom row %q, want the search being typed in place of the hint", got)
 	}
 }
