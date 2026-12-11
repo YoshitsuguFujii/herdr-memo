@@ -200,7 +200,7 @@ func (v *Vim) run(b *Buffer, c command, width int) {
 			v.message = "Not found: " + v.search.text
 			return
 		}
-		v.lit = true
+		v.lit = !c.changes()
 	}
 	if c.op == 0 {
 		b.move(motions[c.what], m)

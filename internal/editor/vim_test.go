@@ -614,6 +614,21 @@ func TestEveryChangeToTheTextPutsTheSearchMatchesOut(t *testing.T) {
 	}
 }
 
+func TestASearchThatAChangeUsesDoesNotLightTheMatches(t *testing.T) {
+	for name, keys := range map[string]string{
+		"d with n":           "/ab\rxdn",
+		"d with a search":    "d/ab\r",
+		". after d with n":   "/ab\rxdnx.",
+		"c with n, then Esc": "/ab\rxcnZ\x1b",
+	} {
+		b, v := NewBuffer("ab ab ab ab"), NewVim()
+		vimKeys(v, b, keys)
+		if litAnywhere(v, b) {
+			t.Errorf("%s: %q is lit %q", name, b.String(), lit(v, b))
+		}
+	}
+}
+
 func TestComingIntoTheMemoPutsTheSearchMatchesOut(t *testing.T) {
 	b, v := NewBuffer("ab ab"), NewVim()
 	vimKeys(v, b, "/ab\r")
