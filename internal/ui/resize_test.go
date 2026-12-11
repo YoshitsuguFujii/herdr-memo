@@ -149,10 +149,10 @@ func TestEscReturnsToThePaneTheMemoWasOpenedFrom(t *testing.T) {
 	}
 }
 
-const hint = "Closing this tab deletes the memo. Split a pane to keep working."
-
 // The bottom row is cut at the pane's width, so the hint is looked for by its start where it must not be.
 const hintStart = "Closing this tab"
+
+const hint = hintStart + " deletes the memo. Split a pane to keep working."
 
 func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
@@ -176,7 +176,7 @@ func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *te
 	}
 }
 
-func TestTheHintMakesWayForASearchOrAMessageAndComesBack(t *testing.T) {
+func TestTheHintMakesWayForASearchOrAMessageAndComesBackWhenTheSearchIsGivenUp(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
 	if err := srv.Client().ClosePane(userPane); err != nil {
