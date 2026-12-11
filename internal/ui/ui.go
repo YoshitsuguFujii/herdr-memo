@@ -220,10 +220,13 @@ func (s *Screen) pressKey(ev *tcell.EventKey) bool {
 	if s.PopupKeys != nil {
 		m := s.PopupKeys.Feed(keys.FromEvent(ev))
 		if m.Release {
-			for _, held := range s.held {
-				s.editKey(held)
-			}
+			held := s.held
 			s.held = nil
+			for _, k := range held {
+				if s.editKey(k) {
+					return true
+				}
+			}
 		}
 		switch m.Result {
 		case keys.Partial:

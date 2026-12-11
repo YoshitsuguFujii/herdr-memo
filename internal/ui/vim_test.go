@@ -780,6 +780,28 @@ func TestWithVimKeysABindingWithAltClosesThePopup(t *testing.T) {
 	}
 }
 
+// A prefix key with Alt is held back in the popup. When no binding follows, it reads as Esc and its key, and
+// an Esc that closes the popup leaves the key typed after the prefix nowhere to go.
+func TestWithVimKeysAKeyAfterAnAltPrefixThatClosesThePopupDoesNotReachTheMemo(t *testing.T) {
+	store, k := savedMemo(t, "memo")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	cfg := filepath.Join(t.TempDir(), "config.toml")
+	bindings := "[keys]\nprefix = \"alt+b\"\n\n[[keys.command]]\nkey = \"prefix+m\"\ntype = \"plugin_action\"\ncommand = \"herdr-memo.toggle\"\n"
+	if err := os.WriteFile(cfg, []byte(bindings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.PopupKeys = NewPopupKeys(cfg)
+	escThen(s, 'b')
+	typeInto(s, "x")
+	settle(s)
+	if !s.quitting {
+		t.Fatal("Esc in normal mode did not close the popup")
+	}
+	if got := onDisk(t, store, k); got != "memo" {
+		t.Fatalf("memo = %q, want the x dropped", got)
+	}
+}
+
 // The memo keeps the keyboard when Esc cannot leave it, so the key typed right after Esc is the memo's.
 func TestWithVimKeysAKeyTypedRightAfterAnEscThatCouldNotLeaveTheMemoRunsInIt(t *testing.T) {
 	store, k := savedMemo(t, "memo")
