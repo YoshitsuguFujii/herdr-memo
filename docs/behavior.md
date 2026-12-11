@@ -84,8 +84,9 @@ log (`herdr plugin log`).
 - Whether and where the notification appears follows Herdr's `[ui.toast] delivery` setting, which is
   off by default. Herdr's in-app toast shows in the corner set by `[ui.toast.herdr] position`. When
   Herdr answers that it did not show it, the reason goes to the plugin's log
-- The memo pane's bottom row says the same while it is the last pane of its tab, whatever the delivery
-  setting, and clears once another pane opens in the tab
+- The memo pane's bottom row says in short that closing the tab deletes the memo and to split a pane to
+  keep working, while it is the last pane of its tab, whatever the delivery setting, and clears once
+  another pane opens in the tab
 
 When that last pane is the plain shell a memo pane leaves after a restart, it
 stays open and becomes one of your panes. Show, toggle and edit open a new memo pane beside it, hide does
