@@ -284,7 +284,6 @@ type Notification struct {
 	Sound    string `json:"sound,omitempty"`
 }
 
-// ShowNotification reports whether Herdr showed the notification, and why not when it did not.
 func (c Client) ShowNotification(n Notification) (shown bool, reason string, err error) {
 	var r struct {
 		Shown  bool   `json:"shown"`

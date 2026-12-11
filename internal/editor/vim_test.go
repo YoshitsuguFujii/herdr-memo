@@ -555,7 +555,6 @@ func lit(v *Vim, b *Buffer) []string {
 	return out
 }
 
-// litAnywhere is whether the search lights any cluster of the text.
 func litAnywhere(v *Vim, b *Buffer) bool {
 	for _, row := range lit(v, b) {
 		if strings.Contains(row, "H") {
@@ -567,15 +566,14 @@ func litAnywhere(v *Vim, b *Buffer) bool {
 
 func TestTheSearchLightsEveryMatchOfItInTheText(t *testing.T) {
 	cases := map[string]struct {
-		text, keys string
-		// paste is text pasted after the keys, for a search filled in from the clipboard.
-		paste string
-		want  []string
+		text, keys      string
+		pastedAfterKeys string
+		want            []string
 	}{
 		"as the search is typed":                      {text: "ab\ncab", keys: "/ab", want: []string{"HH", ".HH"}},
 		"after Enter":                                 {text: "ab\ncab", keys: "/ab\r", want: []string{"HH", ".HH"}},
 		"a search of nothing lights nothing":          {text: "ab", keys: "/", want: []string{".."}},
-		"a pasted search is lit":                      {text: "ab\ncab", keys: "/", paste: "ab", want: []string{"HH", ".HH"}},
+		"a pasted search is lit":                      {text: "ab\ncab", keys: "/", pastedAfterKeys: "ab", want: []string{"HH", ".HH"}},
 		"n keeps the matches lit":                     {text: "ab\ncab", keys: "/ab\rn", want: []string{"HH", ".HH"}},
 		"N keeps the matches lit":                     {text: "ab\ncab", keys: "/ab\rN", want: []string{"HH", ".HH"}},
 		"* lights only whole words":                   {text: "ab abc", keys: "*", want: []string{"HH...."}},
@@ -586,8 +584,8 @@ func TestTheSearchLightsEveryMatchOfItInTheText(t *testing.T) {
 	for name, c := range cases {
 		b, v := NewBuffer(c.text), NewVim()
 		vimKeys(v, b, c.keys)
-		if c.paste != "" {
-			v.Paste(b, c.paste)
+		if c.pastedAfterKeys != "" {
+			v.Paste(b, c.pastedAfterKeys)
 		}
 		if got := lit(v, b); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q after %q is lit %q, want %q", name, c.text, c.keys, got, c.want)

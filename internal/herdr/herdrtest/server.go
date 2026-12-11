@@ -164,7 +164,6 @@ func (s *Server) Popups() []herdr.PaneOpen {
 	return append([]herdr.PaneOpen(nil), s.popups...)
 }
 
-// Notifications are the notifications Herdr was asked to show.
 func (s *Server) Notifications() []herdr.Notification {
 	s.mu.Lock()
 	defer s.mu.Unlock()
