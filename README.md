@@ -18,7 +18,7 @@ herdr-memo is an unofficial plugin made by an individual, not affiliated with th
 - Saves as you type, and comes back after Herdr restarts
 - Remembers the width you resize it to, per tab
 - Popup view too, switched to automatically when the screen is too narrow
-- Optional vim keys
+- Built-in vim keys (optional). No Vim or Neovim needed
 - `append` adds lines from the command line, for example from an agent hook
 - No background process: it starts only when needed
 
