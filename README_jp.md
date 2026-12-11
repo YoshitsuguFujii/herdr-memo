@@ -146,7 +146,6 @@ description = "memo popup"
 
 ![メモだけ残ったタブを :q! で閉じる](docs/images/close.gif)
 
-
 ## コマンドライン
 
 実行ファイルは、プラグインのフォルダにある `bin/herdr-memo` です。Herdr のペインの中で実行すると、そのペインのタブを対象にします。別のタブを対象にするときは `--tab <tab_id>` を付けます。

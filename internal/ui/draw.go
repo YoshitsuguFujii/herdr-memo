@@ -65,7 +65,7 @@ func (s *Screen) draw() {
 		}
 	}
 	s.closeButton = span{}
-	if s.aloneInTab() && !prompting {
+	if s.showsAloneHint() && !prompting {
 		s.closeButton = s.drawCloseButton(w, rows, cursorRow, cursorX)
 	}
 	// The terminal's own cursor, not a drawn one: the IME shows its composition window at it.
@@ -82,7 +82,7 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// The text and the cursor at the right end of the top row come first; the tab still closes as other tabs do.
+// Without the button, the tab still closes as other tabs do.
 // Room is kept for the longer label, so the first click does not take the button away.
 func (s *Screen) drawCloseButton(w int, rows []editor.Row, cursorRow, cursorX int) span {
 	const asking = " Click again to close "
@@ -188,7 +188,7 @@ func (s *Screen) selection() (editor.Selection, bool) {
 func (s *Screen) status() string {
 	err := s.saver.Failed()
 	switch {
-	case s.aloneInTab():
+	case s.showsAloneHint():
 		return "Closing this tab deletes the memo. Split a pane to keep working."
 	case err == nil:
 		return s.notice
@@ -198,9 +198,8 @@ func (s *Screen) status() string {
 	return s.notice + ". Not saved: " + err.Error()
 }
 
-// aloneInTab is whether the memo is the only pane of a docked tab with nothing else to say: the bottom row
-// then has the hint, and the top row the close button.
-func (s *Screen) aloneInTab() bool {
+// showsAloneHint is whether the memo is the only pane of a docked tab and nothing else is to be told.
+func (s *Screen) showsAloneHint() bool {
 	return s.alone && s.Placement == Docked && s.notice == "" && s.saver.Failed() == nil
 }
 

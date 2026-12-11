@@ -13,7 +13,6 @@ import (
 	"herdr-memo/internal/herdr/herdrtest"
 )
 
-// aloneScreen is a memo pane left as the only pane of its tab.
 func aloneScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Server) {
 	t.Helper()
 	s, sim, srv := dockedScreen(t)
@@ -32,7 +31,6 @@ func clickCloseTwice(s *Screen, sim tcell.SimulationScreen) {
 	clickCloseButton(s, sim)
 }
 
-// waitPastADoubleClick moves the first click of the close button back by as long as a double click lasts.
 func waitPastADoubleClick(s *Screen) {
 	if !s.closeClicked.IsZero() {
 		s.closeClicked = s.closeClicked.Add(-closeClickedAfter)
@@ -139,9 +137,8 @@ func TestTheCloseButtonIsOnlyThereWhileTheMemoPaneIsTheLastPaneOfItsTab(t *testi
 func TestTheCloseButtonMakesWayForTextOrTheCursorUnderIt(t *testing.T) {
 	s, sim, _ := aloneScreen(t)
 	w, _ := sim.Size()
-	// The room is for the longer label the first click shows.
-	longestLineBesideButton := w - len(" Click again to close ") - 1
-	s.buf.SetText(strings.Repeat("a", longestLineBesideButton) + "\n")
+	longestLineThatLeavesRoomForTheAskingLabel := w - len(" Click again to close ") - 1
+	s.buf.SetText(strings.Repeat("a", longestLineThatLeavesRoomForTheAskingLabel) + "\n")
 	if got := topRow(s, sim); !strings.Contains(got, "Close tab") {
 		t.Fatalf("top row %q, want the button beside a line that leaves room", got)
 	}
@@ -154,7 +151,7 @@ func TestTheCloseButtonMakesWayForTextOrTheCursorUnderIt(t *testing.T) {
 	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
 		t.Errorf("top row %q, want the cursor after the line left alone", got)
 	}
-	s.buf.SetText(strings.Repeat("a", longestLineBesideButton+1) + "\n")
+	s.buf.SetText(strings.Repeat("a", longestLineThatLeavesRoomForTheAskingLabel+1) + "\n")
 	if got := topRow(s, sim); strings.Contains(got, "Close tab") {
 		t.Errorf("top row %q, want the text left alone", got)
 	}

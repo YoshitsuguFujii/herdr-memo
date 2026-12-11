@@ -15,9 +15,8 @@ type search struct {
 // query is the search being typed after /, or the command line after :, shown on the bottom row until Enter
 // or Esc.
 type query struct {
-	text  []rune
-	count int
-	// commandLine is set for the line after :, which Enter gives to the caller to run.
+	text        []rune
+	count       int
 	commandLine bool
 }
 
