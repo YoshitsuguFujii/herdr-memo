@@ -26,6 +26,9 @@ Details the [README](../README.md) leaves out: what happens in less common cases
   search. A search that finds nothing says so on the bottom row
 - A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
   does not run it. A yank of no text, such as `yy` on an empty line, leaves the clipboard as it was
+- `Ctrl-A` and `Ctrl-X` take a `-` right before the digits as a minus even after other digits, as vim
+  does: on the `09` of `2026-01-09`, `Ctrl-A` makes `2026-01-08`. A number that starts with `0` keeps its
+  width, so `007` becomes `008`, and the cursor goes to the number's last digit
 - `>` and `<` in visual mode keep the selection, as vim's `vnoremap > >gv` does. The ends stay on their
   lines, and move onto the last character of a line that `<` has made shorter
 - `gv` takes up the last selection after every way out of visual mode, coming back into the memo

@@ -10,6 +10,8 @@ const (
 	// The Delete key does as Ctrl+D does.
 	Delete rune = 0x04
 	CtrlR  rune = 0x12
+	CtrlA  rune = 0x01
+	CtrlX  rune = 0x18
 	// CtrlC goes to normal mode as Esc does, but never leaves the memo.
 	CtrlC rune = 0x03
 )

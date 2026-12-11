@@ -474,6 +474,47 @@ func TestWithVimKeysCtrlDInInsertModeDeletes(t *testing.T) {
 	}
 }
 
+func TestWithVimKeysCtrlAAndCtrlXInNormalModeAddToTheNumberAndAreSaved(t *testing.T) {
+	store, k := savedMemo(t, "item 9")
+	s, _ := openVimScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyCtrlA)
+	settle(s)
+	if got := onDisk(t, store, k); got != "item 10" {
+		t.Fatalf("after Ctrl+A memo = %q", got)
+	}
+	press(s, tcell.KeyCtrlX, tcell.KeyCtrlX)
+	settle(s)
+	if got := onDisk(t, store, k); got != "item 8" {
+		t.Fatalf("after Ctrl+X twice memo = %q", got)
+	}
+}
+
+func TestCtrlAGoesToTheLineStartWithoutVimKeysAndInInsertMode(t *testing.T) {
+	cases := map[string]struct {
+		vim  bool
+		keys string
+	}{
+		"without vim keys":         {false, ""},
+		"in insert mode with them": {true, "A"},
+	}
+	for name, c := range cases {
+		store, k := savedMemo(t, "item 9")
+		var s *Screen
+		if c.vim {
+			s, _ = openVimScreen(t, store, k, 40, 10)
+		} else {
+			s, _ = openScreen(t, store, k, 40, 10)
+		}
+		typeInto(s, c.keys)
+		press(s, tcell.KeyEnd, tcell.KeyCtrlA)
+		typeInto(s, "X")
+		settle(s)
+		if got := onDisk(t, store, k); got != "Xitem 9" {
+			t.Errorf("%s: memo = %q, want the X typed at the line start", name, got)
+		}
+	}
+}
+
 func TestWithVimKeysTheSearchIsTypedOnTheBottomRowWithTheCursorThere(t *testing.T) {
 	store, k := savedMemo(t, "abc\nxyz abc")
 	s, sim := openVimScreen(t, store, k, 40, 10)

@@ -311,9 +311,13 @@ func (s *Screen) escape() (left bool) {
 func (s *Screen) typeKey(ev *tcell.EventKey) {
 	k, ok := editorKey(ev)
 	_, prompting := s.prompt()
+	commands := s.Vim != nil && !prompting && s.Vim.Mode() != editor.Insert
+	if commands && ev.Key() == tcell.KeyCtrlA {
+		k, ok = editor.CtrlA, true
+	}
 	switch {
 	case prompting && !ok:
-	case s.Vim != nil && !prompting && s.Vim.Mode() != editor.Insert && (ev.Key() == tcell.KeyCtrlD || ev.Key() == tcell.KeyCtrlU):
+	case commands && (ev.Key() == tcell.KeyCtrlD || ev.Key() == tcell.KeyCtrlU):
 		s.moveCursor(func() { s.halfPage(ev.Key() == tcell.KeyCtrlD) })
 	case ok && s.Vim != nil:
 		w, _ := s.screen.Size()
@@ -351,6 +355,8 @@ func editorKey(ev *tcell.EventKey) (rune, bool) {
 		return editor.Delete, true
 	case tcell.KeyCtrlR:
 		return editor.CtrlR, true
+	case tcell.KeyCtrlX:
+		return editor.CtrlX, true
 	case tcell.KeyCtrlC:
 		return editor.CtrlC, true
 	}

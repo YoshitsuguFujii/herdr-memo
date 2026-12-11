@@ -105,7 +105,8 @@ To remember them: `m` for memo, `i` for insert, `f` for floating.
 - Typing inserts text, and the memo saves a moment later in the background
 - `Enter`, `Backspace`, `Delete` (`Ctrl-D`), arrow keys (`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`),
   `Home` / `End` (`Ctrl-A` / `Ctrl-E`) and `PageUp` / `PageDown` work as usual. `Tab` inserts two spaces.
-  With [vim keys](#vim-keys), `Ctrl-D` scrolls half a screen in normal and visual mode
+  With [vim keys](#vim-keys), `Ctrl-D` scrolls half a screen in normal and visual mode, where `Ctrl-A` is
+  not `Home`
 - In the memo pane, a key set as Herdr's prefix (`Ctrl-B` by default) goes to Herdr, not to the memo. Press
   it twice to send it to the memo
 - Headings are drawn bold in your terminal theme's blue, and checked items (`- [x]`) dim. Everything else
@@ -138,7 +139,7 @@ pane or popup opens.
 | Search | `/`, then the text and `Enter`; `n` `N` for the next and previous, `*` for the word under the cursor |
 | Operators | `d` `c` `y` `>` `<`, followed by a move (`dw` `de` `db` `d$` `dG` `dt)`), by a text object, or by themselves for whole lines (`dd` `cc` `yy` `>>` `<<`) |
 | Text objects | `iw` `aw` `iW` `aW` `i"` `a"` `i'` `a'` `i(` `a(` `i[` `a[` `i{` `a{` |
-| Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~` |
+| Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~`, `Ctrl-A` `Ctrl-X` to add 1 to or take 1 from a number |
 | Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
 | Visual mode | `v` for characters, `V` for lines. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it. `gv` from normal mode selects the last selection again |
 | Command line | `:q` (or `:quit` `:wq` `:x`) leaves the memo as `Esc` in normal mode does. With only the memo left in the tab, `:q!` closes the tab and `:q` only tells you so. `:w` does nothing: the memo is saved as you type |
@@ -146,12 +147,17 @@ pane or popup opens.
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `>>` and `<<` indent by two spaces
 - `>` and `<` in visual mode keep the selection, so another `>` indents one step more
+- `Ctrl-A` and `Ctrl-X` change the number under the cursor, or the first one after it on its line. Only
+  decimal numbers; as in vim, a `-` right before the digits makes the number negative
+- If Herdr's prefix is `Ctrl-A`, `Ctrl-A` in the memo pane goes to Herdr. Press it twice to send it to the
+  memo
 - `/` finds the text as typed, not a pattern, and goes round past either end of the memo
 - The text searched for stays lit wherever it is in the memo: as you type it after `/`, and after `Enter`,
   `n`, `N` or `*`. A change to the text puts the matches out, and `n` lights them again
 - A yank (`y`, `yy`, `Y`, `y` in visual mode) also copies the text to your system clipboard through the
   terminal (OSC 52), which Herdr passes on. Text deleted or changed (`d`, `x`, `c`) is not copied
-- Not supported: `:` commands, named registers, macros and marks
+- Not supported: `:` commands, named registers, macros and marks; `Ctrl-A` and `Ctrl-X` in visual mode,
+  and on hexadecimal, octal or binary numbers
 - `O`, `^` or `[` typed right after `Esc` can be read as the start of a terminal control code, and
   then it and the keys typed after it do not arrive. Leave a moment after `Esc`
 

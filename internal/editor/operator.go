@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"math/big"
 	"slices"
 	"strings"
 	"unicode"
@@ -192,6 +193,45 @@ func (b *Buffer) toggleCase(n int) {
 	}
 	b.toCol(end)
 }
+
+// addToNumber is vim's Ctrl+A on decimal numbers. As in vim, a minus right before the digits makes the number
+// negative even after another number, as in a date, and a number that starts with a zero keeps its width.
+func (b *Buffer) addToNumber(n int) {
+	line := b.lines[b.cur.Line]
+	start := b.cur.Col
+	for start < len(line) && !digit(line[start]) {
+		start++
+	}
+	for start > 0 && start < len(line) && digit(line[start-1]) {
+		start--
+	}
+	end := start
+	for end < len(line) && digit(line[end]) {
+		end++
+	}
+	if start == end {
+		return
+	}
+	digits := lineText(line[start:end])
+	var number big.Int
+	number.SetString(digits, 10)
+	if start > 0 && line[start-1].Text == "-" {
+		start--
+		number.Neg(&number)
+	}
+	number.Add(&number, big.NewInt(int64(n)))
+	text := new(big.Int).Abs(&number).String()
+	if digits[0] == '0' && len(text) < len(digits) {
+		text = strings.Repeat("0", len(digits)-len(text)) + text
+	}
+	if number.Sign() < 0 {
+		text = "-" + text
+	}
+	b.lines[b.cur.Line] = clusters(lineText(line[:start]) + text + lineText(line[end:]))
+	b.toCol(start + len(text) - 1)
+}
+
+func digit(c Cluster) bool { return len(c.Text) == 1 && '0' <= c.Text[0] && c.Text[0] <= '9' }
 
 // join is vim's J. The cursor goes where the last line joined.
 func (b *Buffer) join(n int) {

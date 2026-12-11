@@ -251,6 +251,34 @@ func TestReplaceToggleCaseAndJoin(t *testing.T) {
 	})
 }
 
+func TestCtrlAAndCtrlXAddToTheNumberAtOrAfterTheCursor(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"Ctrl+A adds one to the number under the cursor":          {"x 41 y", "2l\x01", "x 42 y", Cursor{0, 3}},
+		"Ctrl+A takes the whole number from its last digit":       {"x 199", "$\x01", "x 200", Cursor{0, 4}},
+		"Ctrl+A goes on to the first number after the cursor":     {"a 9 b 5", "\x01", "a 10 b 5", Cursor{0, 3}},
+		"Ctrl+X takes one off":                                    {"10", "\x18", "9", Cursor{0, 0}},
+		"a count adds that many":                                  {"7", "5\x01", "12", Cursor{0, 1}},
+		"a count takes that many off":                             {"7", "9\x18", "-2", Cursor{0, 1}},
+		"a minus right before the number makes it negative":       {"x-3", "\x01", "x-2", Cursor{0, 2}},
+		"a minus between numbers is taken as negative, as in vim": {"2026-01-09", "$\x01", "2026-01-08", Cursor{0, 9}},
+		"from the minus it takes the number after it":             {"a -5", "ll\x01", "a -4", Cursor{0, 3}},
+		"Ctrl+X below zero puts a minus in front":                 {"0", "\x18", "-1", Cursor{0, 1}},
+		"Ctrl+A up to zero takes the minus away":                  {"-1", "\x01", "0", Cursor{0, 0}},
+		"leading zeros keep the number as wide":                   {"007", "\x01", "008", Cursor{0, 2}},
+		"a number that grows past its zeros takes their place":    {"099", "\x01", "100", Cursor{0, 2}},
+		"a number of any length":                                  {"99999999999999999999", "\x01", "100000000000000000000", Cursor{0, 20}},
+		"a number before the cursor is left as it is":             {"5 a", "ll\x01", "5 a", Cursor{0, 2}},
+		"a number on another line is left as it is":               {"a\n5", "\x01", "a\n5", Cursor{0, 0}},
+		". adds again":                                       {"1", "\x01.", "3", Cursor{0, 0}},
+		". adds the count again":                             {"1", "2\x01.", "5", Cursor{0, 0}},
+		"a count for . replaces the count":                   {"1", "\x013.", "5", Cursor{0, 0}},
+		". takes off again":                                  {"5", "\x18.", "3", Cursor{0, 0}},
+		"u takes the change back":                            {"x 41", "\x01u", "x 41", Cursor{0, 0}},
+		"Ctrl+A on a line with no number is no change for .": {"5\na", "\x01j\x01k.", "7\na", Cursor{0, 0}},
+		"Ctrl+A in visual mode does nothing":                 {"5", "v\x01\x1b", "5", Cursor{0, 0}},
+	})
+}
+
 func TestShiftingLinesByTwoSpaces(t *testing.T) {
 	checkVim(t, map[string]vimCase{
 		">> indents the line":                        {"a\nb", ">>", "  a\nb", Cursor{0, 2}},
