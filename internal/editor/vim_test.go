@@ -870,7 +870,7 @@ func TestTheColumnMovesDownAimForLastsOnlyWhileTheyFollowEachOther(t *testing.T)
 	})
 }
 
-func TestTheLineTypedAfterAColonIsGivenToTheCallerByEnterWithoutTouchingTheText(t *testing.T) {
+func TestTheLineTypedAfterAColonIsGivenToTheCallerOnlyByEnterAndIsNotSearchedFor(t *testing.T) {
 	b, v := NewBuffer("ab q\n"), NewVim()
 	vimKeys(v, b, ":q")
 	if got := v.Matched(b, 0); slices.Contains(got, true) {

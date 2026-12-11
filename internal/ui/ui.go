@@ -62,15 +62,20 @@ type Screen struct {
 	closeAgain bool
 	// closeButton is the columns of the bottom row the close button was last drawn on.
 	closeButton span
-	// closeClicked is when the close button was clicked once, and zero again after a key or closeClickedFor.
+	// closeClicked is when the close button was clicked once; zero while it waits for a first click.
 	closeClicked time.Time
 }
 
 // span is the columns from and up to, not including, to.
 type span struct{ from, to int }
 
-// closeClickedFor is how long the close button waits for the click that closes the tab.
-const closeClickedFor = 3 * time.Second
+const (
+	// closeClickedFor is how long the close button waits for the click that closes the tab.
+	closeClickedFor = 3 * time.Second
+	// closeClickedAfter is how long the close button ignores clicks after the first, so that a double click
+	// does not close the tab before the button has asked.
+	closeClickedAfter = 500 * time.Millisecond
+)
 
 func (s *Screen) Run() error {
 	if err := s.load(); err != nil {
@@ -442,17 +447,33 @@ func (s *Screen) mouse(ev *tcell.EventMouse) {
 
 // Closing the tab deletes the memo, so the first click only asks for a second one.
 func (s *Screen) clickClose(at time.Time) {
-	if s.closeClicked.IsZero() {
+	since := at.Sub(s.closeClicked)
+	switch {
+	case s.closeClicked.IsZero() || since >= closeClickedFor:
 		s.closeClicked = at
-		return
+	case since >= closeClickedAfter:
+		s.closeClicked = time.Time{}
+		s.closeTab()
 	}
-	s.closeClicked = time.Time{}
-	s.closeTab()
 }
 
+// Closing the tab closes every pane in it, so the panes are read again: one split off since the last
+// resize would close with the tab.
 func (s *Screen) closeTab() {
-	if err := s.Client.CloseTab(s.Key.TabID); err != nil {
+	lay, err := s.Client.Layout(s.PaneID)
+	if err == nil {
+		s.alone = len(lay.Panes) == 1
+	}
+	switch {
+	case err != nil:
 		s.notice = cause(err) + "; could not close the tab"
+	case !s.alone:
+		s.notice = "Another pane is in the tab; not closing it"
+	default:
+		s.saver.Flush()
+		if err := s.Client.CloseTab(s.Key.TabID); err != nil {
+			s.notice = cause(err) + "; could not close the tab"
+		}
 	}
 }
 

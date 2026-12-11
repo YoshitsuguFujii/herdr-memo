@@ -16,6 +16,8 @@ var (
 	label   = tcell.StyleDefault.Bold(true)
 	done    = tcell.StyleDefault.Dim(true)
 	warning = tcell.StyleDefault.Reverse(true)
+	// The palette's red, so the terminal's theme picks the shade, and the button stands apart from the hint.
+	button = tcell.StyleDefault.Bold(true).Background(tcell.ColorMaroon).Foreground(tcell.ColorWhite)
 )
 
 func (s *Screen) draw() {
@@ -23,6 +25,7 @@ func (s *Screen) draw() {
 	w, _ := s.screen.Size()
 	h := s.textHeight()
 	prompt, prompting := s.prompt()
+	statusEnd := 0
 	if s.bottomRow() {
 		if prompting {
 			prompt.x = s.putText(0, h, prompt.text, plain)
@@ -31,12 +34,12 @@ func (s *Screen) draw() {
 			if s.Vim != nil {
 				x = s.putText(x, h, modeLabels[s.Vim.Mode()], label)
 			}
-			s.putText(x, h, s.status(), warning)
+			statusEnd = s.putText(x, h, s.status(), warning)
 		}
 	}
 	s.closeButton = span{}
-	if s.alone && s.Placement == Docked && s.notice == "" && !prompting && s.bottomRow() {
-		s.closeButton = s.drawCloseButton(w, h)
+	if s.hinting() && !prompting && s.bottomRow() {
+		s.closeButton = s.drawCloseButton(statusEnd, w, h)
 	}
 	rows := s.buf.Rows(w)
 	cursorRow, cursorX := s.buf.Screen(w)
@@ -80,21 +83,22 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// drawCloseButton puts the button at the right end of row y, after a blank that parts it from the hint.
-func (s *Screen) drawCloseButton(w, y int) span {
-	text := "[x] Close tab"
+// drawCloseButton puts the button one blank after the hint, or at the row's right end when the hint is too
+// long for both.
+func (s *Screen) drawCloseButton(hintEnd, w, y int) span {
+	text := " [x] Close tab "
 	if !s.closeClicked.IsZero() {
-		text = "[x] Click again to close"
+		text = " Click again to close "
 	}
-	from := w - len(text)
+	from := min(hintEnd+1, w-len(text))
 	if from < 1 {
 		return span{}
 	}
 	s.screen.Put(from-1, y, " ", plain)
-	return span{from: from, to: s.putText(from, y, text, label)}
+	return span{from: from, to: s.putText(from, y, text, button)}
 }
 
-// prompted is the search being typed, and the column after it on the bottom row once drawn.
+// prompted is the search or the command line being typed, and the column after it on the bottom row once drawn.
 type prompted struct {
 	text string
 	x    int
@@ -175,7 +179,7 @@ func (s *Screen) selection() (editor.Selection, bool) {
 func (s *Screen) status() string {
 	err := s.saver.Failed()
 	switch {
-	case err == nil && s.notice == "" && s.alone:
+	case s.hinting():
 		return "Closing this tab deletes the memo. Split a pane to keep working."
 	case err == nil:
 		return s.notice
@@ -183,6 +187,11 @@ func (s *Screen) status() string {
 		return "Not saved: " + err.Error()
 	}
 	return s.notice + ". Not saved: " + err.Error()
+}
+
+// hinting is whether the bottom row has the hint for a tab with only the memo left, and the close button.
+func (s *Screen) hinting() bool {
+	return s.alone && s.Placement == Docked && s.notice == "" && s.saver.Failed() == nil
 }
 
 func scrollTop(top, cursorRow, height int) int {

@@ -35,9 +35,8 @@ type Vim struct {
 	last      edit
 	recording bool
 	// search is the last text searched for, which n and N find again.
-	search search
-	query  *query
-	// commandLine is the line given after :, until the caller takes it.
+	search      search
+	query       *query
 	commandLine string
 	lit         bool
 	// anchor is where the selection of visual mode started; the cursor is its other end.
