@@ -146,9 +146,8 @@ func up(m *motionInput) (Cursor, bool) {
 // column they aim for is counted from the start of a line and stays set.
 func (b *Buffer) linesAway(n int) (Cursor, bool) {
 	target := min(max(b.cur.Line+n, 0), len(b.lines)-1)
-	if b.goalX < 0 {
-		b.goalX, _ = b.cells(b.cur)
-	}
+	x, _ := b.cells(b.cur)
+	b.aim(x, true)
 	if target == b.cur.Line {
 		return b.cur, false
 	}
@@ -161,14 +160,20 @@ func (b *Buffer) linesAway(n int) (Cursor, bool) {
 func (b *Buffer) rowsAway(n, width int) (Cursor, bool) {
 	rows := b.Rows(width)
 	ri, x := b.cursorRow(rows)
-	if b.goalX < 0 {
-		b.goalX = x
-	}
+	b.aim(x, false)
 	target := min(max(ri+n, 0), len(rows)-1)
 	if target == ri {
 		return b.cur, false
 	}
 	return Cursor{Line: rows[target].Line, Col: b.colAt(rows[target], b.goalX)}, true
+}
+
+// aim takes x, the cursor's column, as the one vertical moves aim for, unless one counted the same way, from
+// the start of the line or of the row, is kept.
+func (b *Buffer) aim(x int, byLine bool) {
+	if b.goalX < 0 || b.goalByLine != byLine {
+		b.goalX, b.goalByLine = x, byLine
+	}
 }
 
 func lineEnd(m *motionInput) (Cursor, bool) {

@@ -137,9 +137,7 @@ func (b *Buffer) Down(width int) { b.moveRows(width, 1) }
 func (b *Buffer) moveRows(width, delta int) {
 	rows := b.Rows(width)
 	ri, x := b.cursorRow(rows)
-	if b.goalX < 0 {
-		b.goalX = x
-	}
+	b.aim(x, false)
 	target := ri + delta
 	if target < 0 || target >= len(rows) {
 		return

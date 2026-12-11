@@ -969,6 +969,38 @@ func TestARectangleOverAWrappedLineSelectsTheSameColumnsOfEachLine(t *testing.T)
 	}
 }
 
+func TestMovesByScreenRowsAndByLinesInARectangleEachCountTheColumnTheyAimForTheirOwnWay(t *testing.T) {
+	const width = 10
+	const wrapped = "abcdefghijklmno\nabcdefghijklmno\nabcdefghijklmno"
+	keys := func(keys string) func(v *Vim, b *Buffer) {
+		return func(v *Vim, b *Buffer) {
+			for _, r := range keys {
+				v.Key(b, r, width)
+			}
+		}
+	}
+	escape := func(v *Vim, b *Buffer) { v.Escape(b) }
+	down := func(_ *Vim, b *Buffer) { b.Down(width) }
+	cases := map[string]struct {
+		steps []func(v *Vim, b *Buffer)
+		cur   Cursor
+	}{
+		"kk after a rectangle left with Esc":    {[]func(*Vim, *Buffer){keys("12l\x16j"), escape, keys("kk")}, Cursor{0, 12}},
+		"kk after a rectangle left with Ctrl+C": {[]func(*Vim, *Buffer){keys("12l\x16j\x03kk")}, Cursor{0, 12}},
+		"the down arrow in a rectangle after j": {[]func(*Vim, *Buffer){keys("12l\x16j"), down}, Cursor{2, 2}},
+		"j in a rectangle after the down arrow": {[]func(*Vim, *Buffer){keys("12l\x16"), down, down, keys("j")}, Cursor{2, 12}},
+	}
+	for name, c := range cases {
+		b, v := NewBuffer(wrapped), NewVim()
+		for _, step := range c.steps {
+			step(v, b)
+		}
+		if b.Cursor() != c.cur {
+			t.Errorf("%s: cursor %+v, want %+v", name, b.Cursor(), c.cur)
+		}
+	}
+}
+
 func TestTheColumnMovesDownAimForLastsOnlyWhileTheyFollowEachOther(t *testing.T) {
 	const digits = "0123456789\n0123456789\n0123456789"
 	checkVim(t, map[string]vimCase{

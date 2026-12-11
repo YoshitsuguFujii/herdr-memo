@@ -50,9 +50,11 @@ func Printable(s string) string {
 type Buffer struct {
 	lines [][]Cluster
 	cur   Cursor
-	// goalX is the screen column Up and Down aim for, counted from the start of the row, or of the line for j
-	// and k in a rectangle; -1 until the first vertical move.
-	goalX int
+	// goalX is the screen column Up and Down aim for, -1 until the first vertical move. It is counted from the
+	// start of the line when goalByLine is set, for j and k in a rectangle, and from the start of the row
+	// otherwise.
+	goalX      int
+	goalByLine bool
 }
 
 func NewBuffer(text string) *Buffer {
