@@ -256,6 +256,30 @@ func (s *Screen) editKey(ev *tcell.EventKey) bool {
 		return s.escape()
 	}
 	s.typeKey(ev)
+	return s.runCommandLine()
+}
+
+// runCommandLine runs the line typed after : and reports whether it left the memo. The memo is saved as it
+// is typed, so the commands that write it only quit.
+func (s *Screen) runCommandLine() (left bool) {
+	if s.Vim == nil {
+		return false
+	}
+	switch line := s.Vim.TakeCommandLine(); line {
+	case "", "w":
+	case "q", "quit", "wq", "x", "q!", "quit!", "wq!", "x!":
+		if s.Placement != Docked || !s.alone {
+			return s.finishEditing()
+		}
+		// As vim keeps a buffer with changes open on :q, since closing the tab deletes the memo.
+		if !strings.HasSuffix(line, "!") {
+			s.notice = "Closing this tab deletes the memo. :q! closes it"
+			return false
+		}
+		s.closeTab()
+	default:
+		s.notice = "Not an editor command: " + line
+	}
 	return false
 }
 
@@ -423,6 +447,10 @@ func (s *Screen) clickClose(at time.Time) {
 		return
 	}
 	s.closeClicked = time.Time{}
+	s.closeTab()
+}
+
+func (s *Screen) closeTab() {
 	if err := s.Client.CloseTab(s.Key.TabID); err != nil {
 		s.notice = cause(err) + "; could not close the tab"
 	}

@@ -104,3 +104,45 @@ func TestTheCloseButtonSaysWhyTheTabStayedOpen(t *testing.T) {
 		t.Fatalf("bottom row %q, want the failure", got)
 	}
 }
+
+func TestColonQInVimKeysSaysHowToCloseTheTabAndColonQBangClosesIt(t *testing.T) {
+	s, sim, srv := aloneScreen(t)
+	s.Vim = editor.NewVim()
+	typeInto(s, ":q")
+	press(s, tcell.KeyEnter)
+	if got := lastRow(s, sim); !strings.Contains(got, ":q! closes it") {
+		t.Fatalf("bottom row %q after :q, want how to close the tab", got)
+	}
+	if !memoTabOpen(srv) {
+		t.Fatal(":q closed the tab")
+	}
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if memoTabOpen(srv) {
+		t.Fatalf("panes %+v, want the tab closed by :q!", srv.Panes())
+	}
+}
+
+func TestColonQBesideTheUsersPaneLeavesTheMemoAndClosesNoTab(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	srv.Focus(memoPane)
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if got := srv.Focused(); got != userPane {
+		t.Fatalf("focus on %q, want the user's pane", got)
+	}
+	if !memoTabOpen(srv) {
+		t.Fatal(":q! closed the tab beside the user's pane")
+	}
+}
+
+func TestAColonCommandTheMemoDoesNotKnowIsNamedOnTheBottomRow(t *testing.T) {
+	s, sim, _ := aloneScreen(t)
+	s.Vim = editor.NewVim()
+	typeInto(s, ":set nu")
+	press(s, tcell.KeyEnter)
+	if got := lastRow(s, sim); !strings.Contains(got, "Not an editor command: set nu") {
+		t.Fatalf("bottom row %q", got)
+	}
+}

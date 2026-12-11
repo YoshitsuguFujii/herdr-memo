@@ -1,6 +1,9 @@
 package editor
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // search is text to find, as typed: no pattern. A whole word search, from *, finds it only where no
 // letter of the same kind joins it on either side.
@@ -9,22 +12,38 @@ type search struct {
 	whole bool
 }
 
-// query is the search being typed after /, shown on the bottom row until Enter or Esc.
+// query is the search being typed after /, or the command line after :, shown on the bottom row until Enter
+// or Esc.
 type query struct {
 	text  []rune
 	count int
+	// commandLine is set for the line after :, which Enter gives to the caller to run.
+	commandLine bool
 }
 
 func (v *Vim) Prompt() (string, bool) {
 	if v.query == nil {
 		return "", false
 	}
+	if v.query.commandLine {
+		return ":" + string(v.query.text), true
+	}
 	return "/" + string(v.query.text), true
+}
+
+// TakeCommandLine is the line given with Enter after :, once; "" when there is none. The caller runs it.
+func (v *Vim) TakeCommandLine() string {
+	line := v.commandLine
+	v.commandLine = ""
+	return line
 }
 
 func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 	q := v.query
 	switch {
+	case k == Enter && q.commandLine:
+		v.query = nil
+		v.commandLine = strings.TrimSpace(string(q.text))
 	case k == Enter:
 		v.query = nil
 		if len(q.text) > 0 {
@@ -43,7 +62,7 @@ func (v *Vim) queryKey(b *Buffer, k rune, width int) {
 // litSearch is vim's incsearch and hlsearch.
 func (v *Vim) litSearch() search {
 	switch {
-	case v.query != nil:
+	case v.query != nil && !v.query.commandLine:
 		return search{text: string(v.query.text)}
 	case !v.lit:
 		return search{}

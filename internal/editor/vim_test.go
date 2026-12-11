@@ -869,3 +869,29 @@ func TestTheColumnMovesDownAimForLastsOnlyWhileTheyFollowEachOther(t *testing.T)
 		"a text object selected ends it":        {"0123456789\nab cd\n0123456789", "8ljviw\x1bj", "0123456789\nab cd\n0123456789", Cursor{2, 4}},
 	})
 }
+
+func TestTheLineTypedAfterAColonIsGivenToTheCallerByEnterWithoutTouchingTheText(t *testing.T) {
+	b, v := NewBuffer("ab q\n"), NewVim()
+	vimKeys(v, b, ":q")
+	if got := v.Matched(b, 0); slices.Contains(got, true) {
+		t.Errorf("the command line lit %v as a search", got)
+	}
+	vimKeys(v, b, "!")
+	if got, ok := v.Prompt(); !ok || got != ":q!" {
+		t.Fatalf("prompt %q %v, want :q!", got, ok)
+	}
+	vimKeys(v, b, "\r")
+	if got := v.TakeCommandLine(); got != "q!" {
+		t.Fatalf("command line %q, want q!", got)
+	}
+	if got := v.TakeCommandLine(); got != "" {
+		t.Errorf("command line %q taken twice", got)
+	}
+	if _, ok := v.Prompt(); ok || b.String() != "ab q\n" {
+		t.Errorf("prompt still shown %v, text %q", ok, b.String())
+	}
+	vimKeys(v, b, ":q"+string(esc))
+	if got := v.TakeCommandLine(); got != "" {
+		t.Errorf("command line %q after Esc gave it up", got)
+	}
+}
