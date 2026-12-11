@@ -560,6 +560,30 @@ func TestThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
 	}
 }
 
+// The popup shows the memo whatever the memo pane is doing, so it opens when the memo pane cannot be looked at.
+func TestThePopupOpensWhenHerdrRefusesToTellAboutTheTabsPanes(t *testing.T) {
+	cases := map[string]struct {
+		refused string
+		before  before
+	}{
+		"the recorded memo pane":                  {"pane.get", memoOpen},
+		"the processes of the recorded memo pane": {"pane.process_info", memoOpen},
+		"the panes of the tab":                    {"pane.list", noMemo},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, tc.before)
+			srv.Fail(tc.refused, "internal")
+			if err := ctl.Run(Popup, k, userPane); err != nil {
+				t.Fatal(err)
+			}
+			if got := srv.Popups(); len(got) != 1 {
+				t.Errorf("popups %+v, want one", got)
+			}
+		})
+	}
+}
+
 // Without the tab's full pane list, the memo pane may be the last pane of the tab.
 func TestTheMemoPaneIsNotClosedWhenHerdrAnswersWithoutTheTabsPanes(t *testing.T) {
 	answers := map[string]string{
