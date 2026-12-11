@@ -130,7 +130,7 @@ pane or popup opens.
   normal mode from insert mode or visual mode, and closes a search; `Esc` in normal mode goes back to your
   pane, or closes a popup
 - `Ctrl-C` goes back to normal mode as `Esc` does, but never leaves the memo
-- The bottom row shows `-- INSERT --`, `-- VISUAL --` or `-- VISUAL LINE --`
+- The bottom row shows `-- INSERT --`, `-- VISUAL --`, `-- VISUAL LINE --` or `-- VISUAL BLOCK --`
 
 | Kind | Keys |
 |---|---|
@@ -141,12 +141,15 @@ pane or popup opens.
 | Text objects | `iw` `aw` `iW` `aW` `i"` `a"` `i'` `a'` `i(` `a(` `i[` `a[` `i{` `a{` |
 | Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~`, `Ctrl-A` `Ctrl-X` to add 1 to or take 1 from a number |
 | Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
-| Visual mode | `v` for characters, `V` for lines. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it. `gv` from normal mode selects the last selection again |
+| Visual mode | `v` for characters, `V` for lines, `Ctrl-V` for a rectangle. Moves widen the selection; `d` `x` `y` `c` `>` `<` act on it, and on a rectangle `d` `x` `y` `>` `<`. `gv` from normal mode selects the last selection again |
 | Command line | `:q` (or `:quit` `:wq` `:x`) leaves the memo as `Esc` in normal mode does. With only the memo left in the tab, `:q!` closes the tab and `:q` only tells you so. `:w` does nothing: the memo is saved as you type |
 
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `>>` and `<<` indent by two spaces
 - `>` and `<` in visual mode keep the selection, so another `>` indents one step more
+- A rectangle takes the same screen columns of each line, and a wide character (such as Japanese) that its
+  edge cuts through is taken whole. `>` and `<` on it indent its lines. Its `y` copies its lines joined with
+  line breaks
 - `Ctrl-A` and `Ctrl-X` change the number under the cursor, or the first one after it on its line. Only
   decimal numbers; as in vim, a `-` right before the digits makes the number negative
 - If Herdr's prefix is `Ctrl-A`, `Ctrl-A` in the memo pane goes to Herdr. Press it twice to send it to the
@@ -157,7 +160,8 @@ pane or popup opens.
 - A yank (`y`, `yy`, `Y`, `y` in visual mode) also copies the text to your system clipboard through the
   terminal (OSC 52), which Herdr passes on. Text deleted or changed (`d`, `x`, `c`) is not copied
 - Not supported: `:` commands, named registers, macros and marks; `Ctrl-A` and `Ctrl-X` in visual mode,
-  and on hexadecimal, octal or binary numbers
+  and on hexadecimal, octal or binary numbers; on a rectangle, `c`, and `I` `A` on each of its lines, and
+  putting a yanked rectangle back as a rectangle (`p` puts its lines as text)
 - `O`, `^` or `[` typed right after `Esc` can be read as the start of a terminal control code, and
   then it and the keys typed after it do not arrive. Leave a moment after `Esc`
 

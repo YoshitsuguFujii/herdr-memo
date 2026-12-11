@@ -12,6 +12,7 @@ const (
 	CtrlR  rune = 0x12
 	CtrlA  rune = 0x01
 	CtrlX  rune = 0x18
+	CtrlV  rune = 0x16
 	// CtrlC goes to normal mode as Esc does, but never leaves the memo.
 	CtrlC rune = 0x03
 )

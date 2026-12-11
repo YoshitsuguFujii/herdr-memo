@@ -12,6 +12,7 @@ const (
 	Insert
 	Visual
 	VisualLine
+	VisualBlock
 )
 
 // Vim is the state vim keys keep beside the buffer. Its one register is never read back from the clipboard.
@@ -199,7 +200,7 @@ func (v *Vim) repeat(b *Buffer, c command, width int) {
 		v.last.cmd.count = c.count
 	}
 	if v.last.region != nil {
-		v.operateOnSpan(b, v.last.cmd, b.spanOfSelection(v.last.region.at(b), v.last.cmd.op))
+		v.operateOnSelected(b, v.last.cmd, v.last.region.at(b))
 	} else {
 		v.run(b, v.last.cmd, width)
 	}
@@ -299,7 +300,7 @@ func (v *Vim) Moved(b *Buffer, from Cursor) {
 func (v *Vim) Clicked(b *Buffer) { v.leaveVisual(b) }
 
 func (v *Vim) leaveVisual(b *Buffer) {
-	if v.mode == Visual || v.mode == VisualLine {
+	if v.mode != Normal && v.mode != Insert {
 		v.endVisual(b)
 		v.settle(b)
 	}

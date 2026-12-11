@@ -176,6 +176,10 @@ func TestTheBottomRowShowsVisualMode(t *testing.T) {
 	if got := lastRow(s, sim); got != "-- VISUAL LINE --" {
 		t.Fatalf("visual line mode bottom row = %q", got)
 	}
+	press(s, tcell.KeyCtrlV)
+	if got := lastRow(s, sim); got != "-- VISUAL BLOCK --" {
+		t.Fatalf("visual block mode bottom row = %q", got)
+	}
 }
 
 // reversed is which characters of a row are drawn reversed, as R and ., up to the last reversed one.
@@ -217,6 +221,20 @@ func TestTheSelectionIsDrawnReversed(t *testing.T) {
 	}
 	if s.quitting {
 		t.Fatal("Esc in visual mode closed the popup")
+	}
+}
+
+func TestARectangleIsDrawnReversedWithTheWideCharactersItsEdgeCuts(t *testing.T) {
+	store, k := savedMemo(t, "abcd\n\naメb\nabcd")
+	s, sim := openVimScreen(t, store, k, 40, 10)
+	typeInto(s, "ll")
+	press(s, tcell.KeyCtrlV)
+	typeInto(s, "jjj")
+	s.draw()
+	for y, want := range []string{"..R", "", ".R", "..R"} {
+		if got := reversed(sim, y); got != want {
+			t.Fatalf("row %d reversed %q, want %q", y, got, want)
+		}
 	}
 }
 

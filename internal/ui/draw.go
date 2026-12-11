@@ -145,16 +145,18 @@ func (s *Screen) putText(x, y int, text string, style tcell.Style) int {
 }
 
 var cursorShapes = map[editor.Mode]tcell.CursorStyle{
-	editor.Normal:     tcell.CursorStyleSteadyBlock,
-	editor.Insert:     tcell.CursorStyleSteadyBar,
-	editor.Visual:     tcell.CursorStyleSteadyBlock,
-	editor.VisualLine: tcell.CursorStyleSteadyBlock,
+	editor.Normal:      tcell.CursorStyleSteadyBlock,
+	editor.Insert:      tcell.CursorStyleSteadyBar,
+	editor.Visual:      tcell.CursorStyleSteadyBlock,
+	editor.VisualLine:  tcell.CursorStyleSteadyBlock,
+	editor.VisualBlock: tcell.CursorStyleSteadyBlock,
 }
 
 var modeLabels = map[editor.Mode]string{
-	editor.Insert:     "-- INSERT -- ",
-	editor.Visual:     "-- VISUAL -- ",
-	editor.VisualLine: "-- VISUAL LINE -- ",
+	editor.Insert:      "-- INSERT -- ",
+	editor.Visual:      "-- VISUAL -- ",
+	editor.VisualLine:  "-- VISUAL LINE -- ",
+	editor.VisualBlock: "-- VISUAL BLOCK -- ",
 }
 
 func cellStyle(base tcell.Style, selected, matched bool) tcell.Style {

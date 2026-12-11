@@ -330,6 +330,8 @@ func TestOnlyYanksThatTakeTextGoToTheClipboard(t *testing.T) {
 		"Y":                    {"a\nb", "Y", []string{"a"}},
 		"y in visual mode":     {"abc", "vly", []string{"ab"}},
 		"y in line selection":  {"a\nb", "Vjy", []string{"a\nb"}},
+		"y in block selection": {"abc\ndef", "l\x16jly", []string{"bc\nef"}},
+		"d in block selection": {"abc\ndef", "l\x16jld", nil},
 		"x":                    {"abc", "x", nil},
 		"dd":                   {"a\nb", "dd", nil},
 		"dw":                   {"a b", "dw", nil},
@@ -551,6 +553,31 @@ func TestVisualModeSelectsTextForAnOperator(t *testing.T) {
 	if leave := vimKeys(NewVim(), NewBuffer("abc"), "v\x1b"); leave {
 		t.Fatal("Esc in visual mode left the memo")
 	}
+}
+
+func TestCtrlVSelectsARectangleForAnOperator(t *testing.T) {
+	checkVim(t, map[string]vimCase{
+		"d deletes the rectangle":                                  {"abcd\nefgh\nijkl", "l\x16jld", "ad\neh\nijkl", Cursor{0, 1}},
+		"x deletes the rectangle":                                  {"abcd\nefgh", "l\x16jlx", "ad\neh", Cursor{0, 1}},
+		"the rectangle can go up and left from where it started":   {"abcd\nefgh", "j$\x16khd", "ab\nef", Cursor{0, 1}},
+		"a line shorter than the rectangle loses only what it has": {"abcd\na\nefgh", "ll\x16jjd", "abd\na\nefh", Cursor{0, 2}},
+		"a wide character the edge cuts through is taken whole":    {"abcd\naメb\nabcd", "ll\x16jjd", "abd\nab\nabd", Cursor{0, 2}},
+		"a wide character at a corner widens the rectangle":        {"abc\nメモ", "l\x16jd", "c\nモ", Cursor{0, 0}},
+		"y leaves the text and goes to the top left":               {"abc\ndef", "l\x16jlyx", "ac\ndef", Cursor{0, 1}},
+		"u takes the whole rectangle back at once":                 {"abcd\nefgh", "l\x16jldu", "abcd\nefgh", Cursor{0, 1}},
+		". deletes a rectangle as large again from the cursor":     {"abcd\nefgh\nijkl\nmnop", "\x16jldjj.", "cd\ngh\nkl\nop", Cursor{2, 0}},
+		"> shifts the lines and keeps the rectangle":               {"ab\ncd\nef", "l\x16j>", "  ab\n  cd\nef", Cursor{1, 1}},
+		"< takes blanks off the lines":                             {"  ab\n  cd", "\x16j<", "ab\ncd", Cursor{1, 0}},
+		"c does nothing to a rectangle":                            {"abc\ndef", "\x16jcX\x1b", "abc\ndef", Cursor{1, 0}},
+		"Ctrl+V again leaves it":                                   {"abc", "l\x16\x16x", "ac", Cursor{0, 1}},
+		"Esc leaves it":                                            {"abc", "l\x16\x1bx", "ac", Cursor{0, 1}},
+		"Ctrl+C leaves it":                                         {"abc", "l\x16\x03x", "ac", Cursor{0, 1}},
+		"v after Ctrl+V selects characters":                        {"abc\ndef", "l\x16jvd", "af", Cursor{0, 1}},
+		"V after Ctrl+V selects lines":                             {"abc\ndef\nghi", "\x16jVd", "ghi", Cursor{0, 0}},
+		"Ctrl+V after v selects a rectangle":                       {"abc\ndef", "lvjl\x16d", "a\nd", Cursor{0, 0}},
+		"Ctrl+V after V selects a rectangle":                       {"abc\ndef", "Vl\x16jd", "c\nf", Cursor{0, 0}},
+		"gv selects the rectangle again":                           {"abcd\nefgh", "l\x16jl\x1bgvd", "ad\neh", Cursor{0, 1}},
+	})
 }
 
 func TestAShiftStaysInVisualModeOnTheSameSelection(t *testing.T) {

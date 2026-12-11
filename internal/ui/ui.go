@@ -357,6 +357,8 @@ func editorKey(ev *tcell.EventKey) (rune, bool) {
 		return editor.CtrlR, true
 	case tcell.KeyCtrlX:
 		return editor.CtrlX, true
+	case tcell.KeyCtrlV:
+		return editor.CtrlV, true
 	case tcell.KeyCtrlC:
 		return editor.CtrlC, true
 	}

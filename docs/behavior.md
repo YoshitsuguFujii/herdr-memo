@@ -31,6 +31,9 @@ Details the [README](../README.md) leaves out: what happens in less common cases
   width, so `007` becomes `008`, and the cursor goes to the number's last digit
 - `>` and `<` in visual mode keep the selection, as vim's `vnoremap > >gv` does. The ends stay on their
   lines, and move onto the last character of a line that `<` has made shorter
+- A rectangle's screen columns run from the leftmost to the rightmost cell of the characters at its two
+  corners. `.` after a change on a rectangle takes a rectangle as many lines tall and as many columns wide
+  from the cursor. `u` that takes back a change on a rectangle puts the cursor at its top left
 - `gv` takes up the last selection after every way out of visual mode, coming back into the memo
   included. An end left outside text that has changed since moves onto the last line, or onto the last
   character of its line

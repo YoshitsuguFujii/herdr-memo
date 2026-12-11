@@ -50,6 +50,7 @@ var actions = map[string]func(v *Vim, b *Buffer, c command){
 	":":           func(v *Vim, _ *Buffer, _ command) { v.query = &query{commandLine: true} },
 	"v":           func(v *Vim, b *Buffer, _ command) { v.toggleVisual(b, Visual) },
 	"V":           func(v *Vim, b *Buffer, _ command) { v.toggleVisual(b, VisualLine) },
+	string(CtrlV): func(v *Vim, b *Buffer, _ command) { v.toggleVisual(b, VisualBlock) },
 	"gv":          func(v *Vim, b *Buffer, _ command) { v.reselect(b) },
 }
 
