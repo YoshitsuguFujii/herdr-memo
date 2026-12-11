@@ -312,8 +312,8 @@ func TestTheUserIsToldWhenAPaneClosingLeavesOnlyTheMemoPaneInTheirTab(t *testing
 	if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
-		t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+	if got := srv.Notifications(); len(got) != 1 || got[0] != wantOnlyMemoLeft {
+		t.Errorf("notifications %+v, want only %+v", got, wantOnlyMemoLeft)
 	}
 }
 
@@ -322,8 +322,8 @@ func TestTheUserIsToldWhenAShellExitingInTheirTabLeavesOnlyTheMemoPane(t *testin
 	if err := c.HandleEvent("default", "pane.exited", paneGoneEvent("pane.exited"), runningMemo.Tab); err != nil {
 		t.Fatal(err)
 	}
-	if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
-		t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+	if got := srv.Notifications(); len(got) != 1 || got[0] != wantOnlyMemoLeft {
+		t.Errorf("notifications %+v, want only %+v", got, wantOnlyMemoLeft)
 	}
 }
 

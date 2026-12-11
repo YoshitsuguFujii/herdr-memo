@@ -330,6 +330,12 @@ func tabOfOnly(t *testing.T, b before) (*herdrtest.Server, Controller, memo.Key)
 	return srv, c, k
 }
 
+var wantOnlyMemoLeft = herdr.Notification{
+	Title: "Only the memo is left in this tab",
+	Body:  "Split a pane to keep working here, or close the tab. Closing the tab deletes the memo too.",
+	Sound: "none",
+}
+
 // Herdr closes a tab with its last pane, and the closed tab takes its memo with it.
 func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 	cases := []struct {
@@ -352,8 +358,8 @@ func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 			if got := ctl.Store.LoadState(k); got != (memo.TabState{PaneID: oldMemo, ReturnPane: userPane}) {
 				t.Errorf("state %+v changed", got)
 			}
-			if got := srv.Notifications(); len(got) != 1 || got[0] != onlyMemoLeft {
-				t.Errorf("notifications %+v, want only %+v", got, onlyMemoLeft)
+			if got := srv.Notifications(); len(got) != 1 || got[0] != wantOnlyMemoLeft {
+				t.Errorf("notifications %+v, want only %+v", got, wantOnlyMemoLeft)
 			} else if got[0].Position != "" {
 				t.Errorf("notification sent at %q, want no position so Herdr puts it where the user set", got[0].Position)
 			}
