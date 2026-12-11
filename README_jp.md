@@ -41,10 +41,16 @@ herdr plugin link .
 
 `prefix` は Herdr の prefix キーで、既定は `Ctrl-B` です。
 
-`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。`config.toml` がすでにあれば、書く前にバックアップを取ります。すでに使われているキーは書かず、どれを飛ばしたかを表示します。
+`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。`config.toml` がすでにあれば、書く前にバックアップを取ります。すでに使われているキーは書きません。
 
 ```sh
-"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo" init
+herdr plugin action invoke init --plugin herdr-memo
+```
+
+`init` はプラグインのアクションとして動くので、結果はプラグインのログに残ります。書き足したキー、飛ばしたキー、バックアップの場所は、次のコマンドで見られます。
+
+```sh
+herdr plugin log list --plugin herdr-memo | jq -r '[.result.logs[] | select(.action_id == "init")] | last | .stdout + .stderr'
 ```
 
 あとからキーを変えるときは、`~/.config/herdr/config.toml` を直接直します。`init` が書き足す設定は次のとおりです。

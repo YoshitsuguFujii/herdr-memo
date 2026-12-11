@@ -36,6 +36,11 @@ on = "pane.exited"
 command = ["bin/herdr-memo", "hook", "pane.exited"]
 
 [[actions]]
+id = "init"
+title = "Add herdr-memo keys to config.toml"
+command = ["bin/herdr-memo", "init"]
+
+[[actions]]
 id = "toggle"
 title = "Toggle memo"
 command = ["bin/herdr-memo", "toggle"]

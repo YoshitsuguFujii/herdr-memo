@@ -44,10 +44,17 @@ herdr plugin link .
 `prefix` is Herdr's prefix key, `Ctrl-B` by default.
 
 Run `init` once. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's `config.toml`, backs an existing
-file up first, and reloads Herdr's config. A key already in use is skipped, and `init` says which:
+file up first, and reloads Herdr's config. A key already in use is skipped:
 
 ```sh
-"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo" init
+herdr plugin action invoke init --plugin herdr-memo
+```
+
+`init` runs as a plugin action, so what it did goes to the plugin's log: which keys it added and
+skipped, and where the backup is. To read it:
+
+```sh
+herdr plugin log list --plugin herdr-memo | jq -r '[.result.logs[] | select(.action_id == "init")] | last | .stdout + .stderr'
 ```
 
 To change a key later, edit `~/.config/herdr/config.toml`. The bindings `init` adds look like this:
