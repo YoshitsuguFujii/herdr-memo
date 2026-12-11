@@ -30,7 +30,7 @@ func (a *app) addKeyBindings() error {
 	path := a.env.ConfigPath
 	bound, err := keys.ReadBound(path)
 	if err != nil {
-		return fmt.Errorf("cannot read %s: %w; fix it, then run init again", path, err)
+		return fmt.Errorf("cannot read %s: %w; fix it, then run herdr plugin action invoke init --plugin herdr-memo again", path, err)
 	}
 	block, added, skipped := bindingsToAdd(bound)
 	var backup string

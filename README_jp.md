@@ -41,17 +41,19 @@ herdr plugin link .
 
 `prefix` は Herdr の prefix キーで、既定は `Ctrl-B` です。
 
-`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。`config.toml` がすでにあれば、書く前にバックアップを取ります。すでに使われているキーは書きません。
+Herdr を起動した状態で、`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。`config.toml` がすでにあれば、書く前にバックアップを取ります。すでに使われているキーは書きません。
 
 ```sh
 herdr plugin action invoke init --plugin herdr-memo
 ```
 
-`init` はプラグインのアクションとして動くので、結果はプラグインのログに残ります。書き足したキー、飛ばしたキー、バックアップの場所は、次のコマンドで見られます。
+`init` はプラグインのアクションとして動きます。コマンドはすぐに戻り、`init` の結果は、Herdr がメモリに持つプラグインのログに残ります。次のコマンドで見られます。
 
 ```sh
-herdr plugin log list --plugin herdr-memo | jq -r '[.result.logs[] | select(.action_id == "init")] | last | .stdout + .stderr'
+herdr plugin log list --plugin herdr-memo --limit 200 | jq -r '[.result.logs[] | select(.action_id == "init")] | last | .status, (.error, .stdout, .stderr | values)'
 ```
+
+1 行目は状態です。`running` なら `init` はまだ終わっていないので、もう一度読みます。`succeeded` のあとには、書き足したキー、飛ばしたキー、バックアップの場所が続きます。`failed` のあとには理由が続きます。`null` は、ログに `init` の記録が無いことを表します。
 
 あとからキーを変えるときは、`~/.config/herdr/config.toml` を直接直します。`init` が書き足す設定は次のとおりです。
 

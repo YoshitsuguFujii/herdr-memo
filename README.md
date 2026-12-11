@@ -43,19 +43,24 @@ herdr plugin link .
 
 `prefix` is Herdr's prefix key, `Ctrl-B` by default.
 
-Run `init` once. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's `config.toml`, backs an existing
-file up first, and reloads Herdr's config. A key already in use is skipped:
+Run `init` once, with Herdr running. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's
+`config.toml`, backs an existing file up first, and reloads Herdr's config. A key already in use is
+skipped.
 
 ```sh
 herdr plugin action invoke init --plugin herdr-memo
 ```
 
-`init` runs as a plugin action, so what it did goes to the plugin's log: which keys it added and
-skipped, and where the backup is. To read it:
+`init` runs as a plugin action: the command returns at once, and what `init` did goes to the plugin's
+log, which Herdr keeps in memory. To read it:
 
 ```sh
-herdr plugin log list --plugin herdr-memo | jq -r '[.result.logs[] | select(.action_id == "init")] | last | .stdout + .stderr'
+herdr plugin log list --plugin herdr-memo --limit 200 | jq -r '[.result.logs[] | select(.action_id == "init")] | last | .status, (.error, .stdout, .stderr | values)'
 ```
+
+The first line is the status. `running` means `init` has not finished yet; read again. `succeeded` is
+followed by the keys it added and skipped and where the backup is; `failed` by the reason. `null` means
+the log has no run of `init`.
 
 To change a key later, edit `~/.config/herdr/config.toml`. The bindings `init` adds look like this:
 
