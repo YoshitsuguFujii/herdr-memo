@@ -265,11 +265,11 @@ func (v *Vim) Paste(b *Buffer, text string) {
 	v.lightOutIfChanged(b, was)
 }
 
-// Replaced puts in text that comes from outside and drops the steps u could take back: taking them back
+// ReplaceFromOutside puts in text that comes from outside and drops the steps u could take back: taking them back
 // would throw away the change made elsewhere. An insert under way goes on as one without a count, so neither
 // its end nor . types into that text what was typed before. Visual mode is left before the text changes, so gv
 // takes up the selection that was made.
-func (v *Vim) Replaced(b *Buffer, text string) {
+func (v *Vim) ReplaceFromOutside(b *Buffer, text string) {
 	v.pending = ""
 	v.lit = false
 	v.history, v.future = nil, nil

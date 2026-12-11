@@ -463,7 +463,7 @@ func (s *Screen) sync() {
 		return
 	}
 	if s.Vim != nil {
-		s.Vim.Replaced(s.buf, *u.to)
+		s.Vim.ReplaceFromOutside(s.buf, *u.to)
 		return
 	}
 	s.buf.SetText(*u.to)
