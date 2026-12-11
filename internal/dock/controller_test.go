@@ -520,8 +520,13 @@ func TestALeftoverShellRunningAProgramTheUserStartedStaysAndTheCommandActsAsIfTh
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.ContainsFunc(srv.Panes(), func(p herdrtest.Pane) bool { return p.ID == oldMemo }) {
+			panes := srv.Panes()
+			i := slices.IndexFunc(panes, func(p herdrtest.Pane) bool { return p.ID == oldMemo })
+			if i < 0 {
 				t.Fatalf("the shell running vim was closed")
+			}
+			if panes[i].Label == PaneTitle || ctl.Store.LoadState(k).PaneID == oldMemo {
+				t.Errorf("the shell running vim is still taken for the memo: label %q, state names %q", panes[i].Label, ctl.Store.LoadState(k).PaneID)
 			}
 			if got := observe(t, srv, ctl, k); got != c.want {
 				t.Errorf("got %+v, want %+v", got, c.want)
