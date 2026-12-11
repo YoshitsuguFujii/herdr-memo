@@ -35,10 +35,13 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 		return fmt.Errorf("%s: unreadable event: %w", name, err)
 	}
 	var id string
-	var byTab, created, paneGone bool
+	var byTab, created bool
 	switch name {
 	case "pane.closed", "pane.exited":
-		id, paneGone = ev.Data.WorkspaceID, true
+		if ev.Data.WorkspaceID == "" {
+			return fmt.Errorf("%s: event without an id", name)
+		}
+		return c.tellIfOnlyMemoLeft(ev.Data.WorkspaceID)
 	case "tab.closed":
 		id, byTab = ev.Data.TabID, true
 	case "workspace.closed":
@@ -52,9 +55,6 @@ func (c Controller) HandleEvent(instance, name, eventJSON string) error {
 	}
 	if id == "" {
 		return fmt.Errorf("%s: event without an id", name)
-	}
-	if paneGone {
-		return c.tellIfOnlyMemoLeft(id)
 	}
 	match := func(k memo.Key) bool { return byTab && k.TabID == id || !byTab && k.WorkspaceID == id }
 	// Inside the lock commands run in, so a command's last state write cannot bring back what this deletes.
@@ -94,7 +94,7 @@ func (c Controller) tellIfOnlyMemoLeft(workspaceID string) error {
 	if err != nil {
 		return err
 	}
-	if Classify(true, only.TabID, only.TabID, only.Label, foreground) == Open {
+	if slices.ContainsFunc(foreground, runsMemo) {
 		c.tellOnlyMemoLeft()
 	}
 	return nil
