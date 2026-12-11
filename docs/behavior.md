@@ -82,7 +82,8 @@ log (`herdr plugin log`).
   notification says to split a pane to keep working in the tab, or to close the tab, which deletes the
   memo too
 - Whether and where the notification appears follows Herdr's `[ui.toast] delivery` setting, which is
-  off by default. When Herdr answers that it did not show it, the reason goes to the plugin's log
+  off by default. Herdr's in-app toast shows in the corner set by `[ui.toast.herdr] position`. When
+  Herdr answers that it did not show it, the reason goes to the plugin's log
 - The memo pane's bottom row says the same while it is the last pane of its tab, whatever the delivery
   setting, and clears once another pane opens in the tab
 

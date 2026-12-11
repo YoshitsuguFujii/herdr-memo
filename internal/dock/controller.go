@@ -260,10 +260,9 @@ const (
 )
 
 var onlyMemoLeft = herdr.Notification{
-	Title:    "Only the memo is left in this tab",
-	Body:     "Split a pane to keep working here, or close the tab. Closing the tab deletes the memo too.",
-	Position: "bottom-right",
-	Sound:    "none",
+	Title: "Only the memo is left in this tab",
+	Body:  "Split a pane to keep working here, or close the tab. Closing the tab deletes the memo too.",
+	Sound: "none",
 }
 
 // A notification Herdr did not show is not an error.

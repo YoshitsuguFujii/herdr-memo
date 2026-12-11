@@ -151,7 +151,7 @@ pane or popup opens.
 When your other panes close and only the memo pane is left in the tab, hiding it does nothing: Herdr
 would close the tab, and the memo with it. The memo pane's bottom row says so, and Herdr notifies you of
 the same: split a pane to keep working in the tab, or close the tab, which deletes the memo too. Whether
-and where the notification appears follows Herdr's `[ui.toast] delivery` setting, which is off by
+and where the notification appears follows Herdr's `[ui.toast]` settings, and `delivery` is off by
 default; the bottom row shows either way. See [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
 
 ## Command line
