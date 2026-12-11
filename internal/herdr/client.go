@@ -179,27 +179,43 @@ func (c Client) SetSplitRatio(paneID string, path []bool, ratio float64) error {
 	return c.call("layout.set_split_ratio", map[string]any{"pane_id": paneID, "path": path, "ratio": ratio}, nil)
 }
 
+// Foreground is what has a pane's terminal.
+type Foreground struct {
+	// Argvs are the foreground processes' argv; a process without its argv comes back with an empty one.
+	Argvs [][]string
+	// Own is set when the pane's own process has the terminal: its shell, or a plugin pane's command,
+	// rather than a program started from the shell.
+	Own bool
+}
+
 // Passed on, an answer that names no process would make a caller close a pane whose processes it does
-// not recognize. A process without its argv comes back with an empty one.
-func (c Client) ForegroundArgv(paneID string) ([][]string, error) {
+// not recognize, and one without the process group would make a program the user started look like
+// the shell.
+func (c Client) Foreground(paneID string) (Foreground, error) {
 	var r struct {
 		ProcessInfo struct {
+			ShellPID   int `json:"shell_pid"`
+			Group      int `json:"foreground_process_group_id"`
 			Foreground []struct {
 				Argv []string `json:"argv"`
 			} `json:"foreground_processes"`
 		} `json:"process_info"`
 	}
 	if err := c.call("pane.process_info", map[string]string{"pane_id": paneID}, &r); err != nil {
-		return nil, err
+		return Foreground{}, err
 	}
-	if len(r.ProcessInfo.Foreground) == 0 {
-		return nil, errors.New("pane.process_info answered no foreground process")
+	info := r.ProcessInfo
+	if len(info.Foreground) == 0 {
+		return Foreground{}, errors.New("pane.process_info answered no foreground process")
 	}
-	argvs := make([][]string, len(r.ProcessInfo.Foreground))
-	for i, p := range r.ProcessInfo.Foreground {
-		argvs[i] = p.Argv
+	if info.ShellPID == 0 || info.Group == 0 {
+		return Foreground{}, errors.New("pane.process_info answered without the pane's process or the foreground process group")
 	}
-	return argvs, nil
+	fg := Foreground{Argvs: make([][]string, len(info.Foreground)), Own: info.Group == info.ShellPID}
+	for i, p := range info.Foreground {
+		fg.Argvs[i] = p.Argv
+	}
+	return fg, nil
 }
 
 type PaneOpen struct {

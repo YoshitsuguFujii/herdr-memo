@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -228,9 +229,14 @@ func TestTheMemoPaneStaysOpenWhenHerdrDoesNotSayWhatRunsInIt(t *testing.T) {
 		"no foreground list":    `{"process_info":{"pane_id":"w1:p2"}}`,
 		"null foreground list":  `{"process_info":{"pane_id":"w1:p2","foreground_processes":null}}`,
 		"empty foreground list": `{"process_info":{"pane_id":"w1:p2","foreground_processes":[]}}`,
-		"process without argv":  `{"process_info":{"pane_id":"w1:p2","foreground_processes":[{"pid":1,"name":"herdr-memo","argv":null}]}}`,
-		"shell and a process without argv": `{"process_info":{"pane_id":"w1:p2","foreground_processes":[` +
-			`{"pid":1,"name":"bash","argv":["/bin/bash"]},{"pid":2,"name":"herdr-memo"}]}}`,
+		"process without argv": `{"process_info":{"pane_id":"w1:p2","shell_pid":1,"foreground_process_group_id":1,` +
+			`"foreground_processes":[{"pid":1,"name":"herdr-memo","argv":null}]}}`,
+		"shell and a process without argv": `{"process_info":{"pane_id":"w1:p2","shell_pid":1,"foreground_process_group_id":1,` +
+			`"foreground_processes":[{"pid":1,"name":"bash","argv":["/bin/bash"]},{"pid":2,"name":"herdr-memo"}]}}`,
+		"no pane's process": `{"process_info":{"pane_id":"w1:p2","foreground_process_group_id":1,` +
+			`"foreground_processes":[{"pid":1,"name":"bash","argv":["/bin/bash"]}]}}`,
+		"no foreground process group": `{"process_info":{"pane_id":"w1:p2","shell_pid":1,` +
+			`"foreground_processes":[{"pid":1,"name":"bash","argv":["/bin/bash"]}]}}`,
 	}
 	run := map[string]func(Controller, memo.Key) error{
 		"toggle":  func(c Controller, k memo.Key) error { return c.Run(Toggle, k, userPane) },
@@ -257,7 +263,7 @@ func TestTheMemoPaneStaysOpenWhenHerdrDoesNotSayWhatRunsInIt(t *testing.T) {
 
 func TestTheMemoPaneClosesWhenTheMemoRunsBesideAProcessWithoutArgv(t *testing.T) {
 	srv, ctl, k := tabWith(t, 120, memoOpen)
-	srv.Answer("pane.process_info", `{"process_info":{"pane_id":"w1:p2","foreground_processes":[`+
+	srv.Answer("pane.process_info", `{"process_info":{"pane_id":"w1:p2","shell_pid":2,"foreground_process_group_id":2,"foreground_processes":[`+
 		`{"pid":1,"name":"helper"},{"pid":2,"name":"herdr-memo","argv":["/plugins/herdr-memo/bin/herdr-memo","ui","dock"]}]}}`)
 	if err := ctl.Run(Toggle, k, userPane); err != nil {
 		t.Fatal(err)
@@ -485,6 +491,56 @@ func TestAShellKeptAsTheLastPaneOfTheTabDoesNotStopLaterCommandsWhenAProgramWith
 	}
 	if got := observe(t, srv, ctl, k); got.memoPanes != 1 {
 		t.Errorf("got %+v, want the memo shown", got)
+	}
+}
+
+// A shell a memo pane left after a restart is a shell the user can work in until a command replaces it. A
+// program the user started there is not the memo's to close: the shell stays as one of the user's panes.
+func TestALeftoverShellRunningAProgramTheUserStartedStaysAndTheCommandActsAsIfTheMemoWereClosed(t *testing.T) {
+	cases := []struct {
+		cmd  Command
+		want after
+	}{
+		{Toggle, after{memoPanes: 1}},
+		{Show, after{memoPanes: 1}},
+		{Hide, after{}},
+		{Edit, after{memoPanes: 1, inMemo: true, returnsToUser: true}},
+		{Restore, after{memoPanes: 1}},
+	}
+	for _, c := range cases {
+		t.Run(string(c.cmd), func(t *testing.T) {
+			srv, ctl, k := tabWith(t, 120, leftoverShell)
+			srv.RunInFront(oldMemo, [][]string{{"vim", "notes.md"}})
+			var err error
+			if c.cmd == Restore {
+				err = ctl.Startup("default")
+			} else {
+				err = ctl.Run(c.cmd, k, userPane)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.ContainsFunc(srv.Panes(), func(p herdrtest.Pane) bool { return p.ID == oldMemo }) {
+				t.Fatalf("the shell running vim was closed")
+			}
+			if got := observe(t, srv, ctl, k); got != c.want {
+				t.Errorf("got %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// A labelled shell the state does not name, such as one left after a restart by a memo pane whose open got
+// no answer, may run a program whose argv Herdr does not give. The program is not the memo.
+func TestALabelledShellRunningAProgramWithoutArgvDoesNotStopTheMemoFromOpening(t *testing.T) {
+	srv, ctl, k := tabWith(t, 120, noMemo)
+	srv.AddPane(herdrtest.Pane{ID: "w1:p5", Tab: tab, Label: PaneTitle, Argv: [][]string{{}}, ProgramInFront: true,
+		Rect: herdr.Rect{Y: 20, Width: 120, Height: 20}})
+	if err := ctl.Run(Toggle, k, userPane); err != nil {
+		t.Fatal(err)
+	}
+	if got := ctl.Store.LoadState(k).PaneID; got == "" || got == "w1:p5" {
+		t.Errorf("state names %q, want the memo pane opened", got)
 	}
 }
 

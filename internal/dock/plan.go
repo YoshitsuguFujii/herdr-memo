@@ -3,6 +3,8 @@ package dock
 import (
 	"path/filepath"
 	"slices"
+
+	"herdr-memo/internal/herdr"
 )
 
 type Command string
@@ -25,9 +27,9 @@ const (
 	Leftover
 	// OpenFocused is Open with the command run from the memo pane, which has the keyboard.
 	OpenFocused
-	// KeptLeftover is a Leftover that is the last pane of its tab. Closing it would close the tab, and the
-	// memo with it, so it stays as one of the user's panes: it loses the memo's label and the state no
-	// longer names it.
+	// KeptLeftover is a Leftover that is the last pane of its tab, or that runs a program the user started
+	// in it. Closing it would close the tab, and the memo with it, or the user's program, so it stays as one
+	// of the user's panes: it loses the memo's label and the state no longer names it.
 	KeptLeftover
 )
 
@@ -66,12 +68,15 @@ const binaryName = "herdr-memo"
 
 // A pane id that Herdr gave to another pane after a restart, or that moved to another tab,
 // is not ours and must not be closed.
-func Classify(found bool, paneTab, tab, label string, foreground [][]string) Observed {
+func Classify(found bool, paneTab, tab, label string, foreground herdr.Foreground) Observed {
 	if !found || paneTab != tab || label != PaneTitle {
 		return Closed
 	}
-	if slices.ContainsFunc(foreground, runsMemo) {
+	if slices.ContainsFunc(foreground.Argvs, runsMemo) {
 		return Open
+	}
+	if !foreground.Own {
+		return KeptLeftover
 	}
 	return Leftover
 }

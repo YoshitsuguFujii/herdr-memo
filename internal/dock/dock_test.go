@@ -53,21 +53,23 @@ func TestEditMovesTheKeyboardIntoTheMemo(t *testing.T) {
 }
 
 func TestClassifyTellsTheMemoFromItsLeftoverAndFromOtherPanes(t *testing.T) {
-	memo := [][]string{{"/plugins/herdr-memo/bin/herdr-memo", "ui", "dock"}}
-	shell := [][]string{{"/bin/zsh"}}
+	memo := herdr.Foreground{Argvs: [][]string{{"/plugins/herdr-memo/bin/herdr-memo", "ui", "dock"}}, Own: true}
+	shell := herdr.Foreground{Argvs: [][]string{{"/bin/zsh"}}, Own: true}
 	cases := []struct {
 		name       string
 		found      bool
 		paneTab    string
 		label      string
-		foreground [][]string
+		foreground herdr.Foreground
 		want       Observed
 	}{
 		{"memo running", true, "w1:t1", PaneTitle, memo, Open},
 		{"shell left by a restart", true, "w1:t1", PaneTitle, shell, Leftover},
+		{"program the user started in the shell left by a restart", true, "w1:t1", PaneTitle,
+			herdr.Foreground{Argvs: [][]string{{"vim", "notes.md"}}}, KeptLeftover},
 		{"leftover shell appending the word ui", true, "w1:t1", PaneTitle,
-			[][]string{{"/bin/zsh"}, {"/plugins/herdr-memo/bin/herdr-memo", "append", "ui"}}, Leftover},
-		{"pane is gone", false, "", "", nil, Closed},
+			herdr.Foreground{Argvs: [][]string{{"/bin/zsh"}, {"/plugins/herdr-memo/bin/herdr-memo", "append", "ui"}}, Own: true}, Leftover},
+		{"pane is gone", false, "", "", herdr.Foreground{}, Closed},
 		{"id now belongs to another tab", true, "w1:t2", PaneTitle, memo, Closed},
 		{"id now belongs to another pane", true, "w1:t1", "", shell, Closed},
 	}
