@@ -20,7 +20,8 @@ func ActionID(cmd Command) string { return PluginID + "." + string(cmd) }
 type Controller struct {
 	Client herdr.Client
 	Store  memo.Store
-	// Log is where Herdr keeps the plugin's log.
+	// Log gets problems that do not fail the command. Run by Herdr, they go to its plugin log; run from a
+	// shell, they show in the terminal.
 	Log io.Writer
 }
 
