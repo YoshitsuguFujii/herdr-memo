@@ -153,7 +153,8 @@ pane or popup opens.
 - `Ctrl-A` and `Ctrl-X` change the number under the cursor, or the first one after it on its line. Only
   decimal numbers; as in vim, a `-` right before the digits makes the number negative
 - If Herdr's prefix is `Ctrl-A`, `Ctrl-A` in the memo pane goes to Herdr. Press it twice to send it to the
-  memo
+  memo. In a popup, `Ctrl-A` waits for the next key, and when the two are not a key binding, `Ctrl-A` goes
+  to the memo, where in normal mode it changes a number (`u` takes it back)
 - `/` finds the text as typed, not a pattern, and goes round past either end of the memo
 - The text searched for stays lit wherever it is in the memo: as you type it after `/`, and after `Enter`,
   `n`, `N` or `*`. A change to the text puts the matches out, and `n` lights them again
@@ -161,7 +162,9 @@ pane or popup opens.
   terminal (OSC 52), which Herdr passes on. Text deleted or changed (`d`, `x`, `c`) is not copied
 - Not supported: `:` commands, named registers, macros and marks; `Ctrl-A` and `Ctrl-X` in visual mode,
   and on hexadecimal, octal or binary numbers; on a rectangle, `c`, and `I` `A` on each of its lines, and
-  putting a yanked rectangle back as a rectangle (`p` puts its lines as text)
+  putting a yanked rectangle back as a rectangle (`p` puts its lines as text). Unlike vim, `>` and `<` on a
+  rectangle indent its whole lines rather than shift the text from its left edge, and `$` does not stretch
+  a rectangle to the end of each line
 - `O`, `^` or `[` typed right after `Esc` can be read as the start of a terminal control code, and
   then it and the keys typed after it do not arrive. Leave a moment after `Esc`
 - A key typed with Alt, or with Option where the terminal sends Option as Meta, reads as `Esc` followed
