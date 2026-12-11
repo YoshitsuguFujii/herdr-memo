@@ -3,7 +3,7 @@ package editor
 import "strings"
 
 // Selection is the text visual mode selects: from From through To, every line from From's to To's, or a
-// rectangle on those lines.
+// rectangle on those lines, which ends just before To.
 type Selection struct {
 	From, To Cursor
 	Lines    bool
@@ -98,8 +98,8 @@ func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 		v.anchor, b.cur = b.within(anchor), b.within(cur)
 		return &r
 	}
-	// vim's c on a rectangle changes each of its lines, which is not supported: rather than change the
-	// rectangle as one piece, c does nothing.
+	// vim's c on a rectangle changes each of its lines, which is not supported. Changing the rectangle as one
+	// piece instead would leave other text than vim's c does.
 	if sel.block != nil && c.op == 'c' {
 		return nil
 	}
@@ -108,7 +108,7 @@ func (v *Vim) operateOnSelection(b *Buffer, c command, sel Selection) *region {
 	return &r
 }
 
-// operateOnSelected runs an operator on the text a selection takes. > and < take whole lines of any selection.
+// > and < take whole lines of a rectangle too, not the text right of its left edge as in vim.
 func (v *Vim) operateOnSelected(b *Buffer, c command, sel Selection) {
 	if sel.block != nil && c.op != '>' && c.op != '<' {
 		v.operateOnBlock(b, c.op, sel)
@@ -117,8 +117,7 @@ func (v *Vim) operateOnSelected(b *Buffer, c command, sel Selection) {
 	v.operateOnSpan(b, c, b.spanOfSelection(sel, c.op))
 }
 
-// operateOnBlock deletes or yanks a rectangle. It takes the text of each of its lines, joined with line breaks,
-// which p puts as characters: putting it back as a rectangle is not supported.
+// p puts what it takes as characters: putting it back as a rectangle is not supported.
 func (v *Vim) operateOnBlock(b *Buffer, op rune, sel Selection) {
 	var taken []string
 	took := false
@@ -143,7 +142,6 @@ func (v *Vim) operateOnBlock(b *Buffer, op rune, sel Selection) {
 	}
 }
 
-// rectangle selects the clusters drawn in screen columns left through right of each line from top to bottom.
 // A wide cluster the edge cuts through is taken whole.
 func (b *Buffer) rectangle(top, bottom, left, right int) Selection {
 	sel := Selection{left: left, right: right}

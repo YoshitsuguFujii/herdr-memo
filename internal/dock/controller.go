@@ -75,7 +75,8 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	}))
 }
 
-// observeTab returns the state of the tab's memo pane, and the tab state that describes it.
+// When Observe finds no memo pane, observeTab looks for one the tab state has no record of. A leftover that is
+// the last pane of the tab is kept as a shell: KeptLeftover, with its label taken off.
 func (c Controller) observeTab(k memo.Key, saved memo.TabState) (Observed, memo.TabState, error) {
 	now, err := c.Observe(k, saved)
 	if err != nil {
