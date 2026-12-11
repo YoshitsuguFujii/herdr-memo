@@ -39,6 +39,8 @@ herdr plugin link .
 
 ### キーバインド
 
+`prefix` は Herdr の prefix キーで、既定は `Ctrl-B` です。
+
 `init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を書き足し、設定を読み込み直します。`config.toml` がすでにあれば、書く前にバックアップを取ります。すでに使われているキーは書かず、どれを飛ばしたかを表示します。
 
 ```sh
@@ -71,13 +73,11 @@ description = "memo popup"
 
 ## 使い方
 
-`prefix` は Herdr の prefix キーで、既定は `Ctrl-B` です。
-
 | キー | 操作 | 内容 |
 |---|---|---|
 | `prefix+m` | `herdr-memo.toggle` | いまのタブのメモペインを表示・非表示 |
 | `prefix+i` | `herdr-memo.edit` | メモペインを表示し、フォーカスを移す。メモペインで押すと、元のペインに戻す |
-| `Esc` | | メモペインでは、元のペインにフォーカスを戻す。popup では閉じる。vim のキーがオンのときは、ノーマルモードで押したときだけ |
+| `Esc` | | メモペインでは元のペインにフォーカスを戻し、popup では閉じる。vim のキーがオンのときは、どちらもノーマルモードで押したときだけ |
 | `prefix+f` | `herdr-memo.popup` | 幅に関係なく、メモを popup で表示 |
 | | `herdr-memo.show` / `herdr-memo.hide` | 表示だけ / 非表示だけ |
 
@@ -88,7 +88,7 @@ description = "memo popup"
 ### 編集
 
 - 文字を打つとそのまま入り、少しあとにバックグラウンドで保存します
-- `Enter`、`Backspace`、`Delete`（`Ctrl-D`）、矢印キー（`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`）、`Home` / `End`（`Ctrl-A` / `Ctrl-E`）、`PageUp` / `PageDown` は通常どおりに動きます。`Tab` は空白 2 つを入れます。[vim のキー](#vim-のキー)がオンのときは、ノーマルモードと visual モードの `Ctrl-D` は半画面ずつ動きます
+- `Enter`、`Backspace`、`Delete`（`Ctrl-D`）、矢印キー（`Ctrl-F` / `Ctrl-P` / `Ctrl-N`。prefix にしていなければ `Ctrl-B` も）、`Home` / `End`（`Ctrl-A` / `Ctrl-E`）、`PageUp` / `PageDown` は通常どおりに動きます。`Tab` は空白 2 つを入れます。[vim のキー](#vim-のキー)がオンのときは、ノーマルモードと visual モードの `Ctrl-D` は半画面ずつ動きます
 - 見出しは端末のテーマの青の太字、チェック済みの項目（`- [x]`）は薄く表示します。それ以外は書いたとおりに表示します
 - メモペインでも popup でも、クリックでカーソルが動き、ホイールで本文が動きます。ドラッグで文字を選ぶときや、Linux の端末で中クリックで貼り付けるときは、端末がマウスの報告を飛ばすためのキー（多くの端末では Shift、iTerm2 では Option）を押しながら操作してください
 - 日本語入力（IME）に対応しています。端末のカーソルは入力している位置にあります

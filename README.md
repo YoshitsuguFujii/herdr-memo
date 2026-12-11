@@ -41,6 +41,8 @@ herdr plugin link .
 
 ### Key bindings
 
+`prefix` is Herdr's prefix key, `Ctrl-B` by default.
+
 Run `init` once. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's `config.toml`, backs an existing
 file up first, and reloads Herdr's config. A key already in use is skipped, and `init` says which:
 
@@ -74,13 +76,11 @@ To remember them: `m` for memo, `i` for insert, `f` for floating.
 
 ## Usage
 
-`prefix` is Herdr's prefix key, `Ctrl-B` by default.
-
 | Key | Action | What it does |
 |---|---|---|
 | `prefix+m` | `herdr-memo.toggle` | Show or hide the memo pane of the current tab |
 | `prefix+i` | `herdr-memo.edit` | Show the memo pane and move focus into it. In the memo pane, move focus back to your pane |
-| `Esc` | | In the memo pane, move focus back to your pane. In a popup, close it. With vim keys on, only when pressed in normal mode |
+| `Esc` | | In the memo pane, move focus back to your pane; in a popup, close it. With vim keys on, both happen only from normal mode |
 | `prefix+f` | `herdr-memo.popup` | Show the memo in a popup, whatever the width |
 | | `herdr-memo.show` / `herdr-memo.hide` | Show only / hide only |
 
@@ -91,7 +91,7 @@ To remember them: `m` for memo, `i` for insert, `f` for floating.
 ### Editing
 
 - Typing inserts text, and the memo saves a moment later in the background
-- `Enter`, `Backspace`, `Delete` (`Ctrl-D`), arrow keys (`Ctrl-B` / `Ctrl-F` / `Ctrl-P` / `Ctrl-N`),
+- `Enter`, `Backspace`, `Delete` (`Ctrl-D`), arrow keys (`Ctrl-F` / `Ctrl-P` / `Ctrl-N`, and `Ctrl-B` unless it is your prefix),
   `Home` / `End` (`Ctrl-A` / `Ctrl-E`) and `PageUp` / `PageDown` work as usual. `Tab` inserts two spaces.
   With [vim keys](#vim-keys), `Ctrl-D` scrolls half a screen in normal and visual mode
 - Headings are drawn bold in your terminal theme's blue, and checked items (`- [x]`) dim. Everything else
