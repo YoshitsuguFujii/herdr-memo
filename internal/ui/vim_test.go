@@ -238,6 +238,20 @@ func TestARectangleIsDrawnReversedWithTheWideCharactersItsEdgeCuts(t *testing.T)
 	}
 }
 
+func TestARectangleOverAWrappedLineIsDrawnReversedOnTheSameColumnsOfEachLine(t *testing.T) {
+	store, k := savedMemo(t, "abcdefghijklmno\nxyz")
+	s, sim := openVimScreen(t, store, k, 10, 10)
+	typeInto(s, "l")
+	press(s, tcell.KeyCtrlV)
+	typeInto(s, "j")
+	s.draw()
+	for y, want := range []string{".R", "", ".R"} {
+		if got := reversed(sim, y); got != want {
+			t.Fatalf("row %d reversed %q, want %q", y, got, want)
+		}
+	}
+}
+
 // lit is which characters of a row are drawn as search matches, as H and ., up to the last match.
 func lit(sim tcell.SimulationScreen, y int) string {
 	cells, w, _ := sim.GetContents()

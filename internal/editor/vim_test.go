@@ -916,6 +916,40 @@ func TestMovingDownGoesByScreenRowsOnItsOwnAndByLinesForAnOperator(t *testing.T)
 	}
 }
 
+func TestARectangleGoesUpAndDownByLinesOverAWrappedLine(t *testing.T) {
+	const width = 10
+	const wrapped = "abcdefghijklmno\nxyz\nabcdefghijklmno"
+	cases := map[string]struct {
+		keys, want string
+		cur        Cursor
+	}{
+		"j goes to the same column of the next line":  {"l\x16jd", "acdefghijklmno\nxz\nabcdefghijklmno", Cursor{0, 1}},
+		"k goes to the same column of the line above": {"Gl\x16kkd", "acdefghijklmno\nxz\nacdefghijklmno", Cursor{0, 1}},
+		"j aims for a column past the screen width":   {"12l\x16jjd", "abcdefghijklno\nxyz\nabcdefghijklno", Cursor{0, 12}},
+	}
+	for name, c := range cases {
+		b, v := NewBuffer(wrapped), NewVim()
+		for _, r := range c.keys {
+			v.Key(b, r, width)
+		}
+		if b.String() != c.want || b.Cursor() != c.cur {
+			t.Errorf("%s: after %q = %q %+v, want %q %+v", name, c.keys, b.String(), b.Cursor(), c.want, c.cur)
+		}
+	}
+}
+
+func TestARectangleOverAWrappedLineSelectsTheSameColumnsOfEachLine(t *testing.T) {
+	const width = 10
+	b, v := NewBuffer("abcdefghijklmno\nxyz"), NewVim()
+	for _, r := range "l\x16j" {
+		v.Key(b, r, width)
+	}
+	sel, _ := v.Selected(b)
+	if !sel.Has(0, 1) || sel.Has(0, 2) || sel.Has(0, 11) || !sel.Has(1, 1) || sel.Has(1, 2) {
+		t.Fatalf("selection %+v, want b and y only", sel)
+	}
+}
+
 func TestTheColumnMovesDownAimForLastsOnlyWhileTheyFollowEachOther(t *testing.T) {
 	const digits = "0123456789\n0123456789\n0123456789"
 	checkVim(t, map[string]vimCase{

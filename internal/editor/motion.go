@@ -34,7 +34,9 @@ type motionInput struct {
 	count int
 	// op is set for an operator's motion, which may go past the last character of a line. As in vim, its h, l
 	// and w that cannot move take nothing instead of ending the command, so c still enters insert mode.
-	op    bool
+	op bool
+	// block is set in a rectangle selection, where j and k go by lines, as in vim.
+	block bool
 	width int
 	// arg is the character f, F, t and T find; again is set when ; or , find it again.
 	arg   string
@@ -119,19 +121,39 @@ func right(m *motionInput) (Cursor, bool) {
 }
 
 func down(m *motionInput) (Cursor, bool) {
-	if m.op {
+	switch {
+	case m.op:
 		line := min(m.cur.Line+m.n, len(m.lines)-1)
 		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
+	case m.block:
+		return m.linesAway(m.n)
 	}
 	return m.rowsAway(m.n, m.width)
 }
 
 func up(m *motionInput) (Cursor, bool) {
-	if m.op {
+	switch {
+	case m.op:
 		line := max(m.cur.Line-m.n, 0)
 		return Cursor{Line: line, Col: m.cur.Col}, line != m.cur.Line
+	case m.block:
+		return m.linesAway(-m.n)
 	}
 	return m.rowsAway(-m.n, m.width)
+}
+
+// linesAway is where n lines down go, or up for a negative n, stopping at the first or the last line; the
+// column they aim for is counted from the start of a line and stays set.
+func (b *Buffer) linesAway(n int) (Cursor, bool) {
+	target := min(max(b.cur.Line+n, 0), len(b.lines)-1)
+	if b.goalX < 0 {
+		b.goalX, _ = b.cells(b.cur)
+	}
+	if target == b.cur.Line {
+		return b.cur, false
+	}
+	line := Row{Line: target, End: len(b.lines[target])}
+	return Cursor{Line: target, Col: b.colAt(line, b.goalX)}, true
 }
 
 // rowsAway is where n screen rows down go, or up for a negative n, stopping at the first or the last row;
