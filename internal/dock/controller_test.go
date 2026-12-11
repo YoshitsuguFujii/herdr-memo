@@ -494,8 +494,8 @@ func TestAShellKeptAsTheLastPaneOfTheTabDoesNotStopLaterCommandsWhenAProgramWith
 	}
 }
 
-// A shell a memo pane left after a restart is a shell the user can work in until a command replaces it. A
-// program the user started there is not the memo's to close: the shell stays as one of the user's panes.
+// A program the user started from the shell is not the memo's to close: the shell stays as one of the user's
+// panes.
 func TestALeftoverShellRunningAProgramTheUserStartedStaysAndTheCommandActsAsIfTheMemoWereClosed(t *testing.T) {
 	cases := []struct {
 		cmd  Command
@@ -621,7 +621,6 @@ func TestThePopupOpensInATabWithOnlyTheMemoPane(t *testing.T) {
 	}
 }
 
-// The popup shows the memo whatever the memo pane is doing, so it opens when the memo pane cannot be looked at.
 func TestThePopupOpensWhenHerdrRefusesToTellAboutTheMemoPaneOrTheTabsPanes(t *testing.T) {
 	cases := map[string]struct {
 		refused string

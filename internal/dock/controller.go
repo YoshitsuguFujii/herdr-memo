@@ -75,8 +75,8 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 	}))
 }
 
-// When Observe finds no memo pane, observeTab looks for one the tab state has no record of. A leftover that is
-// the last pane of the tab is kept as a shell: KeptLeftover, with its label taken off.
+// A leftover is kept as a shell both when it is the last pane of the tab and when a program the user started
+// from it runs in front.
 func (c Controller) observeTab(k memo.Key, saved memo.TabState) (Observed, memo.TabState, error) {
 	now, err := c.Observe(k, saved)
 	if err != nil {
@@ -180,8 +180,9 @@ func (c Controller) Observe(k memo.Key, st memo.TabState) (Observed, error) {
 	return Classify(found, pane.TabID, k.TabID, pane.Label, foreground), nil
 }
 
-// The memo is a memo pane's own process. While that process has the terminal, a process whose argv Herdr
-// did not give may be the memo, so the pane is unknown unless another process is the memo.
+// While the process the pane started with has the terminal, rather than a program started from its shell, a
+// process whose argv Herdr did not give may be the memo, so the pane is unknown unless another process is the
+// memo.
 func (c Controller) foreground(paneID string) (herdr.Foreground, error) {
 	fg, err := c.Client.Foreground(paneID)
 	if err != nil {
