@@ -159,7 +159,7 @@ func (s *Screen) status() string {
 	err := s.saver.Failed()
 	switch {
 	case err == nil && s.notice == "" && s.alone:
-		return "Only the memo is left. Split a pane, or close the tab (this deletes the memo too)."
+		return "Closing this tab deletes the memo. Split a pane to keep working."
 	case err == nil:
 		return s.notice
 	case s.notice == "":

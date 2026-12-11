@@ -149,7 +149,7 @@ func TestEscReturnsToThePaneTheMemoWasOpenedFrom(t *testing.T) {
 }
 
 func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *testing.T) {
-	const hint = "Only the memo is left. Split a pane, or close the tab (this deletes the memo too)."
+	const hint = "Closing this tab deletes the memo. Split a pane to keep working."
 	s, sim, srv := dockedScreen(t)
 	if got := lastRow(s, sim); strings.Contains(got, hint) {
 		t.Fatalf("bottom row %q beside the user's pane", got)
@@ -157,15 +157,15 @@ func TestTheBottomRowSaysWhatToDoOnlyWhileTheMemoPaneIsTheLastPaneOfItsTab(t *te
 	if err := srv.Client().ClosePane(userPane); err != nil {
 		t.Fatal(err)
 	}
-	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
-	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 118)
+	srv.SetLayout(herdr.Rect{Width: 80, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 80, Height: 40}, 78)
 	if got := lastRow(s, sim); !strings.HasPrefix(got, hint) {
 		t.Fatalf("bottom row %q, want the hint once the memo pane is the tab's last pane", got)
 	}
-	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 30, Width: 120, Height: 10}})
-	srv.Move(memoPane, herdr.Rect{Width: 120, Height: 30})
-	sim.SetSize(118, 28)
-	s.handle(tcell.NewEventResize(118, 28))
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 30, Width: 80, Height: 10}})
+	srv.Move(memoPane, herdr.Rect{Width: 80, Height: 30})
+	sim.SetSize(78, 28)
+	s.handle(tcell.NewEventResize(78, 28))
 	if got := lastRow(s, sim); strings.Contains(got, hint) {
 		t.Fatalf("bottom row %q after a pane was split off below the memo", got)
 	}
