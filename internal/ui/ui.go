@@ -593,12 +593,10 @@ func (s *Screen) saveBeforeExit() error {
 	return fmt.Errorf("memo not saved: %w; the text is in %s", err, path)
 }
 
-// A popup that cannot save its memo stays open on the first close, so the bottom row can say so.
 func (s *Screen) finishEditing() (left bool) {
 	s.saver.Flush()
 	if s.Placement == Popup {
-		if s.saver.Failed() != nil && !s.closeAgain {
-			s.notice, s.closeAgain = "Close again to keep a copy beside the memo", true
+		if s.staysOpenOnFailedSave() {
 			return false
 		}
 		s.quitting = true
@@ -608,6 +606,15 @@ func (s *Screen) finishEditing() (left bool) {
 		s.notice = cause(err) + "; could not leave the memo"
 		return false
 	}
+	return true
+}
+
+// A memo that cannot be saved stays open on the first close, so the bottom row can say so.
+func (s *Screen) staysOpenOnFailedSave() bool {
+	if s.saver.Failed() == nil || s.closeAgain {
+		return false
+	}
+	s.notice, s.closeAgain = "Close again to keep a copy beside the memo", true
 	return true
 }
 
