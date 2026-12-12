@@ -10,6 +10,8 @@ import (
 type Config struct {
 	// Vim edits the memo with vim keys, starting in normal mode.
 	Vim bool `toml:"vim"`
+	// CloseTabWhenOnlyMemoLeft closes the tab, and deletes its memo, once the user's last pane in it closes.
+	CloseTabWhenOnlyMemoLeft bool `toml:"close_tab_when_only_memo_left"`
 }
 
 // A file that is missing, unreadable or not TOML of this shape leaves every setting at its default: a

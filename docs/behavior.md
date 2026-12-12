@@ -82,6 +82,10 @@ When your other panes have closed and the memo pane is the last pane of its tab,
 nothing: Herdr would close the tab with it, and the memo with the tab. The reason goes to the plugin's
 log (`herdr plugin log`).
 
+With `close_tab_when_only_memo_left = true`, the cases below that notify "Only the memo is left in this
+tab" after a pane closes or a shell exits close the tab instead, and the memo with it. Hiding the memo
+pane still does nothing and notifies.
+
 - When you try to hide the memo pane, Herdr notifies "Only the memo is left in this tab" without a
   sound. While the tab you are looking at has only the memo pane left, it notifies the same when a shell
   in that tab exits, or when a pane of the workspace you are in closes. The pane that closed may be in

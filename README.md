@@ -190,6 +190,14 @@ Whether and where the notification appears follows Herdr's `[ui.toast]` settings
 by default; the bottom row shows the hint regardless of the delivery setting. See
 [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
 
+The memo pane stays so that closing your last pane does not delete the memo by surprise. To close the
+tab instead once your last pane in it closes, put `close_tab_when_only_memo_left = true` in `config.toml`
+in the folder `herdr plugin config-dir herdr-memo` prints.
+
+> [!WARNING]
+> With this setting on, closing your last pane in a tab deletes the tab's memo too, with no question and
+> no notification. Move what you want to keep out of the memo first.
+
 ![Closing the tab left with only the memo, with :q!](docs/images/close.gif)
 
 ## Command line

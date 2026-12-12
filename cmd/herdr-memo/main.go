@@ -199,7 +199,8 @@ func (a *app) key(tab string) (memo.Key, error) {
 }
 
 func (a *app) controller() dock.Controller {
-	return dock.Controller{Client: a.client, Store: a.store, Log: a.stderr}
+	return dock.Controller{Client: a.client, Store: a.store, Log: a.stderr,
+		CloseTabWhenOnlyMemoLeft: config.Load(a.env.PluginConfigDir).CloseTabWhenOnlyMemoLeft}
 }
 
 func (a *app) callerPane(tab string) string {
