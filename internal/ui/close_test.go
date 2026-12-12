@@ -367,7 +367,6 @@ func TestColonQDoesNotAskToCloseATabAPaneWasSplitOffInSinceTheLastResize(t *test
 	}
 }
 
-// The read at the moment the last other pane closed failed, so the tab was left with only the memo.
 func TestWithTheSettingOnATabLeftWithOnlyTheMemoDuringAFailedReadStaysOpenOnALaterResize(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	turnOnClosingTheTab(s)
@@ -468,5 +467,139 @@ func TestColonQBangForgetsTheMemoPaneItCloses(t *testing.T) {
 	press(s, tcell.KeyEnter)
 	if got := s.Store.LoadState(s.Key).PaneID; got != "" {
 		t.Fatalf("the state still names the memo pane %q", got)
+	}
+}
+
+func moveToTab(t *testing.T, srv *herdrtest.Server, id, tab string) {
+	t.Helper()
+	if err := srv.Client().ClosePane(id); err != nil {
+		t.Fatal(err)
+	}
+	srv.AddPane(herdrtest.Pane{ID: id, Tab: tab, Rect: herdr.Rect{Width: 120, Height: 40}})
+}
+
+// Splitting the user's pane and closing one of the two leave the memo pane's size as it was, so no resize
+// tells it of them.
+func TestWithTheSettingOnTheTabStaysOpenWhenAPaneSplitOffAndLeftAloneMovesToAnotherTab(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	turnOnClosingTheTab(s)
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 20, Width: 82, Height: 20}})
+	s.tick(time.Now())
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	s.tick(time.Now())
+	moveToTab(t, srv, "w1:p3", "w1:t2")
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 118)
+	if !memoTabOpen(srv) {
+		t.Fatal("the tab closed")
+	}
+}
+
+func TestWithTheSettingOnTheTabClosesOnTheNextTickWhenNoResizeCame(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	turnOnClosingTheTab(s)
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	s.tick(time.Now())
+	if memoTabOpen(srv) {
+		t.Fatal("the tab stayed open")
+	}
+}
+
+func TestWithTheSettingOffTheTabStaysOpenWhenTheUsersLastPaneCloses(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 118)
+	s.tick(time.Now())
+	if !memoTabOpen(srv) {
+		t.Fatal("the tab closed")
+	}
+}
+
+func TestWithTheSettingOnTheTabStaysOpenWhileAnotherPaneOfTheUserIsLeft(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	turnOnClosingTheTab(s)
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 20, Width: 82, Height: 20}})
+	s.tick(time.Now())
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	resized(s, sim, srv, herdr.Rect{X: 82, Width: 38, Height: 40}, 36)
+	if !srv.HasPane("w1:p3") {
+		t.Fatal("the tab closed with a pane of the user in it")
+	}
+}
+
+// The memo pane moved to another tab at the moment the user's last pane closed: that other tab is not the
+// memo's to close.
+func TestWithTheSettingOnAMemoPaneMovedToAnotherTabDoesNotCloseThatTab(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	turnOnClosingTheTab(s)
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.Client().ClosePane(memoPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t2", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
+		Rect: herdr.Rect{Width: 120, Height: 40}})
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	sim.SetSize(118, 40)
+	s.handle(tcell.NewEventResize(118, 40))
+	if !srv.HasPane(memoPane) {
+		t.Fatal("the memo pane's new tab closed")
+	}
+}
+
+func TestWithTheSettingOnACloseHerdrRefusesIsShownOnTheBottomRow(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	turnOnClosingTheTab(s)
+	srv.Fail("tab.close", "confirmation_required")
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 118)
+	if got := lastRow(s, sim); !strings.Contains(got, "could not close the tab") {
+		t.Fatalf("bottom row %q", got)
+	}
+}
+
+// The user's last pane may close while :q! waits for another command of the memo to finish.
+func TestColonQBangLeavesTheMemoPaneOpenWhenTheUsersLastPaneClosesJustBefore(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	asked := 0
+	srv.OnPaneGet(func(id string) {
+		if id == memoPane {
+			if asked++; asked == 2 {
+				_ = srv.Client().ClosePane(userPane)
+			}
+		}
+	})
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if !srv.HasPane(memoPane) {
+		t.Fatal(":q! closed the last pane of the tab")
+	}
+}
+
+func TestColonQBangThatCouldNotCloseTheMemoPaneKeepsItInTheState(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	srv.Fail("plugin.pane.close", "internal")
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if got := s.Store.LoadState(s.Key).PaneID; got != memoPane {
+		t.Fatalf("the state names %q, want the memo pane still open", got)
+	}
+	if got := lastRow(s, sim); !strings.HasPrefix(got, "plugin.pane.close") {
+		t.Fatalf("bottom row %q, want why Herdr did not close the pane", got)
 	}
 }

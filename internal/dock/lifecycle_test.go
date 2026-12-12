@@ -556,12 +556,12 @@ func TestAPaneGoneKeepsEveryMemoWhenHerdrAnswersWithoutTheTabList(t *testing.T) 
 	}
 }
 
-// The memo pane closes its tab itself; the tab the hook sees may have had only its memo pane long before.
-func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClosesNoTab(t *testing.T) {
+func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingButStillForgetsClosedTabsMemos(t *testing.T) {
 	for _, name := range []string{"pane.closed", "pane.exited"} {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
 			c.MemoPaneClosesTab = true
+			saveMemos(t, c, runningMemo.Tab, "w1:t9")
 			if err := c.HandleEvent("default", name, paneGoneEvent(name), runningMemo.Tab); err != nil {
 				t.Fatal(err)
 			}
@@ -570,6 +570,9 @@ func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClose
 			}
 			if !srv.HasTab(runningMemo.Tab) {
 				t.Fatal("the hook closed the tab")
+			}
+			if got := remaining(t, c); len(got) != 1 || got[0] != runningMemo.Tab {
+				t.Errorf("remaining %v, want only the memo of the open tab", got)
 			}
 		})
 	}

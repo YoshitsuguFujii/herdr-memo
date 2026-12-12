@@ -480,9 +480,8 @@ func TestTheMemoScreenUsesVimKeysOnlyWhenThePluginConfigTurnsThemOn(t *testing.T
 	}
 }
 
-// The memo pane reads the setting when it would close the tab, as the hooks read it each time, so the two
-// agree as soon as the setting changes.
-func TestClosingTheTabWithItsLastPaneFollowsThePluginConfigAsItChanges(t *testing.T) {
+// As the hooks do each time.
+func TestTheMemoPaneReadsTheSettingThatClosesTheTabAsItChanges(t *testing.T) {
 	dir := t.TempDir()
 	h := inTab(t, "", map[string]string{herdr.MemoTabVar: "w1:t1", "HERDR_PLUGIN_CONFIG_DIR": dir})
 	s, err := h.app.screen("dock")
@@ -497,9 +496,27 @@ func TestClosingTheTabWithItsLastPaneFollowsThePluginConfigAsItChanges(t *testin
 		if got := s.CloseTabWhenOnlyMemoLeft(); got != want {
 			t.Errorf("config %q: the memo pane closes the tab %v, want %v", content, got, want)
 		}
-		if got := h.app.controller().MemoPaneClosesTab; got != want {
-			t.Errorf("config %q: the hooks leave the tab to the memo pane %v, want %v", content, got, want)
-		}
+	}
+}
+
+func TestTheHookLeavesATabWithOnlyTheMemoPaneToItWhenThePluginConfigSaysSo(t *testing.T) {
+	srv := herdrtest.Start(t)
+	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv})
+	srv.Focus("w1:p2")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("close_tab_when_only_memo_left = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := inTab(t, srv.Socket, map[string]string{
+		"HERDR_PLUGIN_CONFIG_DIR":   dir,
+		"HERDR_PLUGIN_CONTEXT_JSON": `{"tab_id":"w1:t1"}`,
+		"HERDR_PLUGIN_EVENT_JSON":   `{"event":"pane_exited","data":{"type":"pane_exited","pane_id":"w1:p1","workspace_id":"w1"}}`,
+	})
+	if code := h.run(t, "hook", "pane.exited"); code != 0 {
+		t.Fatalf("exit %d: %s", code, h.stderr)
+	}
+	if got := srv.Notifications(); len(got) != 0 {
+		t.Errorf("notifications %+v, want none", got)
 	}
 }
 

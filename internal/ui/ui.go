@@ -398,6 +398,9 @@ func (s *Screen) tick(now time.Time) {
 	if s.pasting && now.Sub(s.pasteSeen) >= time.Second {
 		s.endPaste()
 	}
+	if s.Placement == Docked && s.closingTabIsOn() {
+		s.watchPanes()
+	}
 }
 
 func (s *Screen) endPaste() {
@@ -499,44 +502,59 @@ func (s *Screen) closeTab() {
 	}
 }
 
-// closeLoneTab closes the tab the user's last pane left, unless a pane came into it since. Nobody asked
-// for it, so not closing says nothing.
-func (s *Screen) closeLoneTab() {
-	if _, err := s.readAlone(); err == nil && s.alone {
-		s.closeTabNow()
+// Nobody asked for this close, so not closing says nothing.
+func (s *Screen) closeLoneTab() (closed bool) {
+	if _, err := s.readAlone(); err != nil || !s.alone {
+		return false
 	}
+	return s.closeTabNow()
 }
 
-func (s *Screen) closeTabNow() {
+func (s *Screen) closeTabNow() (closed bool) {
 	s.saver.Flush()
 	if err := s.Client.CloseTab(s.Key.TabID); err != nil {
 		s.notice = cause(err) + "; could not close the tab"
+		return false
 	}
+	return true
 }
 
-// Closing the memo pane ends this program, so the memo is saved and the state forgets the pane first. A pane
-// that then stays open is still found by its label.
 func (s *Screen) hideMemo() (left bool) {
 	s.saver.Flush()
 	if s.staysOpenOnFailedSave() {
 		return false
 	}
-	err := s.Store.OneAtATime(s.Key.Instance, func() error {
-		if err := s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) {
-			if st.PaneID == s.PaneID {
-				st.PaneID, st.ReturnPane = "", ""
-			}
-		}); err != nil {
-			return err
-		}
-		return s.Client.ClosePluginPane(s.PaneID)
+	var closed bool
+	err := s.Store.OneAtATime(s.Key.Instance, func() (err error) {
+		closed, err = s.closeOwnPane()
+		return err
 	})
-	if err != nil {
+	switch {
+	case err != nil:
 		s.notice = cause(err) + "; could not hide the memo"
-		return false
+	case !closed:
+		s.notice = "Not hiding the memo: it is the last pane of its tab, or it moved to another tab"
+	default:
+		s.quitting = true
 	}
-	s.quitting = true
-	return true
+	return s.quitting
+}
+
+// closeOwnPane reads the panes again inside the lock the commands run in: the user's last pane may have
+// closed while :q! waited for it. The state forgets the pane once Herdr closed it, as hiding with a key does.
+func (s *Screen) closeOwnPane() (closed bool, err error) {
+	inMemoTab, err := s.readAlone()
+	if err != nil || !inMemoTab || s.alone {
+		return false, err
+	}
+	if err := s.Client.ClosePluginPane(s.PaneID); err != nil {
+		return false, err
+	}
+	return true, s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) {
+		if st.PaneID == s.PaneID {
+			st.PaneID, st.ReturnPane = "", ""
+		}
+	})
 }
 
 // wheelRows is how far one turn of the wheel scrolls, as in vim.
@@ -695,9 +713,8 @@ func (s *Screen) followResize() {
 		s.others = nil
 		return
 	}
-	s.alone = len(lay.Panes) == 1
-	if s.lastOtherPaneClosed(lay) {
-		s.closeLoneTab()
+	if s.followPanes(lay, s.closingTabIsOn()) {
+		return
 	}
 	rect, _ := lay.PaneRect(s.PaneID)
 	switch before := s.beside; {
@@ -712,12 +729,31 @@ func (s *Screen) followResize() {
 	}
 }
 
-// lastOtherPaneClosed reports, with the setting on, that the other panes read last are closed and only the
-// memo pane is left. A pane moved to another tab is not closed: the user may bring it back.
-func (s *Screen) lastOtherPaneClosed(lay herdr.Layout) bool {
+// watchPanes reads the panes each second while the setting is on: splitting a pane or closing one of
+// several leaves the memo pane's size as it was, and no resize tells it of them.
+func (s *Screen) watchPanes() {
+	lay, err := s.Client.Layout(s.PaneID)
+	if err != nil {
+		s.others = nil
+		return
+	}
+	s.followPanes(lay, true)
+}
+
+func (s *Screen) followPanes(lay herdr.Layout, closing bool) (closedTab bool) {
 	before := s.others
 	s.others = s.otherPanes(lay)
-	if len(lay.Panes) != 1 || len(before) == 0 || s.CloseTabWhenOnlyMemoLeft == nil || !s.CloseTabWhenOnlyMemoLeft() {
+	s.alone = len(lay.Panes) == 1
+	return closing && s.lastOtherPaneClosed(before, lay) && s.closeLoneTab()
+}
+
+func (s *Screen) closingTabIsOn() bool {
+	return s.CloseTabWhenOnlyMemoLeft != nil && s.CloseTabWhenOnlyMemoLeft()
+}
+
+// A pane moved to another tab is not closed: the user may bring it back.
+func (s *Screen) lastOtherPaneClosed(before []string, lay herdr.Layout) bool {
+	if len(lay.Panes) != 1 || len(before) == 0 {
 		return false
 	}
 	for _, id := range before {
