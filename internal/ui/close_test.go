@@ -197,21 +197,45 @@ func TestColonQInVimKeysSaysHowToCloseTheTabAndColonQBangClosesIt(t *testing.T) 
 	}
 }
 
-func TestColonQAndColonQBangBesideTheUsersPaneLeaveTheMemoAndCloseNoTab(t *testing.T) {
-	for _, line := range []string{":q", ":q!"} {
-		t.Run(line, func(t *testing.T) {
-			s, _, srv := dockedScreen(t)
-			s.Vim = editor.NewVim()
-			srv.Focus(memoPane)
-			typeInto(s, line)
-			press(s, tcell.KeyEnter)
-			if got := srv.Focused(); got != userPane {
-				t.Fatalf("focus on %q, want the user's pane", got)
-			}
-			if !memoTabOpen(srv) {
-				t.Fatalf("%s closed the tab beside the user's pane", line)
-			}
-		})
+func paneOpen(srv *herdrtest.Server, id string) bool {
+	for _, p := range srv.Panes() {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func TestColonQBesideTheUsersPaneLeavesTheMemoPaneOpen(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	srv.Focus(memoPane)
+	typeInto(s, ":q")
+	press(s, tcell.KeyEnter)
+	if got := srv.Focused(); got != userPane {
+		t.Fatalf("focus on %q, want the user's pane", got)
+	}
+	if !paneOpen(srv, memoPane) {
+		t.Fatal(":q closed the memo pane")
+	}
+}
+
+func TestColonQBangBesideTheUsersPaneClosesOnlyTheMemoPaneAndKeepsWhatWasTyped(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	srv.Focus(memoPane)
+	typeInto(s, "inote")
+	press(s, tcell.KeyEscape)
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if paneOpen(srv, memoPane) {
+		t.Fatal(":q! left the memo pane open")
+	}
+	if !paneOpen(srv, userPane) {
+		t.Fatal(":q! closed the user's pane")
+	}
+	if got, _ := s.Store.Load(s.Key); got != "note" {
+		t.Fatalf("memo %q, want what was typed", got)
 	}
 }
 

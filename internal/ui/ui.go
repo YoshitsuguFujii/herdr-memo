@@ -4,6 +4,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strings"
@@ -277,21 +278,24 @@ func (s *Screen) runCommandLine() (left bool) {
 	case "", "w", "w!":
 	case "q", "quit", "wq", "x", "qa", "qall", "wqa", "wqall", "xa", "xall",
 		"q!", "quit!", "wq!", "x!", "qa!", "qall!", "wqa!", "wqall!", "xa!", "xall!":
-		if s.Placement == Docked {
-			if err := s.readAlone(); err != nil {
-				s.notice = cause(err) + "; could not read the tab's panes"
-				return false
-			}
-		}
-		if s.Placement != Docked || !s.alone {
+		if s.Placement != Docked {
 			return s.finishEditing()
 		}
-		// Closing the tab deletes the memo, so :q only says how, as vim keeps a changed buffer open on :q.
-		if !strings.HasSuffix(line, "!") {
-			s.notice = "Closing this tab deletes the memo. :q! closes it"
+		if err := s.readAlone(); err != nil {
+			s.notice = cause(err) + "; could not read the tab's panes"
 			return false
 		}
-		s.closeTab()
+		switch bang := strings.HasSuffix(line, "!"); {
+		case !s.alone && bang:
+			s.hideMemo()
+		case !s.alone:
+			return s.finishEditing()
+		case bang:
+			s.closeTab()
+		default:
+			// Closing the tab deletes the memo, so :q only says how, as vim keeps a changed buffer open on :q.
+			s.notice = "Closing this tab deletes the memo. :q! closes it"
+		}
 	default:
 		s.notice = "Not an editor command: " + line
 	}
@@ -485,6 +489,15 @@ func (s *Screen) closeTab() {
 		if err := s.Client.CloseTab(s.Key.TabID); err != nil {
 			s.notice = cause(err) + "; could not close the tab"
 		}
+	}
+}
+
+// Closing the memo pane ends this program, so the memo is saved first.
+func (s *Screen) hideMemo() {
+	s.saver.Flush()
+	c := dock.Controller{Client: s.Client, Store: s.Store, Log: io.Discard}
+	if err := c.Run(dock.Hide, s.Key, s.PaneID); err != nil {
+		s.notice = cause(err) + "; could not hide the memo"
 	}
 }
 
