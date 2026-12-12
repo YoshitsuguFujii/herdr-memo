@@ -67,6 +67,8 @@ type Screen struct {
 	notice string
 	// closeAgain is set by a close the popup refused because the memo could not be saved, until the text changes.
 	closeAgain bool
+	// kept is the copy of an unsaved memo last kept beside it, so the same text is not copied twice.
+	kept struct{ text, path string }
 	// closeButton is the columns of the top row the close button was last drawn on.
 	closeButton span
 	// closeClicked is when the close button was clicked once; zero while it waits for a first click.
@@ -540,13 +542,19 @@ func (s *Screen) hideMemo() (left bool) {
 	return s.quitting
 }
 
-// closeOwnPane reads the panes again inside the lock the commands run in: the user's last pane may have
-// closed while :q! waited for it. Herdr ends this program as it closes the pane, so the state forgets the
-// pane first, and names it again if the close failed.
+// Herdr ends this program as it closes the pane, so all is done before the close:
+//   - the panes are read again: the user's last pane may have closed while :q! waited for another command of the memo
+//   - an unsaved memo is copied beside it
+//   - the tab's state forgets the pane, and names it again if the close failed
 func (s *Screen) closeOwnPane() (closed bool, err error) {
 	inMemoTab, err := s.readAlone()
 	if err != nil || !inMemoTab || s.alone {
 		return false, err
+	}
+	if s.saver.Failed() != nil {
+		if _, err := s.keepCopy(); err != nil {
+			return false, err
+		}
 	}
 	saved := s.Store.LoadState(s.Key)
 	if saved.PaneID != s.PaneID {
@@ -639,12 +647,22 @@ func (s *Screen) saveBeforeExit() error {
 	if err == nil {
 		return nil
 	}
-	text := s.buf.String()
-	path, copyErr := s.Store.Rescue(s.Key, text)
+	path, copyErr := s.keepCopy()
 	if copyErr != nil {
-		return fmt.Errorf("memo not saved: %w; no copy either: %v; the text was:\n%s", err, copyErr, printableLines(text))
+		return fmt.Errorf("memo not saved: %w; no copy either: %v; the text was:\n%s", err, copyErr, printableLines(s.buf.String()))
 	}
 	return fmt.Errorf("memo not saved: %w; the text is in %s", err, path)
+}
+
+func (s *Screen) keepCopy() (path string, err error) {
+	text := s.buf.String()
+	if s.kept.path != "" && s.kept.text == text {
+		return s.kept.path, nil
+	}
+	if path, err = s.Store.Rescue(s.Key, text); err == nil {
+		s.kept.text, s.kept.path = text, path
+	}
+	return path, err
 }
 
 func (s *Screen) finishEditing() (left bool) {
@@ -735,8 +753,8 @@ func (s *Screen) followResize() {
 	}
 }
 
-// watchPanes reads the panes each second while the setting is on: splitting a pane or closing one of
-// several leaves the memo pane's size as it was, and no resize tells it of them.
+// Splitting a pane or closing one of several leaves the memo pane's size as it was, so no resize tells the
+// memo of them.
 func (s *Screen) watchPanes() {
 	lay, err := s.Client.Layout(s.PaneID)
 	if err != nil {

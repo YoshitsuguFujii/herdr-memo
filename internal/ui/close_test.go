@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/herdr/herdrtest"
+	"herdr-memo/internal/memo"
 )
 
 func aloneScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Server) {
@@ -388,10 +391,7 @@ func TestWithTheSettingOnATabLeftWithOnlyTheMemoDuringAFailedReadStaysOpenOnALat
 func TestWithTheSettingOnTheTabStaysOpenWhenTheUsersLastPaneMovesToAnotherTab(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	turnOnClosingTheTab(s)
-	if err := srv.Client().ClosePane(userPane); err != nil {
-		t.Fatal(err)
-	}
-	srv.AddPane(herdrtest.Pane{ID: userPane, Tab: "w1:t2", Rect: herdr.Rect{Width: 120, Height: 40}})
+	moveToTab(t, srv, herdrtest.Pane{ID: userPane, Tab: "w1:t2", Rect: herdr.Rect{Width: 120, Height: 40}})
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
 	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 118)
 	if !memoTabOpen(srv) {
@@ -424,11 +424,8 @@ func TestWithTheSettingOnTheTabStaysOpenAndSaysNothingWhenAPaneIsSplitOffJustBef
 func TestColonQBangInAMemoPaneMovedToAnotherTabLeavesItOpen(t *testing.T) {
 	s, _, srv := aloneScreen(t)
 	s.Vim = editor.NewVim()
-	if err := srv.Client().ClosePane(memoPane); err != nil {
-		t.Fatal(err)
-	}
 	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Width: 120, Height: 40}})
-	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t2", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
+	moveToTab(t, srv, herdrtest.Pane{ID: memoPane, Tab: "w1:t2", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
 		Rect: herdr.Rect{Width: 120, Height: 40}})
 	typeInto(s, ":q!")
 	press(s, tcell.KeyEnter)
@@ -460,26 +457,79 @@ func TestColonQBangKeepsTheMemoPaneOpenOnceWhileItsMemoCannotBeSaved(t *testing.
 	}
 }
 
-func TestColonQBangForgetsTheMemoPaneItCloses(t *testing.T) {
-	s, _, _ := dockedScreen(t)
+// Herdr ends the memo's program as it closes the memo pane, so nothing after the close may be left to do.
+func TestColonQBangForgetsTheMemoPaneBeforeItCloses(t *testing.T) {
+	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
+	named := "not closed"
+	srv.Before("plugin.pane.close", func(string) { named = s.Store.LoadState(s.Key).PaneID })
 	typeInto(s, ":q!")
 	press(s, tcell.KeyEnter)
-	if got := s.Store.LoadState(s.Key).PaneID; got != "" {
-		t.Fatalf("the state still names the memo pane %q", got)
+	if named != "" {
+		t.Fatalf("the state named %q as the memo pane closed", named)
 	}
 }
 
-func moveToTab(t *testing.T, srv *herdrtest.Server, id, tab string) {
-	t.Helper()
-	if err := srv.Client().ClosePane(id); err != nil {
+func TestColonQBangAgainKeepsACopyOfTheUnsavedMemoBeforeItCloses(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	unsavable(t, s.Store, s.Key)
+	var copies []string
+	srv.Before("plugin.pane.close", func(string) { copies, _ = s.Store.UnsavedCopies(s.Key) })
+	typeInto(s, "inote")
+	press(s, tcell.KeyEscape)
+	for range 2 {
+		typeInto(s, ":q!")
+		press(s, tcell.KeyEnter)
+	}
+	if len(copies) != 1 {
+		t.Fatalf("%d copies as the memo pane closed, want 1", len(copies))
+	}
+	if got, _ := os.ReadFile(copies[0]); string(got) != "note" {
+		t.Fatalf("the copy holds %q", got)
+	}
+	_ = s.saveBeforeExit()
+	if again, _ := s.Store.UnsavedCopies(s.Key); len(again) != 1 {
+		t.Fatalf("%d copies after the program ended, want the one already kept", len(again))
+	}
+}
+
+func TestColonQBangLeavesTheMemoPaneOpenWhenNoCopyOfTheUnsavedMemoCanBeKept(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	unsavable(t, s.Store, s.Key)
+	// The state's lock is in the same folder as the copies: with no pane named, the close writes no state,
+	// so only the missing copy can keep the pane open.
+	if err := s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID = "" }); err != nil {
 		t.Fatal(err)
 	}
-	srv.AddPane(herdrtest.Pane{ID: id, Tab: tab, Rect: herdr.Rect{Width: 120, Height: 40}})
+	shut := filepath.Dir(filepath.Dir(s.Store.MemoPath(s.Key)))
+	if err := os.Chmod(shut, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o700) })
+	typeInto(s, "inote")
+	press(s, tcell.KeyEscape)
+	for range 2 {
+		typeInto(s, ":q!")
+		press(s, tcell.KeyEnter)
+	}
+	if !srv.HasPane(memoPane) {
+		t.Fatal("the memo pane closed with neither the memo saved nor a copy kept")
+	}
+	if got := lastRow(s, sim); !strings.HasPrefix(got, "permission denied") {
+		t.Fatalf("bottom row %q, want why no copy was kept", got)
+	}
 }
 
-// Splitting the user's pane and closing one of the two leave the memo pane's size as it was, so no resize
-// tells it of them.
+func moveToTab(t *testing.T, srv *herdrtest.Server, moved herdrtest.Pane) {
+	t.Helper()
+	if err := srv.Client().ClosePane(moved.ID); err != nil {
+		t.Fatal(err)
+	}
+	srv.AddPane(moved)
+}
+
 func TestWithTheSettingOnTheTabStaysOpenWhenAPaneSplitOffAndLeftAloneMovesToAnotherTab(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	turnOnClosingTheTab(s)
@@ -489,7 +539,7 @@ func TestWithTheSettingOnTheTabStaysOpenWhenAPaneSplitOffAndLeftAloneMovesToAnot
 		t.Fatal(err)
 	}
 	s.tick(time.Now())
-	moveToTab(t, srv, "w1:p3", "w1:t2")
+	moveToTab(t, srv, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2", Rect: herdr.Rect{Width: 120, Height: 40}})
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
 	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 118)
 	if !memoTabOpen(srv) {
@@ -536,18 +586,13 @@ func TestWithTheSettingOnTheTabStaysOpenWhileAnotherPaneOfTheUserIsLeft(t *testi
 	}
 }
 
-// The memo pane moved to another tab at the moment the user's last pane closed: that other tab is not the
-// memo's to close.
 func TestWithTheSettingOnAMemoPaneMovedToAnotherTabDoesNotCloseThatTab(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	turnOnClosingTheTab(s)
 	if err := srv.Client().ClosePane(userPane); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Client().ClosePane(memoPane); err != nil {
-		t.Fatal(err)
-	}
-	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t2", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
+	moveToTab(t, srv, herdrtest.Pane{ID: memoPane, Tab: "w1:t2", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
 		Rect: herdr.Rect{Width: 120, Height: 40}})
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
 	sim.SetSize(118, 40)
