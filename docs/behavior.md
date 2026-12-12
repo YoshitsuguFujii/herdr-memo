@@ -85,8 +85,12 @@ log (`herdr plugin log`).
 With `close_tab_when_only_memo_left = true`, the memo pane closes its tab, and the memo with it, at the
 moment your last pane in the tab closes or its shell exits. The notifications below for a pane closing or
 a shell exiting do not come. A tab that had only the memo pane before, such as one left so while the
-setting was off or one whose close Herdr refused, stays open, with the hint on the bottom row. Hiding the
-memo pane does nothing and notifies.
+setting was off or one whose close Herdr refused, stays open, with the hint on the bottom row. So does a
+tab whose last pane you moved to another tab, or one the memo pane could not read Herdr's panes for at the
+moment. Hiding the memo pane does nothing and notifies.
+
+`:q!` beside your panes closes the memo pane. A memo pane you moved to another tab only gives the keyboard
+back: there it may be the last pane, and closing it would close that tab.
 
 - When you try to hide the memo pane, Herdr notifies "Only the memo is left in this tab" without a
   sound. While the tab you are looking at has only the memo pane left, it notifies the same when a shell

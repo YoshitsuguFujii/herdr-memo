@@ -70,14 +70,15 @@ func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) er
 // memos go.
 func (c Controller) handlePaneGone(instance, name, workspaceID, contextTab string) error {
 	var tellErr error
-	switch {
-	case c.MemoPaneClosesTab:
-	case name == "pane.closed":
-		tellErr = c.tellIfOnlyMemoLeft(workspaceID, "")
-	// Herdr runs the pane.exited hook with the context of the exited pane's tab. Without it, the tab the
-	// user is in may have been left with only its memo pane long before.
-	case contextTab != "":
-		tellErr = c.tellIfOnlyMemoLeft(workspaceID, contextTab)
+	if !c.MemoPaneClosesTab {
+		switch {
+		case name == "pane.closed":
+			tellErr = c.tellIfOnlyMemoLeft(workspaceID, "")
+		// Herdr runs the pane.exited hook with the context of the exited pane's tab. Without it, the tab the
+		// user is in may have been left with only its memo pane long before.
+		case contextTab != "":
+			tellErr = c.tellIfOnlyMemoLeft(workspaceID, contextTab)
+		}
 	}
 	forgetErr := c.Store.OneAtATime(instance, func() error {
 		keys, tabs, err := c.memosAndTabs(instance)

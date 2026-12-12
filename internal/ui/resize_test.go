@@ -38,7 +38,7 @@ func dockedScreen(t *testing.T) (*Screen, tcell.SimulationScreen, *herdrtest.Ser
 	if err := s.load(); err != nil {
 		t.Fatal(err)
 	}
-	s.fitWidth(0)
+	s.fitFirstWidth(0)
 	sim := tcell.NewSimulationScreen("UTF-8")
 	if err := s.attach(sim); err != nil {
 		t.Fatal(err)

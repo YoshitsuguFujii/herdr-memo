@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -479,19 +480,22 @@ func TestTheMemoScreenUsesVimKeysOnlyWhenThePluginConfigTurnsThemOn(t *testing.T
 	}
 }
 
-func TestClosingTheTabWithItsLastPaneIsOnOnlyWhenThePluginConfigTurnsItOn(t *testing.T) {
-	for content, want := range map[string]bool{"close_tab_when_only_memo_left = true\n": true, "": false} {
-		dir := t.TempDir()
+// The memo pane reads the setting when it would close the tab, as the hooks read it each time, so the two
+// agree as soon as the setting changes.
+func TestClosingTheTabWithItsLastPaneFollowsThePluginConfigAsItChanges(t *testing.T) {
+	dir := t.TempDir()
+	h := inTab(t, "", map[string]string{herdr.MemoTabVar: "w1:t1", "HERDR_PLUGIN_CONFIG_DIR": dir})
+	s, err := h.app.screen("dock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []bool{true, false} {
+		content := fmt.Sprintf("close_tab_when_only_memo_left = %v\n", want)
 		if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		h := inTab(t, "", map[string]string{herdr.MemoTabVar: "w1:t1", "HERDR_PLUGIN_CONFIG_DIR": dir})
-		s, err := h.app.screen("dock")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if s.CloseTabWhenOnlyMemoLeft != want {
-			t.Errorf("config %q: the memo pane closes the tab %v, want %v", content, s.CloseTabWhenOnlyMemoLeft, want)
+		if got := s.CloseTabWhenOnlyMemoLeft(); got != want {
+			t.Errorf("config %q: the memo pane closes the tab %v, want %v", content, got, want)
 		}
 		if got := h.app.controller().MemoPaneClosesTab; got != want {
 			t.Errorf("config %q: the hooks leave the tab to the memo pane %v, want %v", content, got, want)

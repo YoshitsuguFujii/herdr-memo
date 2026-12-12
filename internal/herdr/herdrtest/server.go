@@ -49,6 +49,7 @@ type Server struct {
 	next       int
 	afterRatio func(ratio float64) (herdr.Rect, []Pane, []herdr.Split)
 	onTabList  func()
+	onPaneGet  func(paneID string)
 }
 
 func Start(t *testing.T) *Server {
@@ -144,6 +145,14 @@ func (s *Server) OnRatio(after func(ratio float64) (herdr.Rect, []Pane, []herdr.
 	s.afterRatio = after
 }
 
+// OnPaneGet runs f with the pane asked for each time before pane.get is answered. f runs while the
+// server is unlocked, so it may change the panes.
+func (s *Server) OnPaneGet(f func(paneID string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onPaneGet = f
+}
+
 // OnTabList runs f each time before tab.list is answered. f runs while the server is locked, so it must
 // not call the server.
 func (s *Server) OnTabList(f func()) {
@@ -203,6 +212,15 @@ func (s *Server) serve(conn net.Conn) {
 	}
 	if err := json.Unmarshal(line, &req); err != nil {
 		return
+	}
+	s.mu.Lock()
+	onPaneGet := s.onPaneGet
+	s.mu.Unlock()
+	if req.Method == "pane.get" && onPaneGet != nil {
+		var p params
+		if json.Unmarshal(req.Params, &p) == nil {
+			onPaneGet(p.PaneID)
+		}
 	}
 	result, code := s.answer(req.Method, req.Params)
 	s.mu.Lock()

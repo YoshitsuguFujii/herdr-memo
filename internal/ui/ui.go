@@ -38,8 +38,9 @@ type Screen struct {
 	PopupKeys *keys.Matcher
 	// Vim reads keys as vim does; nil edits the memo without modes.
 	Vim *editor.Vim
-	// CloseTabWhenOnlyMemoLeft closes the tab, and deletes its memo, once the user's last pane in it closes.
-	CloseTabWhenOnlyMemoLeft bool
+	// CloseTabWhenOnlyMemoLeft reads the setting that closes the tab, and deletes its memo, once the user's
+	// last pane in it closes. nil is off.
+	CloseTabWhenOnlyMemoLeft func() bool
 
 	buf     *editor.Buffer
 	saver   *saver
@@ -56,9 +57,9 @@ type Screen struct {
 	// alone is whether the memo pane was the only pane of its tab when the panes were last read; before
 	// closing the tab, also whether that tab is the memo's.
 	alone bool
-	// othersSeen is whether another pane was in the memo's tab when the panes were last listed. A failed
-	// read lists no pane and leaves it false, so the tab closes only right after a read that saw another.
-	othersSeen bool
+	// others are the other panes of the memo's tab when its panes were last read. A failed read leaves
+	// none, so the tab closes only right after a read that saw the pane that went.
+	others []string
 	// held are keys held back as the start of a binding.
 	held     []*tcell.EventKey
 	quitting bool
@@ -90,7 +91,7 @@ func (s *Screen) Run() error {
 	if s.Placement == Docked {
 		// Sizing before the first output makes Herdr draw the neighbor once, at its final width.
 		// Drawing first would resize the neighbor twice: to half the width and then to the final width.
-		s.fitWidth(s.Store.LoadState(s.Key).Cols)
+		s.fitFirstWidth(s.Store.LoadState(s.Key).Cols)
 	}
 	screen, err := tcell.NewScreen()
 	if err != nil {
@@ -290,18 +291,21 @@ func (s *Screen) runCommandLine() (left bool) {
 			s.notice = cause(err) + "; could not read the tab's panes"
 			return false
 		}
-		switch bang := strings.HasSuffix(line, "!"); {
-		// A memo pane moved to another tab may be the last pane there, and closing it would close that tab.
-		case !s.alone && bang && inMemoTab:
-			return s.hideMemo()
-		case !s.alone:
+		bang := strings.HasSuffix(line, "!")
+		if !s.alone {
+			// Only in its own tab: a memo pane moved to another tab may be the last pane there, and closing it
+			// would close that tab.
+			if bang && inMemoTab {
+				return s.hideMemo()
+			}
 			return s.finishEditing()
-		case bang:
-			s.closeTab()
-		default:
-			// Closing the tab deletes the memo, so :q only says how, as vim keeps a changed buffer open on :q.
-			s.notice = "Closing this tab deletes the memo. :q! closes it"
 		}
+		if bang {
+			s.closeTab()
+			return false
+		}
+		// Closing the tab deletes the memo, so :q only says how, as vim keeps a changed buffer open on :q.
+		s.notice = "Closing this tab deletes the memo. :q! closes it"
 	default:
 		s.notice = "Not an editor command: " + line
 	}
@@ -491,17 +495,44 @@ func (s *Screen) closeTab() {
 	case !s.alone:
 		s.notice = "Not closing the tab: another pane is in it, or the memo pane moved to another tab"
 	default:
-		s.saver.Flush()
-		if err := s.Client.CloseTab(s.Key.TabID); err != nil {
-			s.notice = cause(err) + "; could not close the tab"
-		}
+		s.closeTabNow()
+	}
+}
+
+// closeLoneTab closes the tab the user's last pane left, unless a pane came into it since. Nobody asked
+// for it, so not closing says nothing.
+func (s *Screen) closeLoneTab() {
+	if _, err := s.readAlone(); err == nil && s.alone {
+		s.closeTabNow()
+	}
+}
+
+func (s *Screen) closeTabNow() {
+	s.saver.Flush()
+	if err := s.Client.CloseTab(s.Key.TabID); err != nil {
+		s.notice = cause(err) + "; could not close the tab"
 	}
 }
 
 // Closing the memo pane ends this program, so the memo is saved first.
+// The state forgets the pane first, as hiding with a key does: closing the pane ends this program. A pane
+// that then stays open is still found by its label.
 func (s *Screen) hideMemo() (left bool) {
 	s.saver.Flush()
-	if err := s.Client.ClosePluginPane(s.PaneID); err != nil {
+	if s.staysOpenOnFailedSave() {
+		return false
+	}
+	err := s.Store.OneAtATime(s.Key.Instance, func() error {
+		if err := s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) {
+			if st.PaneID == s.PaneID {
+				st.PaneID, st.ReturnPane = "", ""
+			}
+		}); err != nil {
+			return err
+		}
+		return s.Client.ClosePluginPane(s.PaneID)
+	})
+	if err != nil {
 		s.notice = cause(err) + "; could not hide the memo"
 		return false
 	}
@@ -627,8 +658,8 @@ func cause(err error) string {
 	return err.Error()
 }
 
-// readAlone reads the panes again before closing the tab with them: a pane split off since the last resize
-// would close with the tab, and a memo pane moved to another tab would close its memo's tab instead.
+// readAlone reads the panes again before closing the memo pane or the tab: a pane split off since the last
+// resize would close with the tab, and a memo pane moved to another tab would close that tab instead.
 func (s *Screen) readAlone() (inMemoTab bool, err error) {
 	pane, found, err := s.Client.Pane(s.PaneID)
 	if err != nil {
@@ -643,14 +674,17 @@ func (s *Screen) readAlone() (inMemoTab bool, err error) {
 	return inMemoTab, nil
 }
 
-func (s *Screen) fitWidth(remembered int) {
+func (s *Screen) fitFirstWidth(remembered int) {
+	s.others = s.otherPanes(s.fitWidth(remembered))
+}
+
+func (s *Screen) fitWidth(remembered int) herdr.Layout {
 	lay, err := dock.SizePane(s.Client, s.HerdrBin, s.PaneID, dock.Cols(remembered)+dock.Chrome)
 	s.alone = len(lay.Panes) == 1
-	s.seePanes(lay)
-	if err != nil {
-		return
+	if err == nil {
+		s.rememberLayout(lay)
 	}
-	s.rememberLayout(lay)
+	return lay
 }
 
 // followResize tells apart a window resize, which keeps the remembered width, from the user
@@ -659,12 +693,12 @@ func (s *Screen) fitWidth(remembered int) {
 func (s *Screen) followResize() {
 	lay, err := s.Client.Layout(s.PaneID)
 	if err != nil {
+		s.others = nil
 		return
 	}
 	s.alone = len(lay.Panes) == 1
-	if s.seePanes(lay) && s.CloseTabWhenOnlyMemoLeft {
-		s.closeTab()
-		return
+	if s.lastOtherPaneClosed(lay) {
+		s.closeLoneTab()
 	}
 	rect, _ := lay.PaneRect(s.PaneID)
 	switch before := s.beside; {
@@ -679,10 +713,30 @@ func (s *Screen) followResize() {
 	}
 }
 
-func (s *Screen) seePanes(lay herdr.Layout) (lastOtherWent bool) {
-	lastOtherWent = s.othersSeen && len(lay.Panes) == 1
-	s.othersSeen = len(lay.Panes) > 1
-	return lastOtherWent
+// lastOtherPaneClosed reports, with the setting on, that the other panes read last are closed and only the
+// memo pane is left. A pane moved to another tab is not closed: the user may bring it back.
+func (s *Screen) lastOtherPaneClosed(lay herdr.Layout) bool {
+	before := s.others
+	s.others = s.otherPanes(lay)
+	if len(lay.Panes) != 1 || len(before) == 0 || s.CloseTabWhenOnlyMemoLeft == nil || !s.CloseTabWhenOnlyMemoLeft() {
+		return false
+	}
+	for _, id := range before {
+		if _, found, err := s.Client.Pane(id); err != nil || found {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Screen) otherPanes(lay herdr.Layout) []string {
+	var ids []string
+	for _, p := range lay.Panes {
+		if p.PaneID != s.PaneID {
+			ids = append(ids, p.PaneID)
+		}
+	}
+	return ids
 }
 
 func (s *Screen) rememberLayout(lay herdr.Layout) {
