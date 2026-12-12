@@ -36,7 +36,7 @@ func TestVimKeysAreOnOnlyWhenTheSettingSaysTrue(t *testing.T) {
 	}
 }
 
-func TestTheTabClosesWithItsLastPaneOnlyWhenTheSettingSaysTrue(t *testing.T) {
+func TestCloseTabWhenOnlyMemoLeftIsOnOnlyWhenTheSettingSaysTrue(t *testing.T) {
 	cases := map[string]struct {
 		content string
 		want    bool

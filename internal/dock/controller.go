@@ -22,8 +22,7 @@ type Controller struct {
 	Store  memo.Store
 	// Log gets problems that do not fail the command. Run by Herdr, they go to its plugin log; run from a
 	// shell, they show in the terminal.
-	Log io.Writer
-	// CloseTabWhenOnlyMemoLeft closes a tab left with only its memo pane, instead of telling the user so.
+	Log                      io.Writer
 	CloseTabWhenOnlyMemoLeft bool
 }
 
