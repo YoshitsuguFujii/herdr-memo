@@ -529,7 +529,7 @@ func TestColonQBangForgetsTheMemoPaneBeforeItCloses(t *testing.T) {
 	}
 }
 
-func TestColonQBangAgainKeepsOneCopyOfTheUnsavedMemoBeforeItCloses(t *testing.T) {
+func TestColonQBangAgainKeepsOneCopyOfTheUnsavedMemoBeforeItClosesAndNoMoreAsItEnds(t *testing.T) {
 	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
 	unsavable(t, s.Store, s.Key)

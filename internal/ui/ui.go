@@ -545,8 +545,8 @@ func (s *Screen) hideMemo() (left bool) {
 }
 
 // Herdr ends this program as it closes the pane, so all is done before the close. The panes are read last,
-// right before the close: the user's last pane may close while :q! waits for a show, hide or hook of the
-// plugin to finish, or while the copy and the state are written.
+// right before the close: the user's last pane may close while :q! waits its turn behind the plugin's work
+// in another tab, or while the copy and the state are written.
 func (s *Screen) closeOwnPane() (closed bool, err error) {
 	if s.saver.Failed() != nil {
 		if _, err := s.keepCopy(); err != nil {
