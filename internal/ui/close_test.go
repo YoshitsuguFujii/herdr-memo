@@ -406,7 +406,7 @@ func TestWithTheSettingOnTheTabStaysOpenAndSaysNothingWhenAPaneIsSplitOffJustBef
 		t.Fatal(err)
 	}
 	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
-	srv.OnPaneGet(func(id string) {
+	srv.Before("pane.get", func(id string) {
 		if id == memoPane && !srv.HasPane("w1:p3") {
 			srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 30, Width: 120, Height: 10}})
 		}
@@ -576,7 +576,7 @@ func TestColonQBangLeavesTheMemoPaneOpenWhenTheUsersLastPaneClosesJustBefore(t *
 	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
 	asked := 0
-	srv.OnPaneGet(func(id string) {
+	srv.Before("pane.get", func(id string) {
 		if id == memoPane {
 			if asked++; asked == 2 {
 				_ = srv.Client().ClosePane(userPane)
