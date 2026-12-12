@@ -221,21 +221,68 @@ func TestColonQBesideTheUsersPaneLeavesTheMemoPaneOpen(t *testing.T) {
 }
 
 func TestColonQBangBesideTheUsersPaneClosesOnlyTheMemoPaneAndKeepsWhatWasTyped(t *testing.T) {
-	s, _, srv := dockedScreen(t)
-	s.Vim = editor.NewVim()
-	srv.Focus(memoPane)
-	typeInto(s, "inote")
-	press(s, tcell.KeyEscape)
-	typeInto(s, ":q!")
-	press(s, tcell.KeyEnter)
-	if paneOpen(srv, memoPane) {
-		t.Fatal(":q! left the memo pane open")
+	for _, line := range []string{"q!", "quit!", "wq!", "x!", "qa!", "qall!", "wqa!", "wqall!", "xa!", "xall!"} {
+		t.Run(line, func(t *testing.T) {
+			s, _, srv := dockedScreen(t)
+			s.Vim = editor.NewVim()
+			srv.Focus(memoPane)
+			typeInto(s, "inote")
+			press(s, tcell.KeyEscape)
+			typeInto(s, ":"+line)
+			press(s, tcell.KeyEnter)
+			if paneOpen(srv, memoPane) {
+				t.Fatalf(":%s left the memo pane open", line)
+			}
+			if !paneOpen(srv, userPane) {
+				t.Fatalf(":%s closed the user's pane", line)
+			}
+			if !s.quitting {
+				t.Errorf(":%s kept taking keys in the closed memo pane", line)
+			}
+			if got, _ := s.Store.Load(s.Key); got != "note" {
+				t.Fatalf("memo %q, want what was typed", got)
+			}
+		})
 	}
-	if !paneOpen(srv, userPane) {
-		t.Fatal(":q! closed the user's pane")
+}
+
+func TestWithTheSettingOnTheMemoPaneClosesTheTabOnceTheUsersLastPaneCloses(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	s.CloseTabWhenOnlyMemoLeft = true
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
 	}
-	if got, _ := s.Store.Load(s.Key); got != "note" {
-		t.Fatalf("memo %q, want what was typed", got)
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 120, Height: 40}, 118)
+	if memoTabOpen(srv) {
+		t.Fatalf("panes %+v, want the tab closed", srv.Panes())
+	}
+}
+
+// A tab may have been left with only the memo while the setting was off, or by a close Herdr refused.
+func TestWithTheSettingOnATabThatWasAlreadyOnlyTheMemoStaysOpenOnAResize(t *testing.T) {
+	s, sim, srv := aloneScreen(t)
+	s.CloseTabWhenOnlyMemoLeft = true
+	srv.SetLayout(herdr.Rect{Width: 100, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 100, Height: 40}, 98)
+	if !memoTabOpen(srv) {
+		t.Fatal("the tab closed")
+	}
+}
+
+func TestWithTheSettingOnTheTabStaysOpenWhenAPaneIsSplitOffBeforeTheMemoClosesIt(t *testing.T) {
+	s, sim, srv := dockedScreen(t)
+	s.CloseTabWhenOnlyMemoLeft = true
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.SetLayout(herdr.Rect{Width: 120, Height: 40})
+	srv.Move(memoPane, herdr.Rect{Width: 120, Height: 40})
+	sim.SetSize(118, 40)
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 30, Width: 120, Height: 10}})
+	s.handle(tcell.NewEventResize(118, 40))
+	if !paneOpen(srv, "w1:p3") {
+		t.Fatal("the tab closed with the pane split off in it")
 	}
 }
 

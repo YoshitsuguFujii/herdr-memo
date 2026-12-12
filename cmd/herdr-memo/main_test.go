@@ -479,6 +479,26 @@ func TestTheMemoScreenUsesVimKeysOnlyWhenThePluginConfigTurnsThemOn(t *testing.T
 	}
 }
 
+func TestClosingTheTabWithItsLastPaneIsOnOnlyWhenThePluginConfigTurnsItOn(t *testing.T) {
+	for content, want := range map[string]bool{"close_tab_when_only_memo_left = true\n": true, "": false} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		h := inTab(t, "", map[string]string{herdr.MemoTabVar: "w1:t1", "HERDR_PLUGIN_CONFIG_DIR": dir})
+		s, err := h.app.screen("dock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.CloseTabWhenOnlyMemoLeft != want {
+			t.Errorf("config %q: the memo pane closes the tab %v, want %v", content, s.CloseTabWhenOnlyMemoLeft, want)
+		}
+		if got := h.app.controller().CloseTabWhenOnlyMemoLeft; got != want {
+			t.Errorf("config %q: the hooks leave the tab to the memo pane %v, want %v", content, got, want)
+		}
+	}
+}
+
 // inTab builds the CLI as Herdr runs it, with the given variables besides the socket and state folder.
 func inTab(t *testing.T, socket string, vars map[string]string) harness {
 	t.Helper()

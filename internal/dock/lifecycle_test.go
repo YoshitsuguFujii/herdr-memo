@@ -561,7 +561,9 @@ func tabOpen(srv *herdrtest.Server, tab string) bool {
 	return slices.ContainsFunc(srv.Panes(), func(p herdrtest.Pane) bool { return p.Tab == tab })
 }
 
-func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneClosesTheTabInsteadOfTelling(t *testing.T) {
+// The memo pane closes its tab itself, so the hook neither tells of it nor closes a tab: the tab it sees
+// may have had only its memo pane long before.
+func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClosesNoTab(t *testing.T) {
 	for _, name := range []string{"pane.closed", "pane.exited"} {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
@@ -569,38 +571,11 @@ func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneClosesTheTabInsteadO
 			if err := c.HandleEvent("default", name, paneGoneEvent(name), runningMemo.Tab); err != nil {
 				t.Fatal(err)
 			}
-			if tabOpen(srv, runningMemo.Tab) {
-				t.Fatalf("panes %+v, want the memo's tab closed", srv.Panes())
-			}
-			if !tabOpen(srv, "w1:t2") {
-				t.Fatal("another tab closed")
-			}
 			if got := srv.Notifications(); len(got) != 0 {
 				t.Errorf("notifications %+v, want none", got)
 			}
-		})
-	}
-}
-
-func TestWithTheSettingOnATabThatStillHasAPaneOfTheUserStaysOpen(t *testing.T) {
-	userPane := herdrtest.Pane{ID: "w1:p1", Tab: "w1:t1"}
-	leftover := herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: PaneTitle, Argv: [][]string{{"/bin/bash"}}}
-	cases := map[string]struct {
-		focused string
-		panes   []herdrtest.Pane
-	}{
-		"a pane of the user is left beside the memo": {runningMemo.ID, []herdrtest.Pane{userPane, runningMemo}},
-		"only the shell a memo pane left is left":    {leftover.ID, []herdrtest.Pane{leftover}},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			srv, c := herdrWith(t, tc.focused, tc.panes...)
-			c.CloseTabWhenOnlyMemoLeft = true
-			if err := c.HandleEvent("default", "pane.closed", paneGoneEvent("pane.closed"), ""); err != nil {
-				t.Fatal(err)
-			}
-			if !tabOpen(srv, "w1:t1") {
-				t.Fatal("the tab closed")
+			if !tabOpen(srv, runningMemo.Tab) {
+				t.Fatal("the hook closed the tab")
 			}
 		})
 	}

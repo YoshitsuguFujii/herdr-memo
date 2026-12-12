@@ -4,7 +4,6 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/signal"
 	"strings"
@@ -39,6 +38,8 @@ type Screen struct {
 	PopupKeys *keys.Matcher
 	// Vim reads keys as vim does; nil edits the memo without modes.
 	Vim *editor.Vim
+	// CloseTabWhenOnlyMemoLeft closes the tab, and deletes its memo, once the user's last pane in it closes.
+	CloseTabWhenOnlyMemoLeft bool
 
 	buf     *editor.Buffer
 	saver   *saver
@@ -287,7 +288,7 @@ func (s *Screen) runCommandLine() (left bool) {
 		}
 		switch bang := strings.HasSuffix(line, "!"); {
 		case !s.alone && bang:
-			s.hideMemo()
+			return s.hideMemo()
 		case !s.alone:
 			return s.finishEditing()
 		case bang:
@@ -493,12 +494,14 @@ func (s *Screen) closeTab() {
 }
 
 // Closing the memo pane ends this program, so the memo is saved first.
-func (s *Screen) hideMemo() {
+func (s *Screen) hideMemo() (left bool) {
 	s.saver.Flush()
-	c := dock.Controller{Client: s.Client, Store: s.Store, Log: io.Discard}
-	if err := c.Run(dock.Hide, s.Key, s.PaneID); err != nil {
+	if err := s.Client.ClosePluginPane(s.PaneID); err != nil {
 		s.notice = cause(err) + "; could not hide the memo"
+		return false
 	}
+	s.quitting = true
+	return true
 }
 
 // wheelRows is how far one turn of the wheel scrolls, as in vim.
@@ -644,7 +647,12 @@ func (s *Screen) followResize() {
 	if err != nil {
 		return
 	}
+	wasAlone := s.alone
 	s.alone = len(lay.Panes) == 1
+	if s.alone && !wasAlone && s.CloseTabWhenOnlyMemoLeft {
+		s.closeTab()
+		return
+	}
 	rect, _ := lay.PaneRect(s.PaneID)
 	switch before := s.beside; {
 	case lay.Area.Width != s.areaW:

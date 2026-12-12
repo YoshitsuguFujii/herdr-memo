@@ -117,11 +117,7 @@ func (c Controller) handleOnlyMemoLeft(workspaceID, paneTab string) error {
 	if err != nil {
 		return err
 	}
-	switch {
-	case !slices.ContainsFunc(foreground.Argvs, runsMemo):
-	case c.CloseTabWhenOnlyMemoLeft:
-		return c.Client.CloseTab(only.TabID)
-	default:
+	if slices.ContainsFunc(foreground.Argvs, runsMemo) && !c.CloseTabWhenOnlyMemoLeft {
 		c.tellOnlyMemoLeft()
 	}
 	return nil

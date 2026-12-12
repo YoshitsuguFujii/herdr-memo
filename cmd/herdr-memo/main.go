@@ -225,8 +225,10 @@ func (a *app) screen(placement string) (*ui.Screen, error) {
 	if placement != "dock" && placement != "popup" {
 		return nil, usageError("ui needs dock or popup")
 	}
-	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID}
-	if config.Load(a.env.PluginConfigDir).Vim {
+	conf := config.Load(a.env.PluginConfigDir)
+	s := &ui.Screen{Placement: ui.Docked, Store: a.store, Client: a.client, HerdrBin: a.env.BinPath, PaneID: a.env.PaneID,
+		CloseTabWhenOnlyMemoLeft: conf.CloseTabWhenOnlyMemoLeft}
+	if conf.Vim {
 		s.Vim = editor.NewVim()
 	}
 	if placement == "popup" {
