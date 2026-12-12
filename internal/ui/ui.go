@@ -67,8 +67,8 @@ type Screen struct {
 	notice string
 	// closeAgain is set by a close the popup refused because the memo could not be saved, until the text changes.
 	closeAgain bool
-	// kept is the copy of an unsaved memo last kept beside it, so the same text is not copied twice.
-	kept struct{ text, path string }
+	// keptCopy is the last copy of an unsaved memo, so the same text is not copied twice.
+	keptCopy struct{ text, path string }
 	// closeButton is the columns of the top row the close button was last drawn on.
 	closeButton span
 	// closeClicked is when the close button was clicked once; zero while it waits for a first click.
@@ -542,10 +542,8 @@ func (s *Screen) hideMemo() (left bool) {
 	return s.quitting
 }
 
-// Herdr ends this program as it closes the pane, so all is done before the close:
-//   - the panes are read again: the user's last pane may have closed while :q! waited for another command of the memo
-//   - an unsaved memo is copied beside it
-//   - the tab's state forgets the pane, and names it again if the close failed
+// Herdr ends this program as it closes the pane, so all is done before the close. The user's last pane may
+// have closed while :q! waited for another command of the memo.
 func (s *Screen) closeOwnPane() (closed bool, err error) {
 	inMemoTab, err := s.readAlone()
 	if err != nil || !inMemoTab || s.alone {
@@ -656,11 +654,11 @@ func (s *Screen) saveBeforeExit() error {
 
 func (s *Screen) keepCopy() (path string, err error) {
 	text := s.buf.String()
-	if s.kept.path != "" && s.kept.text == text {
-		return s.kept.path, nil
+	if s.keptCopy.path != "" && s.keptCopy.text == text {
+		return s.keptCopy.path, nil
 	}
 	if path, err = s.Store.Rescue(s.Key, text); err == nil {
-		s.kept.text, s.kept.path = text, path
+		s.keptCopy.text, s.keptCopy.path = text, path
 	}
 	return path, err
 }
@@ -681,7 +679,6 @@ func (s *Screen) finishEditing() (left bool) {
 	return true
 }
 
-// A memo that cannot be saved stays open on the first close, so the bottom row can say so.
 func (s *Screen) refuseFirstCloseWhileUnsaved() bool {
 	if s.saver.Failed() == nil || s.closeAgain {
 		return false

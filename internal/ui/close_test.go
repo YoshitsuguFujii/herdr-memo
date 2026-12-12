@@ -387,7 +387,6 @@ func TestWithTheSettingOnATabLeftWithOnlyTheMemoDuringAFailedReadStaysOpenOnALat
 	}
 }
 
-// The tab is left to the user, who may move the pane back.
 func TestWithTheSettingOnTheTabStaysOpenWhenTheUsersLastPaneMovesToAnotherTab(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	turnOnClosingTheTab(s)
@@ -415,12 +414,11 @@ func TestWithTheSettingOnTheTabStaysOpenAndSaysNothingWhenAPaneIsSplitOffJustBef
 	if !srv.HasPane("w1:p3") {
 		t.Fatal("the tab closed with the pane split off in it")
 	}
-	if got := lastRow(s, sim); strings.Contains(got, "Not closing") {
+	if got := lastRow(s, sim); strings.TrimSpace(got) != "" {
 		t.Errorf("bottom row %q, want no word of a close nobody asked for", got)
 	}
 }
 
-// The memo pane alone in another tab would close that tab, and that tab's memo with it.
 func TestColonQBangInAMemoPaneMovedToAnotherTabLeavesItOpen(t *testing.T) {
 	s, _, srv := aloneScreen(t)
 	s.Vim = editor.NewVim()
@@ -457,7 +455,6 @@ func TestColonQBangKeepsTheMemoPaneOpenOnceWhileItsMemoCannotBeSaved(t *testing.
 	}
 }
 
-// Herdr ends the memo's program as it closes the memo pane, so nothing after the close may be left to do.
 func TestColonQBangForgetsTheMemoPaneBeforeItCloses(t *testing.T) {
 	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
@@ -616,7 +613,6 @@ func TestWithTheSettingOnACloseHerdrRefusesIsShownOnTheBottomRow(t *testing.T) {
 	}
 }
 
-// The user's last pane may close while :q! waits for another command of the memo to finish.
 func TestColonQBangLeavesTheMemoPaneOpenWhenTheUsersLastPaneClosesJustBefore(t *testing.T) {
 	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
