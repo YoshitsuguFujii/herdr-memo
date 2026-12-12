@@ -505,8 +505,8 @@ func (s *Screen) closeTab() {
 	}
 }
 
-// Nobody asked for this close, so a tab that is not to close says nothing. Herdr refusing the close is
-// still shown.
+// Nobody asked for this close, so a tab with another pane in it, or one whose panes cannot be read, says
+// nothing.
 func (s *Screen) closeLoneTab() (closed bool) {
 	s.saver.Flush()
 	if _, err := s.readAlone(); err != nil || !s.alone {
@@ -545,8 +545,8 @@ func (s *Screen) hideMemo() (left bool) {
 }
 
 // Herdr ends this program as it closes the pane, so all is done before the close. The panes are read last,
-// right before the close: the user's last pane may close while :q! waits for the plugin's other commands, or
-// while the copy and the state are written.
+// right before the close: the user's last pane may close while :q! waits for a show, hide or hook of the
+// plugin to finish, or while the copy and the state are written.
 func (s *Screen) closeOwnPane() (closed bool, err error) {
 	if s.saver.Failed() != nil {
 		if _, err := s.keepCopy(); err != nil {
@@ -567,7 +567,7 @@ func (s *Screen) closeOwnPane() (closed bool, err error) {
 		}
 	}
 	if named {
-		_ = s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = saved.PaneID, saved.ReturnPane })
+		err = errors.Join(err, s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = saved.PaneID, saved.ReturnPane }))
 	}
 	return false, err
 }

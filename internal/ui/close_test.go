@@ -193,6 +193,49 @@ func TestColonQInVimKeysSaysHowToCloseTheTabAndColonQBangClosesIt(t *testing.T) 
 	}
 }
 
+func TestColonQBangSavesTheMemoBeforeItReadsThePanesToCloseTheTab(t *testing.T) {
+	s, _, srv := aloneScreen(t)
+	s.Vim = editor.NewVim()
+	var saved string
+	srv.Before("pane.get", func(id string) {
+		if id == memoPane {
+			saved, _ = s.Store.Load(s.Key)
+		}
+	})
+	typeInto(s, "inote")
+	press(s, tcell.KeyEscape)
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if memoTabOpen(srv) {
+		t.Fatal("the tab stayed open")
+	}
+	if saved != "note" {
+		t.Fatalf("the memo held %q as the panes were read, want what was typed", saved)
+	}
+}
+
+func TestWithTheSettingOnTheMemoIsSavedBeforeThePanesAreReadToCloseTheTab(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	turnOnClosingTheTab(s)
+	var saved string
+	srv.Before("pane.get", func(id string) {
+		if id == memoPane {
+			saved, _ = s.Store.Load(s.Key)
+		}
+	})
+	typeInto(s, "note")
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	s.tick(time.Now())
+	if memoTabOpen(srv) {
+		t.Fatal("the tab stayed open")
+	}
+	if saved != "note" {
+		t.Fatalf("the memo held %q as the panes were read, want what was typed", saved)
+	}
+}
+
 func TestColonQBesideTheUsersPaneLeavesTheMemoPaneOpen(t *testing.T) {
 	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
@@ -699,6 +742,34 @@ func TestColonQBangReadsThePanesLastAfterKeepingTheCopyAndForgettingThePane(t *t
 	}
 	if named != "" || len(copies) != 1 {
 		t.Fatalf("the last read of the panes saw the state name %q and %d copies, want none and 1", named, len(copies))
+	}
+}
+
+func TestColonQBangThatCouldNotNameTheMemoPaneAgainSaysSo(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes the state into a folder closed to everyone")
+	}
+	s, _, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	shut := filepath.Dir(filepath.Dir(s.Store.MemoPath(s.Key)))
+	asked := 0
+	srv.Before("pane.layout", func(string) {
+		if asked++; asked == 2 {
+			_ = srv.Client().ClosePane(userPane)
+			_ = os.Chmod(shut, 0)
+		}
+	})
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o700) })
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if asked < 2 {
+		t.Fatalf(":q! read the panes %d times, and never after the user's last pane closed", asked)
+	}
+	if !srv.HasPane(memoPane) {
+		t.Fatal(":q! closed the last pane of the tab")
+	}
+	if !strings.Contains(s.notice, "permission denied") {
+		t.Fatalf("bottom row %q, want why the state could not name the memo pane again", s.notice)
 	}
 }
 
