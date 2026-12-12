@@ -89,7 +89,7 @@ setting was off or one whose close Herdr refused, stays open, with the hint on t
 tab whose last pane you moved to another tab, or one the memo pane could not read Herdr's panes for at the
 moment. Hiding the memo pane does nothing and notifies.
 
-`:q!` beside your panes closes the memo pane. In a memo pane you moved to another tab, it only gives the
+`:q!` beside your panes hides the memo pane. In a memo pane you moved to another tab, it only gives the
 keyboard back.
 
 - When you try to hide the memo pane, Herdr notifies "Only the memo is left in this tab" without a

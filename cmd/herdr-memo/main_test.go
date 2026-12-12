@@ -480,7 +480,7 @@ func TestTheMemoScreenUsesVimKeysOnlyWhenThePluginConfigTurnsThemOn(t *testing.T
 	}
 }
 
-// As the hooks do each time.
+// The memo pane runs as long as its tab, so a setting read once at the start would miss a change.
 func TestTheMemoPaneReadsTheSettingThatClosesTheTabAsItChanges(t *testing.T) {
 	dir := t.TempDir()
 	h := inTab(t, "", map[string]string{herdr.MemoTabVar: "w1:t1", "HERDR_PLUGIN_CONFIG_DIR": dir})
@@ -499,7 +499,7 @@ func TestTheMemoPaneReadsTheSettingThatClosesTheTabAsItChanges(t *testing.T) {
 	}
 }
 
-func TestTheHookLeavesATabWithOnlyTheMemoPaneToItWhenThePluginConfigSaysSo(t *testing.T) {
+func TestWithTheSettingOnTheHookDoesNotTellOfATabLeftWithOnlyTheMemoPane(t *testing.T) {
 	srv := herdrtest.Start(t)
 	srv.AddPane(herdrtest.Pane{ID: "w1:p2", Tab: "w1:t1", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv})
 	srv.Focus("w1:p2")
