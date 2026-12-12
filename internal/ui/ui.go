@@ -541,20 +541,26 @@ func (s *Screen) hideMemo() (left bool) {
 }
 
 // closeOwnPane reads the panes again inside the lock the commands run in: the user's last pane may have
-// closed while :q! waited for it. The state forgets the pane once Herdr closed it, as hiding with a key does.
+// closed while :q! waited for it. Herdr ends this program as it closes the pane, so the state forgets the
+// pane first, and names it again if the close failed.
 func (s *Screen) closeOwnPane() (closed bool, err error) {
 	inMemoTab, err := s.readAlone()
 	if err != nil || !inMemoTab || s.alone {
 		return false, err
 	}
-	if err := s.Client.ClosePluginPane(s.PaneID); err != nil {
+	saved := s.Store.LoadState(s.Key)
+	if saved.PaneID != s.PaneID {
+		err := s.Client.ClosePluginPane(s.PaneID)
+		return err == nil, err
+	}
+	if err := s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = "", "" }); err != nil {
 		return false, err
 	}
-	return true, s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) {
-		if st.PaneID == s.PaneID {
-			st.PaneID, st.ReturnPane = "", ""
-		}
-	})
+	if err := s.Client.ClosePluginPane(s.PaneID); err != nil {
+		_ = s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = saved.PaneID, saved.ReturnPane })
+		return false, err
+	}
+	return true, nil
 }
 
 // wheelRows is how far one turn of the wheel scrolls, as in vim.
