@@ -57,8 +57,8 @@ type Screen struct {
 	// alone is whether the memo pane was the only pane of its tab when the panes were last read; before
 	// closing the tab, also whether that tab is the memo's.
 	alone bool
-	// others are the other panes of the memo's tab when its panes were last read. A failed read leaves
-	// none, so the tab closes only right after a read that saw the pane that went.
+	// others are the other panes of the tab the memo pane was in when its panes were last read. A failed
+	// read leaves none, so the tab closes only right after a read that saw the pane that went.
 	others []string
 	// held are keys held back as the start of a binding.
 	held     []*tcell.EventKey
@@ -655,7 +655,9 @@ func (s *Screen) saveBeforeExit() error {
 func (s *Screen) keepCopy() (path string, err error) {
 	text := s.buf.String()
 	if s.keptCopy.path != "" && s.keptCopy.text == text {
-		return s.keptCopy.path, nil
+		if _, err := os.Stat(s.keptCopy.path); err == nil {
+			return s.keptCopy.path, nil
+		}
 	}
 	if path, err = s.Store.Rescue(s.Key, text); err == nil {
 		s.keptCopy.text, s.keptCopy.path = text, path

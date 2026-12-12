@@ -370,6 +370,19 @@ func TestColonQDoesNotAskToCloseATabAPaneWasSplitOffInSinceTheLastResize(t *test
 	}
 }
 
+func TestWithTheSettingOnTheTabStaysOpenWhenHerdrCannotSayWhetherTheUsersLastPaneClosed(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	turnOnClosingTheTab(s)
+	if err := srv.Client().ClosePane(userPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.Fail("pane.get", "server_busy")
+	s.tick(time.Now())
+	if !memoTabOpen(srv) {
+		t.Fatal("the tab closed")
+	}
+}
+
 func TestWithTheSettingOnATabLeftWithOnlyTheMemoDuringAFailedReadStaysOpenOnALaterResize(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	turnOnClosingTheTab(s)
@@ -491,7 +504,29 @@ func TestColonQBangAgainKeepsACopyOfTheUnsavedMemoBeforeItCloses(t *testing.T) {
 	}
 }
 
+func TestAGoneCopyOfTheUnsavedMemoIsWrittenAgain(t *testing.T) {
+	s, _, _ := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	unsavable(t, s.Store, s.Key)
+	typeInto(s, "inote")
+	press(s, tcell.KeyEscape)
+	_ = s.saveBeforeExit()
+	first, _ := s.Store.UnsavedCopies(s.Key)
+	for _, path := range first {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = s.saveBeforeExit()
+	if again, _ := s.Store.UnsavedCopies(s.Key); len(first) != 1 || len(again) != 1 {
+		t.Fatalf("%d copies, then %d once the first was gone, want 1 each", len(first), len(again))
+	}
+}
+
 func TestColonQBangLeavesTheMemoPaneOpenWhenNoCopyOfTheUnsavedMemoCanBeKept(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes the copy into a folder closed to everyone")
+	}
 	s, sim, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
 	unsavable(t, s.Store, s.Key)
