@@ -672,11 +672,15 @@ func TestColonQBangLeavesTheMemoPaneOpenWhenTheUsersLastPaneClosesJustBefore(t *
 func TestColonQBangThatCouldNotCloseTheMemoPaneKeepsItInTheState(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
+	if err := s.Store.UpdateState(s.Key, func(st *memo.TabState) { st.ReturnPane = userPane }); err != nil {
+		t.Fatal(err)
+	}
 	srv.Fail("plugin.pane.close", "internal")
 	typeInto(s, ":q!")
 	press(s, tcell.KeyEnter)
-	if got := s.Store.LoadState(s.Key).PaneID; got != memoPane {
-		t.Fatalf("the state names %q, want the memo pane still open", got)
+	if got := s.Store.LoadState(s.Key); got.PaneID != memoPane || got.ReturnPane != userPane {
+		t.Fatalf("the state names %q to return from %q, want the memo pane still open, returning to %q",
+			got.PaneID, got.ReturnPane, userPane)
 	}
 	if got := lastRow(s, sim); !strings.HasPrefix(got, "plugin.pane.close") {
 		t.Fatalf("bottom row %q, want why Herdr did not close the pane", got)

@@ -494,6 +494,7 @@ func (s *Screen) clickClose(at time.Time) {
 }
 
 func (s *Screen) closeTab() {
+	s.saver.Flush()
 	switch _, err := s.readAlone(); {
 	case err != nil:
 		s.notice = cause(err) + "; could not close the tab"
@@ -507,14 +508,15 @@ func (s *Screen) closeTab() {
 // Nobody asked for this close, so a tab that is not to close says nothing. Herdr refusing the close is
 // still shown.
 func (s *Screen) closeLoneTab() (closed bool) {
+	s.saver.Flush()
 	if _, err := s.readAlone(); err != nil || !s.alone {
 		return false
 	}
 	return s.closeTabNow()
 }
 
+// The memo is saved before the panes are read, so nothing comes between the read and the close.
 func (s *Screen) closeTabNow() (closed bool) {
-	s.saver.Flush()
 	if err := s.Client.CloseTab(s.Key.TabID); err != nil {
 		s.notice = cause(err) + "; could not close the tab"
 		return false

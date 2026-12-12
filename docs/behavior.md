@@ -65,8 +65,9 @@ If the memo was cleared from outside while you typed, your text is kept, and the
 ## When a save fails
 
 - The bottom row says so, and the memo keeps trying every second
-- While the memo cannot be saved, a popup stays open on `Esc`, and a memo pane beside your panes on `:q!`. Closing it again
-  keeps your text in a backup beside the memo, and the memo pane stays open if no backup can be written
+- While the memo cannot be saved, a popup stays open on `Esc`, and a memo pane beside your panes on
+  `:q!`. Closing it again keeps your text in a backup beside the memo, and the memo pane stays open if no
+  backup can be written
 - A memo pane closed by Herdr in that state leaves the same backup
 - `list` shows where each backup is
 
