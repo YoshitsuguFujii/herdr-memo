@@ -544,31 +544,32 @@ func (s *Screen) hideMemo() (left bool) {
 	return s.quitting
 }
 
-// Herdr ends this program as it closes the pane, so all is done before the close. The panes are read again
-// here, as the user's last pane may have closed while :q! waited for the plugin's other commands.
+// Herdr ends this program as it closes the pane, so all is done before the close. The panes are read last,
+// right before the close: the user's last pane may close while :q! waits for the plugin's other commands, or
+// while the copy and the state are written.
 func (s *Screen) closeOwnPane() (closed bool, err error) {
-	inMemoTab, err := s.readAlone()
-	if err != nil || !inMemoTab || s.alone {
-		return false, err
-	}
 	if s.saver.Failed() != nil {
 		if _, err := s.keepCopy(); err != nil {
 			return false, err
 		}
 	}
 	saved := s.Store.LoadState(s.Key)
-	if saved.PaneID != s.PaneID {
-		err := s.Client.ClosePluginPane(s.PaneID)
-		return err == nil, err
+	named := saved.PaneID == s.PaneID
+	if named {
+		if err := s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = "", "" }); err != nil {
+			return false, err
+		}
 	}
-	if err := s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = "", "" }); err != nil {
-		return false, err
+	inMemoTab, err := s.readAlone()
+	if err == nil && inMemoTab && !s.alone {
+		if err = s.Client.ClosePluginPane(s.PaneID); err == nil {
+			return true, nil
+		}
 	}
-	if err := s.Client.ClosePluginPane(s.PaneID); err != nil {
+	if named {
 		_ = s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = saved.PaneID, saved.ReturnPane })
-		return false, err
 	}
-	return true, nil
+	return false, err
 }
 
 // wheelRows is how far one turn of the wheel scrolls, as in vim.

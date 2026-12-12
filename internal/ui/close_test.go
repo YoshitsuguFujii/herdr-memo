@@ -376,7 +376,13 @@ func TestWithTheSettingOnTheTabStaysOpenWhenHerdrCannotSayWhetherTheUsersLastPan
 	if err := srv.Client().ClosePane(userPane); err != nil {
 		t.Fatal(err)
 	}
-	srv.Fail("pane.get", "server_busy")
+	srv.Before("pane.get", func(id string) {
+		if id == userPane {
+			srv.Fail("pane.get", "server_busy")
+		} else {
+			srv.Fail("pane.get", "")
+		}
+	})
 	s.tick(time.Now())
 	if !memoTabOpen(srv) {
 		t.Fatal("the tab closed")
@@ -666,6 +672,33 @@ func TestColonQBangLeavesTheMemoPaneOpenWhenTheUsersLastPaneClosesJustBefore(t *
 	}
 	if !srv.HasPane(memoPane) {
 		t.Fatal(":q! closed the last pane of the tab")
+	}
+	if got := s.Store.LoadState(s.Key).PaneID; got != memoPane {
+		t.Fatalf("the state names %q, want the memo pane it left open", got)
+	}
+}
+
+func TestColonQBangReadsThePanesLastAfterKeepingTheCopyAndForgettingThePane(t *testing.T) {
+	s, _, srv := dockedScreen(t)
+	s.Vim = editor.NewVim()
+	unsavable(t, s.Store, s.Key)
+	var named string
+	var copies []string
+	srv.Before("pane.layout", func(string) {
+		named = s.Store.LoadState(s.Key).PaneID
+		copies, _ = s.Store.UnsavedCopies(s.Key)
+	})
+	typeInto(s, "inote")
+	press(s, tcell.KeyEscape)
+	for range 2 {
+		typeInto(s, ":q!")
+		press(s, tcell.KeyEnter)
+	}
+	if srv.HasPane(memoPane) {
+		t.Fatal("the memo pane stayed open")
+	}
+	if named != "" || len(copies) != 1 {
+		t.Fatalf("the last read of the panes saw the state name %q and %d copies, want none and 1", named, len(copies))
 	}
 }
 
