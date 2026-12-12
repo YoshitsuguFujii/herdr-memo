@@ -65,7 +65,7 @@ type Screen struct {
 	quitting bool
 	// notice is shown on the bottom row until the next key.
 	notice string
-	// closeAgain is set by a close the popup refused because the memo could not be saved, until the text changes.
+	// closeAgain is set by a close refused because the memo could not be saved, until the text changes.
 	closeAgain bool
 	// keptCopy is the last copy of an unsaved memo, so the same text is not copied twice.
 	keptCopy struct{ text, path string }
@@ -504,7 +504,8 @@ func (s *Screen) closeTab() {
 	}
 }
 
-// Nobody asked for this close, so not closing says nothing.
+// Nobody asked for this close, so a tab that is not to close says nothing. Herdr refusing the close is
+// still shown.
 func (s *Screen) closeLoneTab() (closed bool) {
 	if _, err := s.readAlone(); err != nil || !s.alone {
 		return false
@@ -542,8 +543,8 @@ func (s *Screen) hideMemo() (left bool) {
 	return s.quitting
 }
 
-// Herdr ends this program as it closes the pane, so all is done before the close. The user's last pane may
-// have closed while :q! waited for another command of the memo.
+// Herdr ends this program as it closes the pane, so all is done before the close. The panes are read again
+// here, as the user's last pane may have closed while :q! waited for the plugin's other commands.
 func (s *Screen) closeOwnPane() (closed bool, err error) {
 	inMemoTab, err := s.readAlone()
 	if err != nil || !inMemoTab || s.alone {
@@ -774,7 +775,8 @@ func (s *Screen) closingTabIsOn() bool {
 	return s.CloseTabWhenOnlyMemoLeft != nil && s.CloseTabWhenOnlyMemoLeft()
 }
 
-// A pane moved to another tab is not closed: the user may bring it back.
+// A pane moved to another tab is not closed: the user may bring it back. Herdr still answers a moved pane by
+// the id it had, even once it is in another workspace and has a new one.
 func (s *Screen) lastOtherPaneClosed(before []string, lay herdr.Layout) bool {
 	if len(lay.Panes) != 1 || len(before) == 0 {
 		return false

@@ -661,6 +661,9 @@ func TestColonQBangLeavesTheMemoPaneOpenWhenTheUsersLastPaneClosesJustBefore(t *
 	})
 	typeInto(s, ":q!")
 	press(s, tcell.KeyEnter)
+	if asked < 2 {
+		t.Fatalf(":q! read the memo pane %d times, and never after the user's last pane closed", asked)
+	}
 	if !srv.HasPane(memoPane) {
 		t.Fatal(":q! closed the last pane of the tab")
 	}

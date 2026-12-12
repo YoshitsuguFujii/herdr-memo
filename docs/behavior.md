@@ -40,6 +40,8 @@ Details the [README](../README.md) leaves out: what happens in less common cases
 - The search matches stay lit until the text changes, a change from outside included. Coming back into
   the memo puts them out as well, and `n` or `N` lights them again. A match the selection covers is drawn
   reversed, not lit
+- `:q!` (or any quit command with `!`) beside your panes hides the memo pane. In a memo pane you moved to
+  another tab, it only gives the keyboard back
 
 ## Keys in a popup
 
@@ -63,7 +65,7 @@ If the memo was cleared from outside while you typed, your text is kept, and the
 ## When a save fails
 
 - The bottom row says so, and the memo keeps trying every second
-- While the memo cannot be saved, a popup stays open on `Esc`, and a memo pane on `:q!`. Closing it again
+- While the memo cannot be saved, a popup stays open on `Esc`, and a memo pane beside your panes on `:q!`. Closing it again
   keeps your text in a backup beside the memo, and the memo pane stays open if no backup can be written
 - A memo pane closed by Herdr in that state leaves the same backup
 - `list` shows where each backup is
@@ -81,16 +83,6 @@ If the memo was cleared from outside while you typed, your text is kept, and the
 When your other panes have closed and the memo pane is the last pane of its tab, hiding it does
 nothing: Herdr would close the tab with it, and the memo with the tab. The reason goes to the plugin's
 log (`herdr plugin log`).
-
-With `close_tab_when_only_memo_left = true`, the memo pane closes its tab, and the memo with it, at the
-moment your last pane in the tab closes or its shell exits. The notifications below for a pane closing or
-a shell exiting do not come. A tab that had only the memo pane before, such as one left so while the
-setting was off or one whose close Herdr refused, stays open, with the hint on the bottom row. So does a
-tab whose last pane you moved to another tab, or one the memo pane could not read Herdr's panes for at the
-moment. Hiding the memo pane does nothing and notifies.
-
-`:q!` beside your panes hides the memo pane. In a memo pane you moved to another tab, it only gives the
-keyboard back.
 
 - When you try to hide the memo pane, Herdr notifies "Only the memo is left in this tab" without a
   sound. While the tab you are looking at has only the memo pane left, it notifies the same when a shell
@@ -118,6 +110,13 @@ When that last pane is the plain shell a memo pane leaves after a restart, it
 stays open and becomes one of your panes. Show, toggle and edit open a new memo pane beside it, hide does
 nothing, and the restore after the restart opens the memo pane beside it. The popup key opens the
 popup, as in any other tab.
+
+With `close_tab_when_only_memo_left = true`, the memo pane closes its tab, and the memo with it, at the
+moment your last pane in the tab closes or its shell exits. The notifications above for a pane closing or
+a shell exiting do not come. A tab that had only the memo pane before, such as one left so while the
+setting was off or one whose close Herdr refused, stays open, with the hint on the bottom row. So does a
+tab whose last pane you moved to another tab, or one the memo pane could not read Herdr's panes for at the
+moment. Hiding the memo pane does nothing and notifies.
 
 ## Restart
 
