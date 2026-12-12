@@ -288,7 +288,7 @@ func (s *Screen) runCommandLine() (left bool) {
 		if s.Placement != Docked {
 			return s.finishEditing()
 		}
-		inMemoTab, err := s.readAlone()
+		inMemoTab, err := s.readTab()
 		if err != nil {
 			s.notice = cause(err) + "; could not read the tab's panes"
 			return false
@@ -495,7 +495,7 @@ func (s *Screen) clickClose(at time.Time) {
 
 func (s *Screen) closeTab() {
 	s.saver.Flush()
-	switch _, err := s.readAlone(); {
+	switch _, err := s.readTab(); {
 	case err != nil:
 		s.notice = cause(err) + "; could not close the tab"
 	case !s.alone:
@@ -509,7 +509,7 @@ func (s *Screen) closeTab() {
 // nothing.
 func (s *Screen) closeLoneTab() (closed bool) {
 	s.saver.Flush()
-	if _, err := s.readAlone(); err != nil || !s.alone {
+	if _, err := s.readTab(); err != nil || !s.alone {
 		return false
 	}
 	return s.closeTabNow()
@@ -560,7 +560,7 @@ func (s *Screen) closeOwnPane() (closed bool, err error) {
 			return false, err
 		}
 	}
-	inMemoTab, err := s.readAlone()
+	inMemoTab, err := s.readTab()
 	if err == nil && inMemoTab && !s.alone {
 		if err = s.Client.ClosePluginPane(s.PaneID); err == nil {
 			return true, nil
@@ -706,9 +706,10 @@ func cause(err error) string {
 	return err.Error()
 }
 
-// readAlone reads the panes again before closing the memo pane or the tab: a pane split off since the last
-// resize would close with the tab, and a memo pane moved to another tab would close that tab instead.
-func (s *Screen) readAlone() (inMemoTab bool, err error) {
+// readTab reads the panes again before closing the memo pane or the tab, and says whether the memo pane is
+// still in its own tab: a pane split off since the last resize would close with the tab, and a memo pane
+// moved to another tab would close that tab instead.
+func (s *Screen) readTab() (inMemoTab bool, err error) {
 	pane, found, err := s.Client.Pane(s.PaneID)
 	if err != nil {
 		return false, err

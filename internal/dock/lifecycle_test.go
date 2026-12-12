@@ -556,7 +556,7 @@ func TestAPaneGoneKeepsEveryMemoWhenHerdrAnswersWithoutTheTabList(t *testing.T) 
 	}
 }
 
-func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingButStillForgetsClosedTabsMemos(t *testing.T) {
+func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClosesNoTabButStillForgetsClosedTabsMemos(t *testing.T) {
 	for _, name := range []string{"pane.closed", "pane.exited"} {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})

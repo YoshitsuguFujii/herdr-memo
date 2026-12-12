@@ -697,7 +697,7 @@ func TestWithTheSettingOnACloseHerdrRefusesIsShownOnTheBottomRow(t *testing.T) {
 	}
 }
 
-func TestColonQBangLeavesTheMemoPaneOpenWhenTheUsersLastPaneClosesJustBefore(t *testing.T) {
+func TestColonQBangLeavesTheMemoPaneOpenAndInTheStateWhenTheUsersLastPaneClosesJustBefore(t *testing.T) {
 	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
 	asked := 0
@@ -745,7 +745,7 @@ func TestColonQBangReadsThePanesLastAfterKeepingTheCopyAndForgettingThePane(t *t
 	}
 }
 
-func TestColonQBangThatCouldNotNameTheMemoPaneAgainSaysSo(t *testing.T) {
+func TestColonQBangThatCouldNotPutTheMemoPaneBackInTheStateSaysWhy(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes the state into a folder closed to everyone")
 	}
