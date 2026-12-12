@@ -521,7 +521,7 @@ func (s *Screen) closeTabNow() (closed bool) {
 
 func (s *Screen) hideMemo() (left bool) {
 	s.saver.Flush()
-	if s.staysOpenOnFailedSave() {
+	if s.refuseFirstCloseWhileUnsaved() {
 		return false
 	}
 	var closed bool
@@ -650,7 +650,7 @@ func (s *Screen) saveBeforeExit() error {
 func (s *Screen) finishEditing() (left bool) {
 	s.saver.Flush()
 	if s.Placement == Popup {
-		if s.staysOpenOnFailedSave() {
+		if s.refuseFirstCloseWhileUnsaved() {
 			return false
 		}
 		s.quitting = true
@@ -664,7 +664,7 @@ func (s *Screen) finishEditing() (left bool) {
 }
 
 // A memo that cannot be saved stays open on the first close, so the bottom row can say so.
-func (s *Screen) staysOpenOnFailedSave() bool {
+func (s *Screen) refuseFirstCloseWhileUnsaved() bool {
 	if s.saver.Failed() == nil || s.closeAgain {
 		return false
 	}
