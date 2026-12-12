@@ -514,8 +514,7 @@ func (s *Screen) closeTabNow() {
 	}
 }
 
-// Closing the memo pane ends this program, so the memo is saved first.
-// The state forgets the pane first, as hiding with a key does: closing the pane ends this program. A pane
+// Closing the memo pane ends this program, so the memo is saved and the state forgets the pane first. A pane
 // that then stays open is still found by its label.
 func (s *Screen) hideMemo() (left bool) {
 	s.saver.Flush()
