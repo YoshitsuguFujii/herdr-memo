@@ -69,14 +69,14 @@ func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) er
 // A tab that ends with its last pane gets no tab.closed, so the tabs Herdr still lists decide which
 // memos go.
 func (c Controller) handlePaneGone(instance, name, workspaceID, contextTab string) error {
-	var onlyMemoErr error
+	var tellErr error
 	switch {
 	case name == "pane.closed":
-		onlyMemoErr = c.handleOnlyMemoLeft(workspaceID, "")
+		tellErr = c.tellIfOnlyMemoLeft(workspaceID, "")
 	// Herdr runs the pane.exited hook with the context of the exited pane's tab. Without it, the tab the
 	// user is in may have been left with only its memo pane long before.
 	case contextTab != "":
-		onlyMemoErr = c.handleOnlyMemoLeft(workspaceID, contextTab)
+		tellErr = c.tellIfOnlyMemoLeft(workspaceID, contextTab)
 	}
 	forgetErr := c.Store.OneAtATime(instance, func() error {
 		keys, tabs, err := c.memosAndTabs(instance)
@@ -86,15 +86,15 @@ func (c Controller) handlePaneGone(instance, name, workspaceID, contextTab strin
 		_, closed := splitByListedTab(keys, tabs)
 		return c.deleteAll(closed)
 	})
-	return errors.Join(onlyMemoErr, forgetErr)
+	return errors.Join(tellErr, forgetErr)
 }
 
 // A tab elsewhere may have been left with only its memo pane long before. pane.closed comes after the pane
 // is gone and does not say its tab, so paneTab is "" for it.
 //
 // The workspace is gone when its last pane closed, and the memo pane can close before its processes are
-// asked for. Neither leaves a tab with only the memo pane.
-func (c Controller) handleOnlyMemoLeft(workspaceID, paneTab string) error {
+// asked for. Neither leaves a tab with only the memo pane to tell about.
+func (c Controller) tellIfOnlyMemoLeft(workspaceID, paneTab string) error {
 	panes, err := c.Client.Panes(workspaceID)
 	if herdr.IsCode(err, "workspace_not_found") {
 		return nil

@@ -259,7 +259,6 @@ func TestWithTheSettingOnTheMemoPaneClosesTheTabOnceTheUsersLastPaneCloses(t *te
 	}
 }
 
-// A tab may have been left with only the memo while the setting was off, or by a close Herdr refused.
 func TestWithTheSettingOnATabThatWasAlreadyOnlyTheMemoStaysOpenOnAResize(t *testing.T) {
 	s, sim, srv := aloneScreen(t)
 	s.CloseTabWhenOnlyMemoLeft = true

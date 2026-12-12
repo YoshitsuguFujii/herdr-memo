@@ -561,8 +561,7 @@ func tabOpen(srv *herdrtest.Server, tab string) bool {
 	return slices.ContainsFunc(srv.Panes(), func(p herdrtest.Pane) bool { return p.Tab == tab })
 }
 
-// The memo pane closes its tab itself, so the hook neither tells of it nor closes a tab: the tab it sees
-// may have had only its memo pane long before.
+// The memo pane closes its tab itself; the tab the hook sees may have had only its memo pane long before.
 func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClosesNoTab(t *testing.T) {
 	for _, name := range []string{"pane.closed", "pane.exited"} {
 		t.Run(name, func(t *testing.T) {
