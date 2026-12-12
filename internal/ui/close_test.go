@@ -52,14 +52,7 @@ func topRow(s *Screen, sim tcell.SimulationScreen) string {
 	return row(sim, 0)
 }
 
-func memoTabOpen(srv *herdrtest.Server) bool {
-	for _, p := range srv.Panes() {
-		if p.Tab == "w1:t1" {
-			return true
-		}
-	}
-	return false
-}
+func memoTabOpen(srv *herdrtest.Server) bool { return srv.HasTab("w1:t1") }
 
 func TestTheCloseButtonStandsOutAtTheTopRightAndClosesTheTabOnTheSecondClick(t *testing.T) {
 	s, sim, srv := aloneScreen(t)
@@ -197,15 +190,6 @@ func TestColonQInVimKeysSaysHowToCloseTheTabAndColonQBangClosesIt(t *testing.T) 
 	}
 }
 
-func paneOpen(srv *herdrtest.Server, id string) bool {
-	for _, p := range srv.Panes() {
-		if p.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
 func TestColonQBesideTheUsersPaneLeavesTheMemoPaneOpen(t *testing.T) {
 	s, _, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
@@ -215,7 +199,7 @@ func TestColonQBesideTheUsersPaneLeavesTheMemoPaneOpen(t *testing.T) {
 	if got := srv.Focused(); got != userPane {
 		t.Fatalf("focus on %q, want the user's pane", got)
 	}
-	if !paneOpen(srv, memoPane) {
+	if !srv.HasPane(memoPane) {
 		t.Fatal(":q closed the memo pane")
 	}
 }
@@ -230,10 +214,10 @@ func TestColonQBangBesideTheUsersPaneClosesOnlyTheMemoPaneAndKeepsWhatWasTyped(t
 			press(s, tcell.KeyEscape)
 			typeInto(s, ":"+line)
 			press(s, tcell.KeyEnter)
-			if paneOpen(srv, memoPane) {
+			if srv.HasPane(memoPane) {
 				t.Fatalf(":%s left the memo pane open", line)
 			}
-			if !paneOpen(srv, userPane) {
+			if !srv.HasPane(userPane) {
 				t.Fatalf(":%s closed the user's pane", line)
 			}
 			if !s.quitting {
@@ -280,7 +264,7 @@ func TestWithTheSettingOnTheTabStaysOpenWhenAPaneIsSplitOffBeforeTheMemoSeesTheR
 	sim.SetSize(118, 40)
 	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Y: 30, Width: 120, Height: 10}})
 	s.handle(tcell.NewEventResize(118, 40))
-	if !paneOpen(srv, "w1:p3") {
+	if !srv.HasPane("w1:p3") {
 		t.Fatal("the tab closed with the pane split off in it")
 	}
 }
@@ -408,7 +392,7 @@ func TestColonQBangInAMemoPaneMovedToAnotherTabLeavesItOpen(t *testing.T) {
 		Rect: herdr.Rect{Width: 120, Height: 40}})
 	typeInto(s, ":q!")
 	press(s, tcell.KeyEnter)
-	if !paneOpen(srv, memoPane) {
+	if !srv.HasPane(memoPane) {
 		t.Fatal(":q! closed the memo pane alone in another tab")
 	}
 }

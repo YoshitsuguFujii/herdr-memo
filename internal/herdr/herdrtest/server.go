@@ -158,6 +158,14 @@ func (s *Server) Panes() []Pane {
 	return append([]Pane(nil), s.panes...)
 }
 
+func (s *Server) HasPane(id string) bool {
+	return slices.ContainsFunc(s.Panes(), func(p Pane) bool { return p.ID == id })
+}
+
+func (s *Server) HasTab(tab string) bool {
+	return slices.ContainsFunc(s.Panes(), func(p Pane) bool { return p.Tab == tab })
+}
+
 func (s *Server) Focused() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

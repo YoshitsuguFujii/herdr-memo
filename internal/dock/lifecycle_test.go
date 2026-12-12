@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -557,10 +556,6 @@ func TestAPaneGoneKeepsEveryMemoWhenHerdrAnswersWithoutTheTabList(t *testing.T) 
 	}
 }
 
-func tabOpen(srv *herdrtest.Server, tab string) bool {
-	return slices.ContainsFunc(srv.Panes(), func(p herdrtest.Pane) bool { return p.Tab == tab })
-}
-
 // The memo pane closes its tab itself; the tab the hook sees may have had only its memo pane long before.
 func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClosesNoTab(t *testing.T) {
 	for _, name := range []string{"pane.closed", "pane.exited"} {
@@ -573,7 +568,7 @@ func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClose
 			if got := srv.Notifications(); len(got) != 0 {
 				t.Errorf("notifications %+v, want none", got)
 			}
-			if !tabOpen(srv, runningMemo.Tab) {
+			if !srv.HasTab(runningMemo.Tab) {
 				t.Fatal("the hook closed the tab")
 			}
 		})
