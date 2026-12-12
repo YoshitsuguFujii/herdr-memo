@@ -23,8 +23,9 @@ type Controller struct {
 	// Log gets problems that do not fail the command. Run by Herdr, they go to its plugin log; run from a
 	// shell, they show in the terminal.
 	Log io.Writer
-	// CloseTabWhenOnlyMemoLeft leaves a tab with only its memo pane to the memo pane, which closes it.
-	CloseTabWhenOnlyMemoLeft bool
+	// MemoPaneClosesTab is set when a tab left with only its memo pane is closed by that memo pane, so the
+	// hooks do not tell of it.
+	MemoPaneClosesTab bool
 }
 
 // Commands run one at a time: a held key fires toggles faster than they finish, and two toggles

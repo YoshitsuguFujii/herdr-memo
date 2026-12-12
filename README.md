@@ -192,7 +192,7 @@ by default; the bottom row shows the hint regardless of the delivery setting. Se
 
 The memo pane stays so that closing your last pane does not delete the memo by surprise. To close the
 tab instead once your last pane in it closes, put `close_tab_when_only_memo_left = true` in `config.toml`
-in the folder `herdr plugin config-dir herdr-memo` prints.
+in the folder `herdr plugin config-dir herdr-memo` prints. It applies to memo panes opened after that.
 
 > [!WARNING]
 > With this setting on, closing your last pane in a tab deletes the tab's memo too, with no question and

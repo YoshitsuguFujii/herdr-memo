@@ -566,7 +566,7 @@ func TestWithTheSettingOnAPaneGoingThatLeavesOnlyTheMemoPaneTellsNothingAndClose
 	for _, name := range []string{"pane.closed", "pane.exited"} {
 		t.Run(name, func(t *testing.T) {
 			srv, c := herdrWith(t, runningMemo.ID, runningMemo, herdrtest.Pane{ID: "w1:p3", Tab: "w1:t2"})
-			c.CloseTabWhenOnlyMemoLeft = true
+			c.MemoPaneClosesTab = true
 			if err := c.HandleEvent("default", name, paneGoneEvent(name), runningMemo.Tab); err != nil {
 				t.Fatal(err)
 			}

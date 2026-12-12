@@ -269,7 +269,7 @@ func TestWithTheSettingOnATabThatWasAlreadyOnlyTheMemoStaysOpenOnAResize(t *test
 	}
 }
 
-func TestWithTheSettingOnTheTabStaysOpenWhenAPaneIsSplitOffBeforeTheMemoClosesIt(t *testing.T) {
+func TestWithTheSettingOnTheTabStaysOpenWhenAPaneIsSplitOffBeforeTheMemoSeesTheResize(t *testing.T) {
 	s, sim, srv := dockedScreen(t)
 	s.CloseTabWhenOnlyMemoLeft = true
 	if err := srv.Client().ClosePane(userPane); err != nil {
@@ -380,5 +380,35 @@ func TestColonQDoesNotAskToCloseATabAPaneWasSplitOffInSinceTheLastResize(t *test
 	}
 	if !memoTabOpen(srv) {
 		t.Fatal(":q closed the tab")
+	}
+}
+
+func TestWithTheSettingOnATabThatWasAlreadyOnlyTheMemoStaysOpenAfterAFailedReadOfThePanes(t *testing.T) {
+	s, sim, srv := aloneScreen(t)
+	s.CloseTabWhenOnlyMemoLeft = true
+	srv.Fail("pane.layout", "server_busy")
+	s.fitWidth(0)
+	srv.Fail("pane.layout", "")
+	srv.SetLayout(herdr.Rect{Width: 100, Height: 40})
+	resized(s, sim, srv, herdr.Rect{Width: 100, Height: 40}, 98)
+	if !memoTabOpen(srv) {
+		t.Fatal("the tab closed")
+	}
+}
+
+// The memo pane alone in another tab would close that tab, and that tab's memo with it.
+func TestColonQBangInAMemoPaneMovedToAnotherTabLeavesItOpen(t *testing.T) {
+	s, _, srv := aloneScreen(t)
+	s.Vim = editor.NewVim()
+	if err := srv.Client().ClosePane(memoPane); err != nil {
+		t.Fatal(err)
+	}
+	srv.AddPane(herdrtest.Pane{ID: "w1:p3", Tab: "w1:t1", Rect: herdr.Rect{Width: 120, Height: 40}})
+	srv.AddPane(herdrtest.Pane{ID: memoPane, Tab: "w1:t2", Label: dock.PaneTitle, Argv: herdrtest.MemoArgv,
+		Rect: herdr.Rect{Width: 120, Height: 40}})
+	typeInto(s, ":q!")
+	press(s, tcell.KeyEnter)
+	if !paneOpen(srv, memoPane) {
+		t.Fatal(":q! closed the memo pane alone in another tab")
 	}
 }

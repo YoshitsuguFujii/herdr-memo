@@ -493,7 +493,7 @@ func TestClosingTheTabWithItsLastPaneIsOnOnlyWhenThePluginConfigTurnsItOn(t *tes
 		if s.CloseTabWhenOnlyMemoLeft != want {
 			t.Errorf("config %q: the memo pane closes the tab %v, want %v", content, s.CloseTabWhenOnlyMemoLeft, want)
 		}
-		if got := h.app.controller().CloseTabWhenOnlyMemoLeft; got != want {
+		if got := h.app.controller().MemoPaneClosesTab; got != want {
 			t.Errorf("config %q: the hooks leave the tab to the memo pane %v, want %v", content, got, want)
 		}
 	}

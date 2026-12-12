@@ -71,6 +71,7 @@ func (c Controller) HandleEvent(instance, name, eventJSON, contextTab string) er
 func (c Controller) handlePaneGone(instance, name, workspaceID, contextTab string) error {
 	var tellErr error
 	switch {
+	case c.MemoPaneClosesTab:
 	case name == "pane.closed":
 		tellErr = c.tellIfOnlyMemoLeft(workspaceID, "")
 	// Herdr runs the pane.exited hook with the context of the exited pane's tab. Without it, the tab the
@@ -117,7 +118,7 @@ func (c Controller) tellIfOnlyMemoLeft(workspaceID, paneTab string) error {
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(foreground.Argvs, runsMemo) && !c.CloseTabWhenOnlyMemoLeft {
+	if slices.ContainsFunc(foreground.Argvs, runsMemo) {
 		c.tellOnlyMemoLeft()
 	}
 	return nil

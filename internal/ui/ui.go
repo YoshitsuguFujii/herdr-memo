@@ -56,6 +56,9 @@ type Screen struct {
 	// alone is whether the memo pane was the only pane of its tab when the panes were last read; before
 	// closing the tab, also whether that tab is the memo's.
 	alone bool
+	// othersSeen is whether another pane was in the memo's tab when the panes were last listed. A failed
+	// read lists no pane and leaves it false, so the tab closes only right after a read that saw another.
+	othersSeen bool
 	// held are keys held back as the start of a binding.
 	held     []*tcell.EventKey
 	quitting bool
@@ -282,12 +285,14 @@ func (s *Screen) runCommandLine() (left bool) {
 		if s.Placement != Docked {
 			return s.finishEditing()
 		}
-		if err := s.readAlone(); err != nil {
+		inMemoTab, err := s.readAlone()
+		if err != nil {
 			s.notice = cause(err) + "; could not read the tab's panes"
 			return false
 		}
 		switch bang := strings.HasSuffix(line, "!"); {
-		case !s.alone && bang:
+		// A memo pane moved to another tab may be the last pane there, and closing it would close that tab.
+		case !s.alone && bang && inMemoTab:
 			return s.hideMemo()
 		case !s.alone:
 			return s.finishEditing()
@@ -480,7 +485,7 @@ func (s *Screen) clickClose(at time.Time) {
 }
 
 func (s *Screen) closeTab() {
-	switch err := s.readAlone(); {
+	switch _, err := s.readAlone(); {
 	case err != nil:
 		s.notice = cause(err) + "; could not close the tab"
 	case !s.alone:
@@ -617,22 +622,24 @@ func cause(err error) string {
 
 // readAlone reads the panes again before closing the tab with them: a pane split off since the last resize
 // would close with the tab, and a memo pane moved to another tab would close its memo's tab instead.
-func (s *Screen) readAlone() error {
+func (s *Screen) readAlone() (inMemoTab bool, err error) {
 	pane, found, err := s.Client.Pane(s.PaneID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	lay, err := s.Client.Layout(s.PaneID)
 	if err != nil {
-		return err
+		return false, err
 	}
-	s.alone = found && pane.TabID == s.Key.TabID && len(lay.Panes) == 1
-	return nil
+	inMemoTab = found && pane.TabID == s.Key.TabID
+	s.alone = inMemoTab && len(lay.Panes) == 1
+	return inMemoTab, nil
 }
 
 func (s *Screen) fitWidth(remembered int) {
 	lay, err := dock.SizePane(s.Client, s.HerdrBin, s.PaneID, dock.Cols(remembered)+dock.Chrome)
 	s.alone = len(lay.Panes) == 1
+	s.seePanes(lay)
 	if err != nil {
 		return
 	}
@@ -647,9 +654,8 @@ func (s *Screen) followResize() {
 	if err != nil {
 		return
 	}
-	wasAlone := s.alone
 	s.alone = len(lay.Panes) == 1
-	if s.alone && !wasAlone && s.CloseTabWhenOnlyMemoLeft {
+	if s.seePanes(lay) && s.CloseTabWhenOnlyMemoLeft {
 		s.closeTab()
 		return
 	}
@@ -664,6 +670,12 @@ func (s *Screen) followResize() {
 			_ = s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.Cols = cols })
 		}
 	}
+}
+
+func (s *Screen) seePanes(lay herdr.Layout) (lastOtherWent bool) {
+	lastOtherWent = s.othersSeen && len(lay.Panes) == 1
+	s.othersSeen = len(lay.Panes) > 1
+	return lastOtherWent
 }
 
 func (s *Screen) rememberLayout(lay herdr.Layout) {
