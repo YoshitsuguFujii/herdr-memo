@@ -566,8 +566,13 @@ func (s *Screen) closeOwnPane() (closed bool, err error) {
 			return true, nil
 		}
 	}
-	if named {
-		err = errors.Join(err, s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) { st.PaneID, st.ReturnPane = saved.PaneID, saved.ReturnPane }))
+	if !named {
+		return false, err
+	}
+	if restoreErr := s.Store.UpdateExistingState(s.Key, func(st *memo.TabState) {
+		st.PaneID, st.ReturnPane = saved.PaneID, saved.ReturnPane
+	}); restoreErr != nil {
+		return false, restoreErr
 	}
 	return false, err
 }

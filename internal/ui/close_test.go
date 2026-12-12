@@ -749,7 +749,7 @@ func TestColonQBangThatCouldNotNameTheMemoPaneAgainSaysSo(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root writes the state into a folder closed to everyone")
 	}
-	s, _, srv := dockedScreen(t)
+	s, sim, srv := dockedScreen(t)
 	s.Vim = editor.NewVim()
 	shut := filepath.Dir(filepath.Dir(s.Store.MemoPath(s.Key)))
 	asked := 0
@@ -768,8 +768,8 @@ func TestColonQBangThatCouldNotNameTheMemoPaneAgainSaysSo(t *testing.T) {
 	if !srv.HasPane(memoPane) {
 		t.Fatal(":q! closed the last pane of the tab")
 	}
-	if !strings.Contains(s.notice, "permission denied") {
-		t.Fatalf("bottom row %q, want why the state could not name the memo pane again", s.notice)
+	if got := lastRow(s, sim); !strings.HasPrefix(got, "permission denied") {
+		t.Fatalf("bottom row %q, want why the state could not name the memo pane again", got)
 	}
 }
 
