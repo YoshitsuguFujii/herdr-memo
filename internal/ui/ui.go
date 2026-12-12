@@ -515,7 +515,6 @@ func (s *Screen) closeLoneTab() (closed bool) {
 	return s.closeTabNow()
 }
 
-// The memo is saved before the panes are read, so nothing comes between the read and the close.
 func (s *Screen) closeTabNow() (closed bool) {
 	if err := s.Client.CloseTab(s.Key.TabID); err != nil {
 		s.notice = cause(err) + "; could not close the tab"
