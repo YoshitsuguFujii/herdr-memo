@@ -23,7 +23,7 @@ type harness struct {
 // newHarness builds the CLI for one Herdr session whose socket does not answer.
 func newHarness(t *testing.T, stateDir, session string, stdin string, interactive bool) harness {
 	t.Helper()
-	socket := filepath.Join(t.TempDir(), "herdr.sock")
+	socket, settings := filepath.Join(t.TempDir(), "herdr.sock"), t.TempDir()
 	if session != "" {
 		socket = filepath.Join(t.TempDir(), "sessions", session, "herdr.sock")
 	}
@@ -33,6 +33,8 @@ func newHarness(t *testing.T, stateDir, session string, stdin string, interactiv
 			return socket
 		case "HERDR_PLUGIN_STATE_DIR":
 			return stateDir
+		case "HERDR_PLUGIN_CONFIG_DIR":
+			return settings
 		}
 		return ""
 	})
@@ -523,13 +525,18 @@ func TestWithTheSettingOnTheHookDoesNotTellOfATabLeftWithOnlyTheMemoPane(t *test
 // inTab builds the CLI as Herdr runs it, with the given variables besides the socket and state folder.
 func inTab(t *testing.T, socket string, vars map[string]string) harness {
 	t.Helper()
-	state := t.TempDir()
+	state, settings := t.TempDir(), t.TempDir()
 	env := herdr.ReadEnv(func(name string) string {
 		switch name {
 		case "HERDR_SOCKET_PATH":
 			return socket
 		case "HERDR_PLUGIN_STATE_DIR":
 			return state
+		case "HERDR_PLUGIN_CONFIG_DIR":
+			if dir, ok := vars[name]; ok {
+				return dir
+			}
+			return settings
 		}
 		return vars[name]
 	})
