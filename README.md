@@ -132,7 +132,7 @@ Turn them on with `vim = true` in the [settings](#settings).
 | Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~`, `Ctrl-A` `Ctrl-X` to add to or take from a number |
 | Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
 | Visual mode | `v` for characters, `V` for lines, `Ctrl-V` for a rectangle; `gv` selects the last selection again |
-| Command line | `:q` leaves the memo. `:q!` hides the memo pane when your panes are beside it, and closes the tab when only the memo pane is left. `:wq`, `:x`, `:qa` and the like do the same. `:w` does nothing: the memo is saved as you type |
+| Command line | `:q` leaves the memo (with only the memo pane left, it only says that `:q!` closes the tab). `:q!` hides the memo pane when your panes are beside it, and closes the tab when only the memo pane is left. `:wq`, `:x`, `:qa` and the like do the same. `:w` does nothing: the memo is saved as you type |
 
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `/` finds the text as typed, not a pattern
