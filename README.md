@@ -165,6 +165,43 @@ Herdr also notifies you, if its `[ui.toast] delivery` setting lets it (off by de
 `close_tab_when_only_memo_left` on, a pane closing gives no notification. See
 [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
 
+## What the tab is working on
+
+`task` keeps a block at the top of the memo that says what the tab is working on, so with several agent
+sessions open you can tell them apart. Opening the memo shows it first; the rule under it is drawn across
+the pane.
+
+```
+## Task
+Login bug: retry the token refresh
+
+---
+(the rest of your memo, which task never changes)
+```
+
+With a Claude Code `UserPromptSubmit` hook, the first prompt of each session goes there as written, and
+Claude is asked to replace it with a one- or two-line summary. Later prompts of the same session leave it
+alone; a new session, including after `/clear`, replaces it. Add this to `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task --hook"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Outside Herdr the hook does nothing.
+
 ## Settings
 
 herdr-memo's settings go in `config.toml` in the folder `herdr plugin config-dir herdr-memo` prints.
@@ -200,8 +237,10 @@ herdr-memo append "waiting for review"
 |---|---|
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
 | `append <text>` | Add a line at the end of the memo. Text after `--` is taken as written |
+| `task <text>` | Replace the [task at the top of the memo](#what-the-tab-is-working-on). Text after `--` is taken as written |
+| `task --hook` | Read a Claude Code `UserPromptSubmit` event on stdin and put the first prompt of each session in the task |
 | `clear` | Empty the memo |
-| `list` | List the memos of this Herdr session, and the backups of unsaved text |
+| `list` | List the memos of this Herdr session with their first line (the task, when there is one), and the backups of unsaved text |
 | `path` | Print the memo's file path, to open it in another editor |
 | `purge` | Delete every memo of every session, with the backups. Asks first; `--yes` skips the question |
 

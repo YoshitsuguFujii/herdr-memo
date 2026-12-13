@@ -412,3 +412,66 @@ func TestDeleteRemovesTheTabsUnsavedCopiesButNotAnotherTabs(t *testing.T) {
 		}
 	}
 }
+
+func TestSetTaskPutsTheTaskAboveTheMemoAndReplacesOnlyThatBlockLater(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.Save(k, "- [ ] my own note\n---\nbelow a rule of my own\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTask(k, "fix the login bug\nand add a test"); err != nil {
+		t.Fatal(err)
+	}
+	first := "## Task\nfix the login bug\nand add a test\n\n---\n- [ ] my own note\n---\nbelow a rule of my own\n"
+	if body, _ := s.Load(k); body != first {
+		t.Fatalf("after the first task: %q", body)
+	}
+	if err := s.SetTask(k, "login bug: retry the token refresh"); err != nil {
+		t.Fatal(err)
+	}
+	second := "## Task\nlogin bug: retry the token refresh\n\n---\n- [ ] my own note\n---\nbelow a rule of my own\n"
+	if body, _ := s.Load(k); body != second {
+		t.Fatalf("after the second task: %q", body)
+	}
+}
+
+func TestSetTaskOnAnEmptyMemoWritesOnlyTheTask(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.SetTask(k, "write the README\n"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nwrite the README\n\n---\n" {
+		t.Fatalf("memo = %q", body)
+	}
+}
+
+// A rule inside the task would otherwise end the block early, and the next task would leave the rest behind.
+func TestARuleInsideTheTaskTextIsReplacedWithTheNextTask(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.SetTask(k, "before\n---\nafter"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTask(k, "summary"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nsummary\n\n---\n" {
+		t.Fatalf("memo = %q", body)
+	}
+}
+
+// Without the closing rule there is no telling where the task ended, so the memo is kept whole below.
+func TestATaskHeadingWithoutItsClosingRuleIsKeptAndTheTaskGoesAboveIt(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.Save(k, "## Task\nold task\nmy note\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTask(k, "new task"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nnew task\n\n---\n## Task\nold task\nmy note\n" {
+		t.Fatalf("memo = %q", body)
+	}
+}

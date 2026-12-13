@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -633,5 +634,91 @@ func TestPurgeWaitsForTheRunningCommand(t *testing.T) {
 	close(release)
 	if code := <-purged; code != 0 {
 		t.Fatalf("purge exit %d: %s", code, h.stderr)
+	}
+}
+
+func TestTaskReplacesTheTaskAtTheTopOfTheMemoAndListShowsIt(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "my note")
+	if code := h.run(t, "task", "--tab", "w1:t1", "--", "-", "login", "bug"); code != 0 {
+		t.Fatalf("task exit %d: %s", code, h.stderr)
+	}
+	h.run(t, "path", "--tab", "w1:t1")
+	raw, err := os.ReadFile(strings.TrimSpace(h.stdout.String()))
+	if err != nil || string(raw) != "## Task\n- login bug\n\n---\nmy note\n" {
+		t.Fatalf("memo file = %q, %v", raw, err)
+	}
+	if out := memosIn(t, h); !strings.Contains(out, "- login bug") {
+		t.Fatalf("list = %q", out)
+	}
+}
+
+// hookPrompt runs the task hook as Claude Code does, with the prompt event on stdin.
+func hookPrompt(t *testing.T, h harness, session, prompt string) int {
+	t.Helper()
+	event := fmt.Sprintf(`{"session_id":%q,"hook_event_name":"UserPromptSubmit","prompt":%q}`, session, prompt)
+	h.app.stdin = strings.NewReader(event)
+	return h.run(t, "task", "--hook")
+}
+
+func TestTheTaskHookWritesTheFirstPromptOfEachSessionAndAsksForASummary(t *testing.T) {
+	h := inTab(t, filepath.Join(t.TempDir(), "absent.sock"), map[string]string{"HERDR_TAB_ID": "w1:t1"})
+	memoText := func() string {
+		t.Helper()
+		k, _ := memo.KeyFor("default", "w1:t1")
+		body, err := h.app.store.Load(k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	if code := hookPrompt(t, h, "s1", "fix the login bug"); code != 0 {
+		t.Fatalf("exit %d: %s", code, h.stderr)
+	}
+	if got := memoText(); got != "## Task\nfix the login bug\n\n---\n" {
+		t.Fatalf("after the first prompt: %q", got)
+	}
+	var out struct {
+		HookSpecificOutput struct {
+			HookEventName     string `json:"hookEventName"`
+			AdditionalContext string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal(h.stdout.Bytes(), &out); err != nil {
+		t.Fatalf("stdout %q: %v", h.stdout, err)
+	}
+	if out.HookSpecificOutput.HookEventName != "UserPromptSubmit" ||
+		!strings.Contains(out.HookSpecificOutput.AdditionalContext, "task --tab w1:t1 --") {
+		t.Fatalf("hook output = %+v", out)
+	}
+
+	if code := hookPrompt(t, h, "s1", "also update the docs"); code != 0 || h.stdout.Len() != 0 {
+		t.Fatalf("second prompt of the session: exit %d, stdout %q", code, h.stdout)
+	}
+	if got := memoText(); got != "## Task\nfix the login bug\n\n---\n" {
+		t.Fatalf("the second prompt of the session changed the task: %q", got)
+	}
+
+	hookPrompt(t, h, "s2", "write the release notes")
+	if got := memoText(); got != "## Task\nwrite the release notes\n\n---\n" {
+		t.Fatalf("a new session's prompt: %q", got)
+	}
+}
+
+// Claude Code runs the hook in every terminal, and one outside Herdr has no memo to write to.
+func TestTheTaskHookOutsideHerdrWritesNothingAndSucceeds(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	if code := hookPrompt(t, h, "s1", "fix the login bug"); code != 0 || h.stdout.Len() != 0 || h.stderr.Len() != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
+	}
+	if out := memosIn(t, h); out != "" {
+		t.Fatalf("list = %q", out)
+	}
+}
+
+func TestTheTaskHookTakesNoText(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	if code := h.run(t, "task", "--hook", "text"); code != 2 {
+		t.Fatalf("exit %d", code)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"herdr-memo/internal/editor"
+	"herdr-memo/internal/memo"
 )
 
 var (
@@ -49,6 +50,10 @@ func (s *Screen) draw() {
 		if r.Line != matchedLine {
 			matched, matchedLine = s.matched(r.Line), r.Line
 		}
+		if isRule(line) {
+			s.drawRule(w, y, selecting && sel.Has(r.Line, 0))
+			continue
+		}
 		x := 0
 		for i, c := range line[r.Start:r.End] {
 			text := editor.Printable(c.Text)
@@ -80,6 +85,21 @@ func (s *Screen) draw() {
 		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
 	s.screen.Show()
+}
+
+// drawRule draws a Markdown rule across the screen, so the task block at the top of the memo stands apart.
+func (s *Screen) drawRule(w, y int, selected bool) {
+	for x := 0; x < w; x++ {
+		s.screen.Put(x, y, "─", cellStyle(done, selected, false))
+	}
+}
+
+func isRule(line []editor.Cluster) bool {
+	var sb strings.Builder
+	for _, c := range line {
+		sb.WriteString(c.Text)
+	}
+	return memo.IsRule(sb.String())
 }
 
 // Room is kept for the longer label, so the first click does not take the button away.

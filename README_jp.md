@@ -146,6 +146,39 @@ vim との違いや細かい動きは [docs/behavior_jp.md](docs/behavior_jp.md#
 
 Herdr も通知を出しますが、出るかどうかは Herdr の `[ui.toast] delivery` の設定に従います（既定は off）。`close_tab_when_only_memo_left` がオンのときは、ペインが閉じたときの通知は出ません。詳しくは[タブの最後のペイン](docs/behavior_jp.md#タブの最後のペイン)を見てください。
 
+## タブで何をしているかを書く
+
+`task` は、そのタブで何の対応をしているかを、メモの一番上の欄に書きます。エージェントのセッションをいくつも開いていても、メモを開けば見分けられます。欄の下の罫線は、ペインの幅いっぱいに描きます。
+
+```
+## Task
+ログインの不具合: トークンの更新をやり直す
+
+---
+（ここから下のメモは、task では変わりません）
+```
+
+Claude Code の `UserPromptSubmit` の hook にすると、セッションの最初のプロンプトをそのまま欄に書き、Claude にそれを 1〜2 行の要約で書き換えるよう伝えます。同じセッションの 2 回目からのプロンプトでは欄を変えず、新しいセッション（`/clear` のあとも含む）で置き換えます。`~/.claude/settings.json` に次を足します。
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task --hook"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Herdr の外では、hook は何もしません。
+
 ## 設定
 
 herdr-memo の設定は、`herdr plugin config-dir herdr-memo` が出すフォルダの `config.toml` に書きます。
@@ -178,8 +211,10 @@ herdr-memo append "レビュー待ち"
 |---|---|
 | `toggle`、`show`、`hide`、`edit`、`popup` | 同じ名前の操作と同じ |
 | `append <text>` | メモの末尾に 1 行足す。`--` より後ろの文字は書いたとおりに扱う |
+| `task <text>` | [メモの一番上の欄](#タブで何をしているかを書く)を書き換える。`--` より後ろの文字は書いたとおりに扱う |
+| `task --hook` | 標準入力から Claude Code の `UserPromptSubmit` のイベントを読み、セッションの最初のプロンプトを欄に書く |
 | `clear` | メモを空にする |
-| `list` | この Herdr のセッションのメモと、未保存データのバックアップを一覧にする |
+| `list` | この Herdr のセッションのメモを最初の行（欄があればその中身）と一緒に一覧にし、未保存データのバックアップも並べる |
 | `path` | メモのファイルのパスを出す（ほかのエディタで開くため） |
 | `purge` | すべてのセッションのメモとバックアップを消す。消す前に確認し、`--yes` で確認を省く |
 
