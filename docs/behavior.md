@@ -29,7 +29,8 @@ Details the [README](../README.md) leaves out.
   one line
 - With nothing typed, `Enter` after `/` finds the last text searched again, and `Backspace` closes the
   search. A search that finds nothing says so on the bottom row
-- Text deleted or changed (`d`, `x`, `c`) does not go to the clipboard. A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
+- Text deleted or changed (`d`, `x`, `c`) does not go to the clipboard. A whole-line yank goes to the
+  clipboard without a line break at the end, so pasting it in a shell
   does not run it. A yank of no text, such as `yy` on an empty line, leaves the clipboard as it was
 - `Ctrl-A` and `Ctrl-X` change the number under the cursor, or the first one after it on its line, and
   only decimal numbers. They take a `-` right before the digits as a minus even after other digits, as vim
@@ -47,10 +48,10 @@ Details the [README](../README.md) leaves out.
   character of its line
 - `/` goes round past either end of the memo. The text searched for is lit wherever it is in the memo, as
   you type it after `/` and after `Enter`, `n`, `N` or `*`, and stays lit until the text changes, a change
-  from outside included. Coming back into the memo puts them out as well, and `n` or `N` lights them again. A match the selection covers is drawn
-  reversed, not lit
-- The quit commands are `:q` `:quit` `:wq` `:x` `:qa` `:wqa` `:xa`, each also with `!`. `:w!` does nothing
-  either
+  from outside included. Coming back into the memo puts them out as well, and `n` or `N` lights them
+  again. A match the selection covers is drawn reversed, not lit
+- The quit commands are `:q` `:quit` `:wq` `:x` `:qa` `:qall` `:wqa` `:wqall` `:xa` `:xall`, each also with
+  `!`. `:w!` does nothing either
 - In a memo pane you moved to another tab, `:q!` only gives the keyboard back
 - If Herdr's prefix is `Ctrl-A`, `Ctrl-A` in the memo pane goes to Herdr. Press it twice to send it to the
   memo. In a popup, `Ctrl-A` waits for the next key, and when the two are not a key binding, `Ctrl-A` goes
@@ -65,7 +66,7 @@ Details the [README](../README.md) leaves out.
 
 ## Keys in a popup
 
-Herdr gives a popup every key, so the popup reads your `config.toml` to recognize the herdr-memo keys
+Herdr gives a popup every key, so the popup reads Herdr's `config.toml` to recognize the herdr-memo keys
 that close it.
 
 - A key bound to `herdr-memo.show` does nothing there

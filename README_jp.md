@@ -26,7 +26,7 @@ Herdr 0.9.5 以降（macOS・Linux）と Go 1.24 以降が必要です。
 herdr plugin install YoshitsuguFujii/herdr-memo
 ```
 
-手元のクローンを使うときは、次のようにします。
+Herdr がリポジトリをクローンし、`go build` を実行します。手元のクローンを使うときは、次のようにします。
 
 ```sh
 git clone https://github.com/YoshitsuguFujii/herdr-memo
@@ -37,7 +37,7 @@ herdr plugin link .
 
 ### キーバインド
 
-Herdr を起動した状態で、`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を足し、設定を読み込み直します。元のファイルはバックアップを取り、すでに使われているキーは飛ばします。`prefix` は Herdr の prefix キーで、既定は `Ctrl-B` です。
+Herdr を起動した状態で、`init` を 1 回実行します。Herdr の `config.toml` に `prefix+m`・`prefix+i`・`prefix+f` を足し、設定を読み込み直します。`config.toml` がすでにあれば、書く前にバックアップを取ります。すでに使われているキーは飛ばします。`prefix` は Herdr の prefix キーで、既定は `Ctrl-B` です。
 
 ```sh
 herdr plugin action invoke init --plugin herdr-memo
@@ -99,7 +99,7 @@ popup は `Esc` のほか、`toggle`・`popup`・`hide`・`edit` に割り当て
 
 ### 編集
 
-- `Enter`・`Backspace`・`Delete`・矢印キー・`Home` / `End`・`PageUp` / `PageDown` が使えます。Emacs 風の `Ctrl-A` `Ctrl-E` `Ctrl-B` `Ctrl-F` `Ctrl-P` `Ctrl-N` `Ctrl-D` も使えます。`Tab` は空白 2 つを入れます。vim のキーがオンのとき、ノーマルモードと visual モードの `Ctrl-A` `Ctrl-D` は [vim のキー](#vim-のキー)の表の働きになります
+- `Enter`・`Backspace`・`Delete`・矢印キー・`Home` / `End`・`PageUp` / `PageDown` が使えます。Emacs 風の `Ctrl-A` `Ctrl-E` `Ctrl-B` `Ctrl-F` `Ctrl-P` `Ctrl-N` `Ctrl-D` も使えます。`Tab` は空白 2 つを入れます。[vim のキー](#vim-のキー)がオンのとき、ノーマルモードと visual モードの `Ctrl-D` は半画面ずつ動き、`Ctrl-A` は `Home` になりません
 - メモペインでは、Herdr の prefix キーは Herdr が受け取ります。メモに送るには 2 回押します
 - 見出しは青の太字で、チェック済みの項目（`- [x]`）は薄く表示します
 - クリックでカーソルが動き、ホイールで本文が動きます。ドラッグで文字を選ぶときや、Linux の端末で中クリックで貼り付けるときは、端末がマウスの報告を飛ばすキー（多くの端末では Shift、iTerm2 では Option）を押しながら操作します
@@ -129,8 +129,8 @@ popup は `Esc` のほか、`toggle`・`popup`・`hide`・`edit` に割り当て
 - 回数を指定できます: `3j`、`2dd`、`d2w`、`3.`
 - `/` は正規表現ではなく、打った文字列をそのまま探します
 - yank した文字は、システムのクリップボードにも入ります（OSC 52）
-- 使えないもの: 表にない `:` のコマンド、名前付きのレジスタ、マクロ、マーク
-- `Esc` のすぐ後に `O`・`^`・`[` を打つと、届かないことがあります。`Esc` のあとは少し間を空けてください
+- 使えないもの: 終了と `:w` のほかの `:` のコマンド、名前付きのレジスタ、マクロ、マーク
+- `Esc` のすぐ後に `O`・`^`・`[` を打つと、そのキーと続けて打ったキーが届かないことがあります。`Esc` のあとは少し間を空けてください
 
 vim との違いや細かい動きは [docs/behavior_jp.md](docs/behavior_jp.md#vim-のキー) にあります。
 
@@ -144,7 +144,7 @@ vim との違いや細かい動きは [docs/behavior_jp.md](docs/behavior_jp.md#
 
 ![メモだけ残ったタブを :q! で閉じる](docs/images/close.gif)
 
-`close_tab_when_only_memo_left` がオフのときは、Herdr の通知も出しますが、出るかどうかは Herdr の `[ui.toast]` の設定に従います（既定は off）。詳しくは[タブの最後のペイン](docs/behavior_jp.md#タブの最後のペイン)を見てください。
+Herdr も通知を出しますが、出るかどうかは Herdr の `[ui.toast] delivery` の設定に従います（既定は off）。`close_tab_when_only_memo_left` がオンのときは、ペインが閉じたときの通知は出ません。詳しくは[タブの最後のペイン](docs/behavior_jp.md#タブの最後のペイン)を見てください。
 
 ## 設定
 
@@ -161,7 +161,7 @@ close_tab_when_only_memo_left = true
 | `close_tab_when_only_memo_left` | `false` | タブであなたの最後のペインが閉じたら、メモペインがタブを閉じる（[メモペインだけが残ったとき](#メモペインだけが残ったとき)） | 保存してすぐ |
 
 > [!WARNING]
-> `close_tab_when_only_memo_left = true` にすると、タブの最後のペインを閉じたときに、そのタブのメモも確認や通知なしに消えます。
+> `close_tab_when_only_memo_left = true` にすると、メモペインを出しているタブでも、最後のペインを閉じたときに、そのタブのメモが確認や通知なしに消えます。
 
 キーの割り当て（[キーバインド](#キーバインド)）と通知の出し方（`[ui.toast]`）は、Herdr の `config.toml` で決めます。
 
@@ -199,7 +199,7 @@ $XDG_STATE_HOME/herdr/plugins/herdr-memo/   （既定は ~/.local/state/herdr/pl
 
 メモは次のときに消えます。保存できなかった文のバックアップも一緒に消えます（`clear` を除く）。
 
-- タブ、またはそのタブを含むワークスペースが閉じたとき
+- タブ、またはそのタブを含むワークスペースが閉じたとき。メモペインを隠している間に、タブの最後のペインを閉じたときや、そのシェルが終わったときも含みます
 - Herdr の起動時に、そのタブが復元されなかったとき
 - `clear` か `purge` を実行したとき
 
@@ -213,7 +213,7 @@ Herdr を終了して起動し直しても、復元されたタブのメモは�
 
 ## アンインストール
 
-Herdr はプラグインをアンインストールしても状態のフォルダを残すので、先にメモを消してください。`purge` は開いているメモペインの記録を残すので、何も残したくなければ、その前にメモペインを隠します。
+Herdr はプラグインをアンインストールしても状態のフォルダを残すので、メモを残したくなければ先に消してください。`purge` は、開いているかもしれないメモペインの記録（ペインの ID と幅）を残すので、何も残したくなければ、その前にメモペインを隠します。
 
 ```sh
 bin/herdr-memo purge

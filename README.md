@@ -27,7 +27,7 @@ Requires Herdr 0.9.5 or later on macOS or Linux, and Go 1.24 or later.
 herdr plugin install YoshitsuguFujii/herdr-memo
 ```
 
-To use a local checkout instead:
+Herdr clones the repository and runs `go build`. To use a local checkout instead:
 
 ```sh
 git clone https://github.com/YoshitsuguFujii/herdr-memo
@@ -39,7 +39,7 @@ herdr plugin link .
 ### Key bindings
 
 Run `init` once, with Herdr running. It adds `prefix+m`, `prefix+i` and `prefix+f` to Herdr's
-`config.toml` and reloads it, after backing the file up. A key already in use is skipped. `prefix` is
+`config.toml` and reloads it, backing an existing file up first. A key already in use is skipped. `prefix` is
 Herdr's prefix key, `Ctrl-B` by default.
 
 ```sh
@@ -56,7 +56,8 @@ herdr plugin log list --plugin herdr-memo --limit 200 | jq -r '[.result.logs[] |
 ```
 
 The first line is the status. `succeeded` is followed by the keys added and skipped and where the backup
-is, `failed` by the reason. `running` means it has not finished yet: read again. `null` means the log has no run of `init`.
+is, `failed` by the reason. `running` means it has not finished yet: read again. `null` means
+the log has no run of `init`.
 
 </details>
 
@@ -106,12 +107,13 @@ A popup also closes on the keys bound to `toggle`, `popup`, `hide` or `edit` (`p
 
 - `Enter`, `Backspace`, `Delete`, arrow keys, `Home` / `End` and `PageUp` / `PageDown` work, and so do
   the Emacs-style `Ctrl-A` `Ctrl-E` `Ctrl-B` `Ctrl-F` `Ctrl-P` `Ctrl-N` `Ctrl-D`. `Tab` inserts two spaces.
-  With vim keys, `Ctrl-A` and `Ctrl-D` in normal and visual mode do what the [vim keys](#vim-keys) table
-  says
+  With [vim keys](#vim-keys), `Ctrl-D` scrolls half a screen in normal and visual mode, where `Ctrl-A` is
+  not `Home`
 - In the memo pane, Herdr's prefix key goes to Herdr. Press it twice to send it to the memo
 - Headings are drawn in bold blue, and checked items (`- [x]`) dim
 - Click to move the cursor, and scroll with the wheel. To select text with a drag, or to paste with a
-  middle click in a Linux terminal, hold the key your terminal uses to get past mouse reporting, such as Shift (Option in iTerm2)
+  middle click in a Linux terminal, hold the key your terminal uses to get past mouse reporting, such as
+  Shift (Option in iTerm2)
 - Input methods (IME) work
 
 When the memo changes from outside while you type, or a save fails, nothing you typed is lost. The
@@ -140,8 +142,9 @@ Turn them on with `vim = true` in the [settings](#settings).
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `/` finds the text as typed, not a pattern
 - A yank also copies the text to your system clipboard (OSC 52)
-- Not supported: `:` commands not in the table, named registers, macros and marks
-- `O`, `^` or `[` typed right after `Esc` may not arrive. Leave a moment after `Esc`
+- Not supported: `:` commands other than quitting and `:w`, named registers, macros and marks
+- `O`, `^` or `[` typed right after `Esc`, and the keys typed after it, may not arrive. Leave a moment
+  after `Esc`
 
 How they differ from vim, and more details, are in [docs/behavior.md](docs/behavior.md#vim-keys).
 
@@ -158,7 +161,8 @@ would close the tab, and the memo with it. The memo pane's bottom row gives a hi
 
 ![Closing the tab left with only the memo, with :q!](docs/images/close.gif)
 
-With `close_tab_when_only_memo_left` off, Herdr also notifies you, if its `[ui.toast]` settings let it (off by default). See
+Herdr also notifies you, if its `[ui.toast] delivery` setting lets it (off by default). With
+`close_tab_when_only_memo_left` on, a pane closing gives no notification. See
 [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
 
 ## Settings
@@ -177,7 +181,7 @@ close_tab_when_only_memo_left = true
 
 > [!WARNING]
 > With `close_tab_when_only_memo_left = true`, closing your last pane in a tab deletes the tab's memo
-> too, with no question and no notification.
+> too, with no question and no notification, even while the memo pane is shown.
 
 Key bindings ([key bindings](#key-bindings)) and how notifications appear (`[ui.toast]`) are set in
 Herdr's `config.toml`.
@@ -217,7 +221,8 @@ $XDG_STATE_HOME/herdr/plugins/herdr-memo/   (default ~/.local/state/herdr/plugin
 
 A memo is deleted, with its backups of unsaved text (except on `clear`):
 
-- When its tab, or the workspace holding it, closes
+- When its tab, or the workspace holding it, closes. This includes closing the tab's last pane, or its
+  shell exiting, while the memo pane is hidden
 - When Herdr starts and the tab was not restored
 - With `clear` or `purge`
 
@@ -232,8 +237,9 @@ Quitting and restarting Herdr keeps the memos of restored tabs.
 
 ## Uninstall
 
-Herdr keeps a plugin's state folder after uninstalling, so delete the memos first. `purge` keeps the
-record of a memo pane that is open, so hide the memo panes before it to leave nothing behind.
+Herdr keeps a plugin's state folder after uninstalling, so delete the memos first if you want them gone.
+`purge` keeps the record of a memo pane that may be open (its pane id and width), so hide the memo panes
+before it to leave nothing behind.
 
 ```sh
 bin/herdr-memo purge

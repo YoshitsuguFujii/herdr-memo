@@ -23,8 +23,9 @@ type Controller struct {
 	// Log gets problems that do not fail the command. Run by Herdr, they go to its plugin log; run from a
 	// shell, they show in the terminal.
 	Log io.Writer
-	// MemoPaneClosesTab is set while the setting is on that has the memo pane close a tab left with only
-	// it, so the hooks do not notify that only the memo pane is left.
+	// MemoPaneClosesTab is set while the setting is on that has the memo pane close its tab once the user's
+	// last pane in it closes. The hooks for a pane closing or exiting then do not notify that only the memo
+	// pane is left.
 	MemoPaneClosesTab bool
 }
 
