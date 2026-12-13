@@ -147,10 +147,9 @@ setting was off or one whose close Herdr refused, stays open, with the hint on t
 tab whose last pane you moved to another tab, or one the memo pane could not read Herdr's panes for at the
 moment. Hiding the memo pane does nothing and notifies.
 
-## When memos are deleted
+## When memos are kept
 
-Closing a tab's last pane, or its shell exiting, closes the tab, and its memo is deleted with it. If
-Herdr cannot tell herdr-memo which tabs exist when a pane closes or Herdr starts, nothing is deleted then.
+If Herdr cannot tell herdr-memo which tabs exist when a pane closes or Herdr starts, nothing is deleted then.
 
 ## Restart
 
