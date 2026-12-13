@@ -2,7 +2,7 @@
 
 [日本語はこちら](behavior_jp.md)
 
-Details the [README](../README.md) leaves out: what happens in less common cases.
+Details the [README](../README.md) leaves out.
 
 ## Typing and pasting
 
@@ -18,30 +18,53 @@ Details the [README](../README.md) leaves out: what happens in less common cases
 
 ## Vim keys
 
+- The memo is in normal mode also when you come back to it from another app. `Esc` goes back to normal
+  mode from insert mode or visual mode, and closes a search being typed
+- Moves after an operator include `dw` `de` `db` `d$` `dG` `dt)`. `>>` and `<<` indent by two spaces
+- In visual mode, moves widen the selection, and `d` `x` `y` `c` `>` `<` act on it; on a rectangle,
+  `d` `x` `y` `>` `<`
 - `.` repeats an insert with the text typed in it. After an arrow key or a click that moves the cursor in
   insert mode, it repeats only the text typed after that
 - `.` after a change in visual mode takes as much text again: as many lines, and as many characters on
   one line
 - With nothing typed, `Enter` after `/` finds the last text searched again, and `Backspace` closes the
   search. A search that finds nothing says so on the bottom row
+- A yank (`y`, `yy`, `Y`, `y` in visual mode) goes to the clipboard through the terminal (OSC 52), which
+  Herdr passes on. Text deleted or changed (`d`, `x`, `c`) is not copied
 - A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
   does not run it. A yank of no text, such as `yy` on an empty line, leaves the clipboard as it was
-- `Ctrl-A` and `Ctrl-X` take a `-` right before the digits as a minus even after other digits, as vim
+- `Ctrl-A` and `Ctrl-X` change the number under the cursor, or the first one after it on its line, and
+  only decimal numbers. They take a `-` right before the digits as a minus even after other digits, as vim
   does: on the `09` of `2026-01-09`, `Ctrl-A` makes `2026-01-08`. A number that starts with `0` keeps its
   width, so `007` becomes `008`, and the cursor goes to the number's last digit
 - `>` and `<` in visual mode keep the selection, as vim's `vnoremap > >gv` does. The ends stay on their
   lines, and move onto the last character of a line that `<` has made shorter
-- A rectangle's screen columns run from the leftmost to the rightmost cell of the characters at its two
+- A rectangle takes the same screen columns of each line, and a wide character (such as Japanese) that its
+  edge cuts through is taken whole. `>` and `<` on it indent its lines. Its `y` copies its lines joined with
+  line breaks. Its screen columns run from the leftmost to the rightmost cell of the characters at its two
   corners. `.` after a change on a rectangle takes a rectangle as many lines tall and as many columns wide
   from the cursor. `u` that takes back a change on a rectangle puts the cursor at its top left
 - `gv` takes up the last selection after every way out of visual mode, coming back into the memo
   included. An end left outside text that has changed since moves onto the last line, or onto the last
   character of its line
-- The search matches stay lit until the text changes, a change from outside included. Coming back into
+- `/` goes round past either end of the memo. The text searched for is lit wherever it is in the memo, as
+  you type it after `/` and after `Enter`, `n`, `N` or `*`, and stays lit until the text changes, a change from outside included. Coming back into
   the memo puts them out as well, and `n` or `N` lights them again. A match the selection covers is drawn
   reversed, not lit
+- `:quit` `:wq` `:x` `:qa` `:wqa` `:xa` work as `:q` does, and any of them with `!` as `:q!`. `:w!` does
+  nothing either. With only the memo pane left in the tab, `:q` only says that `:q!` closes it
 - `:q!` (or any quit command with `!`) beside your panes hides the memo pane. In a memo pane you moved to
   another tab, it only gives the keyboard back
+- If Herdr's prefix is `Ctrl-A`, `Ctrl-A` in the memo pane goes to Herdr. Press it twice to send it to the
+  memo. In a popup, `Ctrl-A` waits for the next key, and when the two are not a key binding, `Ctrl-A` goes
+  to the memo, where in normal mode it changes a number (`u` takes it back)
+- A key typed with Alt, or with Option where the terminal sends Option as Meta, reads as `Esc` followed
+  by that key: the terminal sends the two the same way
+- Not supported: `Ctrl-A` and `Ctrl-X` in visual mode, and on hexadecimal, octal or binary numbers; on a
+  rectangle, `c`, and `I` `A` on each of its lines; putting a yanked rectangle back as a rectangle (`p`
+  puts its lines as text)
+- Unlike vim, `>` and `<` on a rectangle indent its whole lines rather than shift the text from its left
+  edge, and `$` does not stretch a rectangle to the end of each line
 
 ## Keys in a popup
 
@@ -73,6 +96,11 @@ If the memo was cleared from outside while you typed, your text is kept, and the
 
 ## Width
 
+- The memo pane starts 36 columns wide. Resize it with Herdr's resize keys and the tab keeps that width
+  for the next time
+- It opens to the right of the rightmost pane on the rows you are on. If that would leave the neighbor
+  fewer than 40 columns, the memo opens as a popup instead
+- A popup is 60% of the screen wide and 70% high, but never narrower than the memo pane
 - A width that would leave the neighbor fewer than 40 columns is not kept, and neither is a width
   the pane gets because its neighbor closed
 - On a narrow screen, a popup's text area is as wide as the memo pane's, so lines wrap where they do
@@ -118,6 +146,11 @@ a shell exiting do not come. A tab that had only the memo pane before, such as o
 setting was off or one whose close Herdr refused, stays open, with the hint on the bottom row. So does a
 tab whose last pane you moved to another tab, or one the memo pane could not read Herdr's panes for at the
 moment. Hiding the memo pane does nothing and notifies.
+
+## When memos are deleted
+
+Closing a tab's last pane, or its shell exiting, closes the tab, and its memo is deleted with it. If
+Herdr cannot tell herdr-memo which tabs exist when a pane closes or Herdr starts, nothing is deleted then.
 
 ## Restart
 
