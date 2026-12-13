@@ -29,9 +29,7 @@ Details the [README](../README.md) leaves out.
   one line
 - With nothing typed, `Enter` after `/` finds the last text searched again, and `Backspace` closes the
   search. A search that finds nothing says so on the bottom row
-- A yank (`y`, `yy`, `Y`, `y` in visual mode) goes to the clipboard through the terminal (OSC 52), which
-  Herdr passes on. Text deleted or changed (`d`, `x`, `c`) is not copied
-- A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
+- Text deleted or changed (`d`, `x`, `c`) does not go to the clipboard. A whole-line yank goes to the clipboard without a line break at the end, so pasting it in a shell
   does not run it. A yank of no text, such as `yy` on an empty line, leaves the clipboard as it was
 - `Ctrl-A` and `Ctrl-X` change the number under the cursor, or the first one after it on its line, and
   only decimal numbers. They take a `-` right before the digits as a minus even after other digits, as vim
@@ -48,13 +46,12 @@ Details the [README](../README.md) leaves out.
   included. An end left outside text that has changed since moves onto the last line, or onto the last
   character of its line
 - `/` goes round past either end of the memo. The text searched for is lit wherever it is in the memo, as
-  you type it after `/` and after `Enter`, `n`, `N` or `*`, and stays lit until the text changes, a change from outside included. Coming back into
-  the memo puts them out as well, and `n` or `N` lights them again. A match the selection covers is drawn
+  you type it after `/` and after `Enter`, `n`, `N` or `*`, and stays lit until the text changes, a change
+  from outside included. Coming back into the memo puts them out as well, and `n` or `N` lights them again. A match the selection covers is drawn
   reversed, not lit
-- `:quit` `:wq` `:x` `:qa` `:wqa` `:xa` work as `:q` does, and any of them with `!` as `:q!`. `:w!` does
-  nothing either
-- `:q!` (or any quit command with `!`) beside your panes hides the memo pane. In a memo pane you moved to
-  another tab, it only gives the keyboard back
+- The quit commands are `:q` `:quit` `:wq` `:x` `:qa` `:wqa` `:xa`, each also with `!`. `:w!` does nothing
+  either
+- In a memo pane you moved to another tab, `:q!` only gives the keyboard back
 - If Herdr's prefix is `Ctrl-A`, `Ctrl-A` in the memo pane goes to Herdr. Press it twice to send it to the
   memo. In a popup, `Ctrl-A` waits for the next key, and when the two are not a key binding, `Ctrl-A` goes
   to the memo, where in normal mode it changes a number (`u` takes it back)
@@ -140,8 +137,8 @@ stays open and becomes one of your panes. Show, toggle and edit open a new memo 
 nothing, and the restore after the restart opens the memo pane beside it. The popup key opens the
 popup, as in any other tab.
 
-With `close_tab_when_only_memo_left = true`, the memo pane closes its tab, and the memo with it, at the
-moment your last pane in the tab closes or its shell exits. The notifications above for a pane closing or
+With `close_tab_when_only_memo_left = true`, the memo pane closes its tab, and the memo with it, right after
+your last pane in the tab closes or its shell exits. The notifications above for a pane closing or
 a shell exiting do not come. A tab that had only the memo pane before, such as one left so while the
 setting was off or one whose close Herdr refused, stays open, with the hint on the bottom row. So does a
 tab whose last pane you moved to another tab, or one the memo pane could not read Herdr's panes for at the

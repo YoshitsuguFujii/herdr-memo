@@ -56,7 +56,7 @@ herdr plugin log list --plugin herdr-memo --limit 200 | jq -r '[.result.logs[] |
 ```
 
 The first line is the status. `succeeded` is followed by the keys added and skipped and where the backup
-is, `failed` by the reason. `running` means it has not finished yet: read again.
+is, `failed` by the reason. `running` means it has not finished yet: read again. `null` means the log has no run of `init`.
 
 </details>
 
@@ -95,7 +95,8 @@ description = "memo popup"
 | `Esc` | | In the memo pane, go back to your pane; in a popup, close it (with vim keys on, only from normal mode) |
 | | `herdr-memo.show` / `herdr-memo.hide` | Show only / hide only |
 
-A popup also closes on `prefix+m`, `prefix+i` and `prefix+f`.
+A popup also closes on the keys bound to `toggle`, `popup`, `hide` or `edit` (`prefix+m`, `prefix+f` and
+`prefix+i` by default).
 
 ![Editing the memo with prefix+i and going back with Esc](docs/images/edit.gif)
 
@@ -104,11 +105,13 @@ A popup also closes on `prefix+m`, `prefix+i` and `prefix+f`.
 ### Editing
 
 - `Enter`, `Backspace`, `Delete`, arrow keys, `Home` / `End` and `PageUp` / `PageDown` work, and so do
-  the Emacs-style `Ctrl-A` `Ctrl-E` `Ctrl-B` `Ctrl-F` `Ctrl-P` `Ctrl-N` `Ctrl-D`. `Tab` inserts two spaces
-- Herdr's prefix key goes to Herdr. Press it twice to send it to the memo
+  the Emacs-style `Ctrl-A` `Ctrl-E` `Ctrl-B` `Ctrl-F` `Ctrl-P` `Ctrl-N` `Ctrl-D`. `Tab` inserts two spaces.
+  With vim keys, `Ctrl-A` and `Ctrl-D` in normal and visual mode do what the [vim keys](#vim-keys) table
+  says
+- In the memo pane, Herdr's prefix key goes to Herdr. Press it twice to send it to the memo
 - Headings are drawn in bold blue, and checked items (`- [x]`) dim
-- Click to move the cursor, and scroll with the wheel. To select text with a drag, hold the key your
-  terminal uses to get past mouse reporting, such as Shift (Option in iTerm2)
+- Click to move the cursor, and scroll with the wheel. To select text with a drag, or to paste with a
+  middle click in a Linux terminal, hold the key your terminal uses to get past mouse reporting, such as Shift (Option in iTerm2)
 - Input methods (IME) work
 
 When the memo changes from outside while you type, or a save fails, nothing you typed is lost. The
@@ -132,7 +135,7 @@ Turn them on with `vim = true` in the [settings](#settings).
 | Edit | `x` `X` `D` `Y` `p` `P` `r` `J` `~`, `Ctrl-A` `Ctrl-X` to add to or take from a number |
 | Undo | `u`, `Ctrl-R` to redo, `.` to repeat the last change |
 | Visual mode | `v` for characters, `V` for lines, `Ctrl-V` for a rectangle; `gv` selects the last selection again |
-| Command line | `:q` leaves the memo (with only the memo pane left, it only says that `:q!` closes the tab). `:q!` hides the memo pane when your panes are beside it, and closes the tab when only the memo pane is left. `:wq`, `:x`, `:qa` and the like do the same. `:w` does nothing: the memo is saved as you type |
+| Command line | `:q` leaves the memo (with only the memo pane left, it only says that `:q!` closes the tab). `:q!` hides the memo pane when your panes are beside it, and closes the tab when only the memo pane is left. `:wq`, `:x`, `:qa` and the like work as `:q`, and as `:q!` with `!`. `:w` does nothing: the memo is saved as you type |
 
 - Counts work: `3j`, `2dd`, `d2w`, `3.`
 - `/` finds the text as typed, not a pattern
@@ -155,7 +158,7 @@ would close the tab, and the memo with it. The memo pane's bottom row gives a hi
 
 ![Closing the tab left with only the memo, with :q!](docs/images/close.gif)
 
-Herdr also notifies you, if its `[ui.toast]` settings let it (off by default). See
+With `close_tab_when_only_memo_left` off, Herdr also notifies you, if its `[ui.toast]` settings let it (off by default). See
 [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
 
 ## Settings
@@ -229,8 +232,8 @@ Quitting and restarting Herdr keeps the memos of restored tabs.
 
 ## Uninstall
 
-Herdr keeps a plugin's state folder after uninstalling, so hide the memo panes and delete the memos
-first.
+Herdr keeps a plugin's state folder after uninstalling, so delete the memos first. `purge` keeps the
+record of a memo pane that is open, so hide the memo panes before it to leave nothing behind.
 
 ```sh
 bin/herdr-memo purge

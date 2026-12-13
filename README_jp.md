@@ -52,7 +52,7 @@ herdr plugin action invoke init --plugin herdr-memo
 herdr plugin log list --plugin herdr-memo --limit 200 | jq -r '[.result.logs[] | select(.action_id == "init")] | last | .status, (.error, .stdout, .stderr | values)'
 ```
 
-1 行目が状態です。`succeeded` なら、足したキー・飛ばしたキー・バックアップの場所が続きます。`failed` なら理由が続きます。`running` はまだ終わっていないので、読み直してください。
+1 行目が状態です。`succeeded` なら、足したキー・飛ばしたキー・バックアップの場所が続きます。`failed` なら理由が続きます。`running` はまだ終わっていないので、読み直してください。`null` は、ログに `init` の記録が無いことを表します。
 
 </details>
 
@@ -91,7 +91,7 @@ description = "memo popup"
 | `Esc` | | メモペインでは元のペインに戻り、popup では閉じる（vim のキーがオンなら、ノーマルモードのときだけ） |
 | | `herdr-memo.show` / `herdr-memo.hide` | 表示だけ / 非表示だけ |
 
-popup は `Esc` のほか、`prefix+m`・`prefix+i`・`prefix+f` でも閉じます。
+popup は `Esc` のほか、`toggle`・`popup`・`hide`・`edit` に割り当てたキー（既定では `prefix+m`・`prefix+f`・`prefix+i`）でも閉じます。
 
 ![prefix+i でメモを編集し、Esc で戻る](docs/images/edit.gif)
 
@@ -99,10 +99,10 @@ popup は `Esc` のほか、`prefix+m`・`prefix+i`・`prefix+f` でも閉じま
 
 ### 編集
 
-- `Enter`・`Backspace`・`Delete`・矢印キー・`Home` / `End`・`PageUp` / `PageDown` が使えます。Emacs 風の `Ctrl-A` `Ctrl-E` `Ctrl-B` `Ctrl-F` `Ctrl-P` `Ctrl-N` `Ctrl-D` も使えます。`Tab` は空白 2 つを入れます
-- Herdr の prefix キーは Herdr が受け取ります。メモに送るには 2 回押します
+- `Enter`・`Backspace`・`Delete`・矢印キー・`Home` / `End`・`PageUp` / `PageDown` が使えます。Emacs 風の `Ctrl-A` `Ctrl-E` `Ctrl-B` `Ctrl-F` `Ctrl-P` `Ctrl-N` `Ctrl-D` も使えます。`Tab` は空白 2 つを入れます。vim のキーがオンのとき、ノーマルモードと visual モードの `Ctrl-A` `Ctrl-D` は [vim のキー](#vim-のキー)の表の働きになります
+- メモペインでは、Herdr の prefix キーは Herdr が受け取ります。メモに送るには 2 回押します
 - 見出しは青の太字で、チェック済みの項目（`- [x]`）は薄く表示します
-- クリックでカーソルが動き、ホイールで本文が動きます。ドラッグで文字を選ぶときは、端末がマウスの報告を飛ばすキー（多くの端末では Shift、iTerm2 では Option）を押しながら操作します
+- クリックでカーソルが動き、ホイールで本文が動きます。ドラッグで文字を選ぶときや、Linux の端末で中クリックで貼り付けるときは、端末がマウスの報告を飛ばすキー（多くの端末では Shift、iTerm2 では Option）を押しながら操作します
 - 日本語入力（IME）に対応しています
 
 入力中にメモが外から変わったときや、保存に失敗したときも、入力した文は失われません。細かい動きは [docs/behavior_jp.md](docs/behavior_jp.md) にあります。
@@ -124,7 +124,7 @@ popup は `Esc` のほか、`prefix+m`・`prefix+i`・`prefix+f` でも閉じま
 | 編集 | `x` `X` `D` `Y` `p` `P` `r` `J` `~`、数を増減する `Ctrl-A` `Ctrl-X` |
 | 取り消し | `u`、やり直しは `Ctrl-R`、直前の変更のくり返しは `.` |
 | visual モード | 文字単位の `v`、行単位の `V`、矩形の `Ctrl-V`。直前の範囲を選び直す `gv` |
-| コマンドライン | `:q` はメモから出る（メモペインだけのタブでは、`:q!` で閉じられることを案内するだけ）。`:q!` は横にあなたのペインがあればメモペインを隠し、メモペインだけのタブではタブを閉じる。`:wq` `:x` `:qa` なども同じ。`:w` は何もしない（打つたびに保存されるため） |
+| コマンドライン | `:q` はメモから出る（メモペインだけのタブでは、`:q!` で閉じられることを案内するだけ）。`:q!` は横にあなたのペインがあればメモペインを隠し、メモペインだけのタブではタブを閉じる。`:wq` `:x` `:qa` なども `:q` と同じで、`!` を付けると `:q!` と同じ。`:w` は何もしない（打つたびに保存されるため） |
 
 - 回数を指定できます: `3j`、`2dd`、`d2w`、`3.`
 - `/` は正規表現ではなく、打った文字列をそのまま探します
@@ -144,7 +144,7 @@ vim との違いや細かい動きは [docs/behavior_jp.md](docs/behavior_jp.md#
 
 ![メモだけ残ったタブを :q! で閉じる](docs/images/close.gif)
 
-Herdr の通知も出しますが、出るかどうかは Herdr の `[ui.toast]` の設定に従います（既定は off）。詳しくは[タブの最後のペイン](docs/behavior_jp.md#タブの最後のペイン)を見てください。
+`close_tab_when_only_memo_left` がオフのときは、Herdr の通知も出しますが、出るかどうかは Herdr の `[ui.toast]` の設定に従います（既定は off）。詳しくは[タブの最後のペイン](docs/behavior_jp.md#タブの最後のペイン)を見てください。
 
 ## 設定
 
@@ -213,7 +213,7 @@ Herdr を終了して起動し直しても、復元されたタブのメモは�
 
 ## アンインストール
 
-Herdr はプラグインをアンインストールしても状態のフォルダを残すので、先にメモペインを隠し、メモを消してください。
+Herdr はプラグインをアンインストールしても状態のフォルダを残すので、先にメモを消してください。`purge` は開いているメモペインの記録を残すので、何も残したくなければ、その前にメモペインを隠します。
 
 ```sh
 bin/herdr-memo purge
