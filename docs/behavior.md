@@ -52,7 +52,7 @@ Details the [README](../README.md) leaves out.
   the memo puts them out as well, and `n` or `N` lights them again. A match the selection covers is drawn
   reversed, not lit
 - `:quit` `:wq` `:x` `:qa` `:wqa` `:xa` work as `:q` does, and any of them with `!` as `:q!`. `:w!` does
-  nothing either. With only the memo pane left in the tab, `:q` only says that `:q!` closes it
+  nothing either
 - `:q!` (or any quit command with `!`) beside your panes hides the memo pane. In a memo pane you moved to
   another tab, it only gives the keyboard back
 - If Herdr's prefix is `Ctrl-A`, `Ctrl-A` in the memo pane goes to Herdr. Press it twice to send it to the

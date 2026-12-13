@@ -24,7 +24,7 @@ type Controller struct {
 	// shell, they show in the terminal.
 	Log io.Writer
 	// MemoPaneClosesTab is set when a tab left with only its memo pane is closed by that memo pane, so the
-	// hooks do not tell of it.
+	// hooks do not notify that only the memo pane is left.
 	MemoPaneClosesTab bool
 }
 
