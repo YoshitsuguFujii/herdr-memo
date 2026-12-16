@@ -71,7 +71,7 @@ func (c Controller) run(cmd Command, k memo.Key, callerPane string) error {
 		}
 	}
 	err = c.apply(steps, k, &st, callerPane)
-	if st == saved {
+	if st.PaneID == saved.PaneID && st.ReturnPane == saved.ReturnPane {
 		return err
 	}
 	return errors.Join(err, c.Store.UpdateState(k, func(latest *memo.TabState) {
