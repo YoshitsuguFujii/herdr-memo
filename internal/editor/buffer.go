@@ -63,13 +63,28 @@ func NewBuffer(text string) *Buffer {
 	return b
 }
 
+// SetText keeps the cursor on its line when lines are added or taken away above it and the lines from the
+// cursor down stay as they were, so what is typed next lands where it was going to.
 func (b *Buffer) SetText(text string) {
 	parts := strings.Split(text, "\n")
+	old := b.lines
 	b.lines = make([][]Cluster, len(parts))
 	for i, p := range parts {
 		b.lines[i] = clusters(p)
 	}
+	if b.cur.Line < len(old) && b.cur.Line >= len(old)-sameTail(old, parts) {
+		b.cur.Line += len(parts) - len(old)
+	}
 	b.clampCursor()
+}
+
+// sameTail counts the last lines of old that are the same as the last of now.
+func sameTail(old [][]Cluster, now []string) int {
+	n := 0
+	for n < len(old) && n < len(now) && lineText(old[len(old)-1-n]) == now[len(now)-1-n] {
+		n++
+	}
+	return n
 }
 
 func (b *Buffer) String() string {

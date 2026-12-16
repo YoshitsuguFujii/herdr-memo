@@ -508,3 +508,24 @@ func TestTheEndOfTheTaskIsDrawnAsARuleAcrossTheWholeWidthAndTheMemoIsKeptAsWritt
 	}
 }
 
+// The task goes above the memo, and the cursor stays on the line it was on, so what is typed next is not
+// put in the task and lost when the task is replaced.
+func TestTextTypedAfterTheTaskIsPutAboveTheMemoLandsWhereTheCursorWas(t *testing.T) {
+	store, k := savedMemo(t, "note one\nnote two\n")
+	s, _ := openScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyDown, tcell.KeyEnd)
+	if err := store.SetTask(k, "fix the login bug"); err != nil {
+		t.Fatal(err)
+	}
+	s.saver.Poll()
+	settle(s)
+	typeInto(s, "!")
+	settle(s)
+	if err := store.SetTask(k, "login bug: retry the token refresh"); err != nil {
+		t.Fatal(err)
+	}
+	want := "## Task\nlogin bug: retry the token refresh\n<!-- end of task -->\nnote one\nnote two!\n"
+	if got := onDisk(t, store, k); got != want {
+		t.Fatalf("memo = %q, want %q", got, want)
+	}
+}

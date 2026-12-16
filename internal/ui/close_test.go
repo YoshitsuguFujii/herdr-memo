@@ -132,7 +132,7 @@ func TestTheCloseButtonMakesWayForTextOrTheCursorUnderIt(t *testing.T) {
 	s, sim, _ := aloneScreen(t)
 	w, _ := sim.Size()
 	longestLineThatLeavesRoomForTheAskingLabel := w - len(" Click again to close ") - 1
-	s.buf.SetText(strings.Repeat("a", longestLineThatLeavesRoomForTheAskingLabel) + "\n")
+	s.buf = editor.NewBuffer(strings.Repeat("a", longestLineThatLeavesRoomForTheAskingLabel) + "\n")
 	if got := topRow(s, sim); !strings.Contains(got, "Close tab") {
 		t.Fatalf("top row %q, want the button beside a line that leaves room", got)
 	}

@@ -40,3 +40,25 @@ func TestTextRoundTripsUnchanged(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestTextSetFromOutsideKeepsTheCursorOnItsLineWhenOnlyLinesAboveItChange(t *testing.T) {
+	cases := map[string]struct {
+		before, after string
+		cursorLine    int
+		want          Cursor
+	}{
+		"lines added above":         {"note\nmine", "task\nend\nnote\nmine", 1, Cursor{Line: 3, Col: 2}},
+		"lines taken away above":    {"raw\nprompt\nend\nmine", "summary\nend\nmine", 3, Cursor{Line: 2, Col: 2}},
+		"the cursor's line changed": {"task\nmine", "summary\nmine", 0, Cursor{Line: 0, Col: 2}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := NewBuffer(c.before)
+			b.cur = Cursor{Line: c.cursorLine, Col: 2}
+			b.SetText(c.after)
+			if b.Cursor() != c.want {
+				t.Fatalf("cursor %+v, want %+v", b.Cursor(), c.want)
+			}
+		})
+	}
+}
