@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -527,5 +528,55 @@ func TestTextTypedAfterThePinnedAreaIsPutAboveTheMemoLandsWhereTheCursorWas(t *t
 	want := "login bug: retry the token refresh\n<!-- end of pin -->\nnote one\nnote two!\n"
 	if got := onDisk(t, store, k); got != want {
 		t.Fatalf("memo = %q, want %q", got, want)
+	}
+}
+
+func TestOnlyTheLinesAChangeFromOutsideWroteAreChanged(t *testing.T) {
+	cases := map[string]struct {
+		from, to string
+		want     []int
+	}{
+		"one line checked":         {"a\n- [ ] x\n- [ ] y\nb", "a\n- [x] x\n- [ ] y\nb", []int{1}},
+		"a line added at the end":  {"a\nb", "a\nb\nc", []int{2}},
+		"a line added in between":  {"a\nc", "a\nb\nc", []int{1}},
+		"a line removed":           {"a\nb\nc", "a\nc", nil},
+		"the same line twice over": {"a\na", "a\na\na", []int{2}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			var got []int
+			for line := range changedLines(c.from, c.to) {
+				got = append(got, line)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Fatalf("changed lines = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestALineChangedFromOutsideIsDrawnApartAcrossTheRowUntilItsTimeIsUp(t *testing.T) {
+	store, k := savedMemo(t, "- [ ] one\n- [ ] two\n")
+	s, sim := openScreen(t, store, k, 20, 10)
+	if err := store.Save(k, "- [ ] one\n- [x] two\n"); err != nil {
+		t.Fatal(err)
+	}
+	s.saver.Poll()
+	settle(s)
+	s.draw()
+	styleAt := func(x, y int) tcell.Style {
+		cells, w, _ := sim.GetContents()
+		return cells[y*w+x].Style
+	}
+	_, changedBackground, _ := styleAt(0, 1).Decompose()
+	_, lastCellBackground, _ := styleAt(19, 1).Decompose()
+	_, untouchedBackground, _ := styleAt(0, 0).Decompose()
+	if changedBackground != tcell.ColorGreen || lastCellBackground != tcell.ColorGreen || untouchedBackground == tcell.ColorGreen {
+		t.Fatalf("backgrounds: changed %v, end of its row %v, untouched %v", changedBackground, lastCellBackground, untouchedBackground)
+	}
+	s.changedUntil = time.Now().Add(-time.Millisecond)
+	s.draw()
+	if _, bg, _ := styleAt(0, 1).Decompose(); bg == tcell.ColorGreen {
+		t.Fatal("still drawn apart after its time")
 	}
 }

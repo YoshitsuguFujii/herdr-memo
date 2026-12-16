@@ -74,8 +74,9 @@ that close it.
 
 ## Changes from outside
 
-When the memo changes from outside while it is open, for example with `append`, the screen shows the
-new text. If you were typing at that moment, both are kept:
+When the memo changes from outside while it is open, for example with `append` or `pin`, the screen shows
+the new text, with the lines that changed on a green background for a few seconds. If you were typing at
+that moment, both are kept:
 
 - Lines appended at the end go after your text
 - Any other change is added below a `## Changed outside herdr-memo` heading

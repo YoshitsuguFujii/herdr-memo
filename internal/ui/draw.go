@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -59,6 +60,10 @@ func (s *Screen) draw() {
 			continue
 		}
 		x := 0
+		changed := s.changed[r.Line] && time.Now().Before(s.changedUntil)
+		if changed {
+			style = style.Background(tcell.ColorGreen).Foreground(tcell.ColorBlack)
+		}
 		for i, c := range line[r.Start:r.End] {
 			text := editor.Printable(c.Text)
 			if c.Text == "\t" {
@@ -67,6 +72,9 @@ func (s *Screen) draw() {
 			col := r.Start + i
 			s.screen.Put(x, y, text, cellStyle(style, selecting && sel.Has(r.Line, col), col < len(matched) && matched[col]))
 			x += c.Width
+		}
+		for ; changed && x < w; x++ {
+			s.screen.Put(x, y, " ", style)
 		}
 		// An empty line shows it is selected with one cell, as in vim.
 		if len(line) == 0 && selecting && sel.Has(r.Line, 0) {
