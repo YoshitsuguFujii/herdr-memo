@@ -180,7 +180,7 @@ Login bug: retry the token refresh
 
 | Command | Does |
 |---|---|
-| `pin` | Print the area. Without one, it prints nothing to stdout and exits with 1 |
+| `pin` | Print the area. Without one, it prints nothing to stdout and exits with 3, which no other failure uses |
 | `pin <text>`, `pin -` | Replace all of the area with the text, or with stdin. Without an area, put one above the memo. An empty text removes the area. A text of `-` alone is read from stdin, after `--` too |
 | `pin --clear` | Remove the area |
 
@@ -194,7 +194,9 @@ new one goes above it.
 Earlier versions had the `task` and `task-hook` commands in place of `pin`. A Claude Code hook that still runs
 `herdr-memo task-hook` fails on every prompt, so remove it from your Claude Code settings. An old area keeps
 its `<!-- end of task -->` line as plain text; replace that line with `<!-- end of pin -->` to keep it as the
-area.
+area. Close the memo panes that were open before the update and open them again: when the area is written
+from outside while you type, an old memo pane puts what you typed into the area, and the next `pin` replaces
+it.
 
 ## Settings
 

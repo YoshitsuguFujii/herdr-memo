@@ -636,10 +636,12 @@ func TestPurgeWaitsForTheRunningCommand(t *testing.T) {
 	}
 }
 
-func TestReadingAMemoWithoutAPinnedAreaPrintsNothingAndFails(t *testing.T) {
+// A script that reads the area and writes it back must not take a memo it could not read for one without an
+// area, or it would replace what was added to the area by hand.
+func TestReadingAMemoWithoutAPinnedAreaPrintsNothingAndExitsWithItsOwnCode(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "my note")
-	if code := h.run(t, "pin", "--tab", "w1:t1"); code != 1 || h.stdout.Len() != 0 || !strings.Contains(h.stderr.String(), "no pinned area") {
+	if code := h.run(t, "pin", "--tab", "w1:t1"); code != 3 || h.stdout.Len() != 0 || !strings.Contains(h.stderr.String(), "no pinned area") {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
 	}
 }

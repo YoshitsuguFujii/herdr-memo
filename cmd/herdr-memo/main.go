@@ -146,11 +146,16 @@ func (a *app) run(args []string) int {
 	case errors.As(err, &usageErr):
 		fmt.Fprintf(a.stderr, "herdr-memo: %v\n\n%s", err, usage)
 		return 2
+	case errors.Is(err, errNoPinnedArea):
+		fmt.Fprintf(a.stderr, "herdr-memo: %v\n", err)
+		return 3
 	default:
 		fmt.Fprintf(a.stderr, "herdr-memo: %v\n", err)
 		return 1
 	}
 }
+
+var errNoPinnedArea = errors.New("this memo has no pinned area")
 
 type usageError string
 
@@ -279,7 +284,7 @@ func (a *app) pin(k memo.Key, inv invocation) error {
 			return err
 		}
 		if !found {
-			return errors.New("this memo has no pinned area")
+			return errNoPinnedArea
 		}
 		_, err = io.WriteString(a.stdout, pin)
 		return err
