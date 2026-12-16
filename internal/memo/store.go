@@ -167,7 +167,7 @@ func SplitPin(body string) (pin, rest string, found bool) {
 	return strings.Join(lines[:end], "\n") + "\n", strings.Join(lines[end+1:], "\n"), true
 }
 
-// JoinPin puts pin above rest as the pinned area, or leaves rest alone when pin is empty.
+// JoinPin returns rest alone for an empty pin, so that SetPin with empty text removes the area.
 func JoinPin(pin, rest string) string {
 	pin = strings.TrimSuffix(pin, "\n")
 	if pin == "" {
