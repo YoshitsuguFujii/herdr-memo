@@ -446,8 +446,7 @@ func TestThePinnedAreaGoesAboveTheMemoAndOnlyItIsReplacedOrRemovedLater(t *testi
 	}
 }
 
-// Read and written back, the area stays as it was, blank lines at its end included.
-func TestAPinnedAreaReadAndWrittenBackStaysAsItWas(t *testing.T) {
+func TestAPinnedAreaWithBlankLinesAtItsEndReadAndWrittenBackStaysAsItWas(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
 	body := "## Task\nlogin bug\n\n<!-- end of pin -->\nmy note\n"

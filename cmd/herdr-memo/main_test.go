@@ -644,26 +644,34 @@ func TestReadingAMemoWithoutAPinnedAreaPrintsNothingAndFails(t *testing.T) {
 	}
 }
 
-func TestPinReplacesThePinnedAreaFromTheArgumentsOrStdinAndReadsItBackForList(t *testing.T) {
+func TestPinReplacesThePinnedAreaWithTheArgumentsTakenAsWrittenAfterTwoDashes(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "my note")
 	if code := h.run(t, "pin", "--tab", "w1:t1", "--", "-", "login", "bug"); code != 0 {
 		t.Fatalf("pin exit %d: %s", code, h.stderr)
 	}
-	h.app.stdin = strings.NewReader("## Task\nlogin bug\n\nDir: ~/source/app\n")
-	if code := h.run(t, "pin", "--tab", "w1:t1", "-"); code != 0 {
-		t.Fatalf("pin from stdin exit %d: %s", code, h.stderr)
-	}
 	h.run(t, "path", "--tab", "w1:t1")
-	raw, err := os.ReadFile(strings.TrimSpace(h.stdout.String()))
-	if err != nil || string(raw) != "## Task\nlogin bug\n\nDir: ~/source/app\n<!-- end of pin -->\nmy note\n" {
-		t.Fatalf("memo file = %q, %v", raw, err)
+	if raw, _ := os.ReadFile(strings.TrimSpace(h.stdout.String())); string(raw) != "- login bug\n<!-- end of pin -->\nmy note\n" {
+		t.Fatalf("memo file = %q", raw)
 	}
-	if code := h.run(t, "pin", "--tab", "w1:t1"); code != 0 || h.stdout.String() != "## Task\nlogin bug\n\nDir: ~/source/app\n" {
-		t.Fatalf("reading the area: exit %d, stdout %q", code, h.stdout)
-	}
-	if out := memosIn(t, h); !strings.Contains(out, "login bug") {
-		t.Fatalf("list = %q", out)
+}
+
+func TestPinReplacesThePinnedAreaFromStdinForADashAloneAndReadsItBackForList(t *testing.T) {
+	for name, args := range map[string][]string{"a dash": {"-"}, "a dash after two dashes": {"--", "-"}} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, t.TempDir(), "", "", false)
+			h.run(t, "append", "--tab", "w1:t1", "my note")
+			h.app.stdin = strings.NewReader("## Task\nlogin bug\n\nDir: ~/source/app\n")
+			if code := h.run(t, append([]string{"pin", "--tab", "w1:t1"}, args...)...); code != 0 {
+				t.Fatalf("pin from stdin exit %d: %s", code, h.stderr)
+			}
+			if code := h.run(t, "pin", "--tab", "w1:t1"); code != 0 || h.stdout.String() != "## Task\nlogin bug\n\nDir: ~/source/app\n" {
+				t.Fatalf("reading the area: exit %d, stdout %q", code, h.stdout)
+			}
+			if out := memosIn(t, h); !strings.Contains(out, "login bug") {
+				t.Fatalf("list = %q", out)
+			}
+		})
 	}
 }
 

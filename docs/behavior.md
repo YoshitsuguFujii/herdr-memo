@@ -79,6 +79,7 @@ the new text, with the lines that changed on a green background for a few second
 that moment, both are kept:
 
 - Lines appended at the end go after your text
+- A change to the pinned area alone, while you typed below it, takes the new area and keeps your text
 - Any other change is added below a `## Changed outside herdr-memo` heading
 - The bottom row says so until your next key
 

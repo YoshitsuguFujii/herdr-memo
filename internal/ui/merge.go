@@ -17,13 +17,17 @@ func merge(base, ours, theirs string) (merged, notice string) {
 		return ours, ""
 	case ours == base:
 		return theirs, ""
+	}
+	// Before the append and the clear: a pinned area put on an empty memo looks like lines appended to it,
+	// and an area removed from a memo of only the area looks like a clear.
+	if merged, ok := pinChangedOutside(base, ours, theirs); ok {
+		return merged, ""
+	}
+	switch {
 	case appendedLines(base, theirs):
 		return addLines(ours, strings.TrimPrefix(theirs[len(base):], "\n")), ""
 	case strings.TrimSpace(theirs) == "":
 		return ours, "Cleared outside while you typed; your text is kept"
-	}
-	if merged, ok := pinChangedOutside(base, ours, theirs); ok {
-		return merged, ""
 	}
 	// The end line of the outside pinned area would otherwise end the area early, and what was typed above
 	// it would be replaced with the next pin.

@@ -138,13 +138,12 @@ func (s Store) Append(k Key, text string) error {
 // line nobody writes by hand, not a Markdown rule, so a memo of the user's own is never taken for the area.
 const pinEndLine = "<!-- end of pin -->"
 
-// Pin returns the pinned area at the top of the memo, and false when the memo has none.
-func (s Store) Pin(k Key) (string, bool, error) {
+func (s Store) Pin(k Key) (pin string, found bool, err error) {
 	body, err := s.Load(k)
 	if err != nil {
 		return "", false, err
 	}
-	pin, _, found := SplitPin(body)
+	pin, _, found = SplitPin(body)
 	return pin, found, nil
 }
 
@@ -177,7 +176,8 @@ func JoinPin(pin, rest string) string {
 	return EscapePinEnd(pin) + "\n" + pinEndLine + "\n" + rest
 }
 
-// EscapePinEnd puts a space before each line of text that would otherwise end a pinned area.
+// EscapePinEnd keeps the lines of text equal to the end line, with a space before them, from ending a
+// pinned area early.
 func EscapePinEnd(text string) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {

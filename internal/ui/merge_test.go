@@ -23,6 +23,8 @@ func TestAnOutsideChangeIsMergedWithTheTypedText(t *testing.T) {
 		{"text added to the last line is not an appended line", "foo", "foo typed", "foobar", "foo typed\n\n" + outsideHeading + "foobar", "both"},
 		{"a pinned area put outside goes above the typed text", "note\n", "note!\n", "task\n<!-- end of pin -->\nnote\n", "task\n<!-- end of pin -->\nnote!\n", ""},
 		{"a pinned area changed outside replaces the old one", "p1\n<!-- end of pin -->\nnote\n", "p1\n<!-- end of pin -->\nnote!\n", "p2\n<!-- end of pin -->\nnote\n", "p2\n<!-- end of pin -->\nnote!\n", ""},
+		{"a pinned area put outside on an empty memo goes above the typed text", "", "x", "task\n<!-- end of pin -->\n", "task\n<!-- end of pin -->\nx", ""},
+		{"a memo of only a pinned area cleared outside keeps the typed text without it", "p\n<!-- end of pin -->\n", "p\n<!-- end of pin -->\ntyped", "", "typed", ""},
 		{"a pinned area removed outside goes", "p1\n<!-- end of pin -->\nnote\n", "p1\n<!-- end of pin -->\nnote!\n", "note\n", "note!\n", ""},
 		{"a pinned area changed on both sides keeps both, the outside end line made plain", "p1\n<!-- end of pin -->\nnote\n", "p1 typed\n<!-- end of pin -->\nnote\n", "p2\n<!-- end of pin -->\nnote\n",
 			"p1 typed\n<!-- end of pin -->\nnote\n\n" + outsideHeading + "p2\n <!-- end of pin -->\nnote\n", "both"},
