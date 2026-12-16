@@ -44,7 +44,10 @@ func (s *Screen) draw() {
 	sel, selecting := s.selection()
 	// The rows of one line follow each other, so its matches are looked for once.
 	matched, matchedLine := []bool(nil), -1
-	pinEnd := memo.PinEnd(strings.Split(s.buf.String(), "\n"))
+	text := s.buf.String()
+	pinEnd := memo.PinEnd(strings.Split(text, "\n"))
+	// Once the memo is edited, the lines may have moved.
+	showOutsideChange := text == s.outsideChangeText && time.Now().Before(s.outsideChangeShownUntil)
 	for y := 0; y < h && s.top+y < len(rows); y++ {
 		r := rows[s.top+y]
 		line := s.buf.Line(r.Line)
@@ -60,7 +63,7 @@ func (s *Screen) draw() {
 			continue
 		}
 		x := 0
-		changed := s.changed[r.Line] && time.Now().Before(s.changedUntil)
+		changed := showOutsideChange && r.Line >= s.outsideChangeFrom && r.Line < s.outsideChangeTo
 		if changed {
 			style = style.Background(tcell.ColorGreen).Foreground(tcell.ColorBlack)
 		}

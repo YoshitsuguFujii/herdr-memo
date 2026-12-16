@@ -144,37 +144,50 @@ func (s Store) Pin(k Key) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	lines := strings.Split(body, "\n")
-	end := PinEnd(lines)
-	if end < 0 {
-		return "", false, nil
-	}
-	return strings.Join(lines[:end], "\n") + "\n", true, nil
+	pin, _, found := SplitPin(body)
+	return pin, found, nil
 }
 
 // SetPin replaces the pinned area with text, or puts one above the memo, and removes it when text is
 // empty. The rest of the memo stays as it is.
 func (s Store) SetPin(k Key, text string) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
-		cur := strings.Split(body, "\n")
-		if end := PinEnd(cur); end >= 0 {
-			body = strings.Join(cur[end+1:], "\n")
-		}
-		text = strings.TrimRight(text, "\n")
-		if text == "" {
-			return body, nil
-		}
-		lines := strings.Split(text, "\n")
-		for i, line := range lines {
-			if line == pinEndLine {
-				lines[i] = " " + line
-			}
-		}
-		return strings.Join(lines, "\n") + "\n" + pinEndLine + "\n" + body, nil
+		_, rest, _ := SplitPin(body)
+		return JoinPin(text, rest), nil
 	})
 }
 
-// PinEnd returns the index of the line that ends the pinned area, or -1 when the memo has none.
+// SplitPin splits a memo into its pinned area, each line ending in a line break, and the rest. found is
+// false when the memo has no area, and rest is then all of it.
+func SplitPin(body string) (pin, rest string, found bool) {
+	lines := strings.Split(body, "\n")
+	end := PinEnd(lines)
+	if end < 0 {
+		return "", body, false
+	}
+	return strings.Join(lines[:end], "\n") + "\n", strings.Join(lines[end+1:], "\n"), true
+}
+
+// JoinPin puts pin above rest as the pinned area, or leaves rest alone when pin is empty.
+func JoinPin(pin, rest string) string {
+	pin = strings.TrimSuffix(pin, "\n")
+	if pin == "" {
+		return rest
+	}
+	return EscapePinEnd(pin) + "\n" + pinEndLine + "\n" + rest
+}
+
+// EscapePinEnd puts a space before each line of text that would otherwise end a pinned area.
+func EscapePinEnd(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if line == pinEndLine {
+			lines[i] = " " + line
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 func PinEnd(lines []string) int {
 	return slices.Index(lines, pinEndLine)
 }

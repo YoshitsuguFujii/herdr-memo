@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -531,31 +530,29 @@ func TestTextTypedAfterThePinnedAreaIsPutAboveTheMemoLandsWhereTheCursorWas(t *t
 	}
 }
 
-func TestOnlyTheLinesAChangeFromOutsideWroteAreChanged(t *testing.T) {
+func TestTheLinesAChangeFromOutsideWroteAreThoseBetweenTheLinesItKeptAtTheStartAndTheEnd(t *testing.T) {
 	cases := map[string]struct {
-		from, to string
-		want     []int
+		from, to   string
+		start, end int
 	}{
-		"one line checked":         {"a\n- [ ] x\n- [ ] y\nb", "a\n- [x] x\n- [ ] y\nb", []int{1}},
-		"a line added at the end":  {"a\nb", "a\nb\nc", []int{2}},
-		"a line added in between":  {"a\nc", "a\nb\nc", []int{1}},
-		"a line removed":           {"a\nb\nc", "a\nc", nil},
-		"the same line twice over": {"a\na", "a\na\na", []int{2}},
+		"one line checked":         {"a\n- [ ] x\n- [ ] y\nb", "a\n- [x] x\n- [ ] y\nb", 1, 2},
+		"a line added at the end":  {"a\nb", "a\nb\nc", 2, 3},
+		"a line added in between":  {"a\nc", "a\nb\nc", 1, 2},
+		"a line removed":           {"a\nb\nc", "a\nc", 1, 1},
+		"the same line twice over": {"a\na", "a\na\na", 2, 3},
+		"two lines apart":          {"a\nb\nc", "A\nb\nC", 0, 3},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			var got []int
-			for line := range changedLines(c.from, c.to) {
-				got = append(got, line)
-			}
-			if !slices.Equal(got, c.want) {
-				t.Fatalf("changed lines = %v, want %v", got, c.want)
+			if start, end := changedLines(c.from, c.to); start != c.start || end != c.end {
+				t.Fatalf("changed lines = %d to %d, want %d to %d", start, end, c.start, c.end)
 			}
 		})
 	}
 }
 
-func TestALineChangedFromOutsideIsDrawnApartAcrossTheRowUntilItsTimeIsUp(t *testing.T) {
+func outsideChangeTest(t *testing.T) (*Screen, memo.Store, memo.Key, func(x, y int) bool) {
+	t.Helper()
 	store, k := savedMemo(t, "- [ ] one\n- [ ] two\n")
 	s, sim := openScreen(t, store, k, 20, 10)
 	if err := store.Save(k, "- [ ] one\n- [x] two\n"); err != nil {
@@ -563,20 +560,31 @@ func TestALineChangedFromOutsideIsDrawnApartAcrossTheRowUntilItsTimeIsUp(t *test
 	}
 	s.saver.Poll()
 	settle(s)
-	s.draw()
-	styleAt := func(x, y int) tcell.Style {
+	return s, store, k, func(x, y int) bool {
+		t.Helper()
+		s.draw()
 		cells, w, _ := sim.GetContents()
-		return cells[y*w+x].Style
+		_, background, _ := cells[y*w+x].Style.Decompose()
+		return background == tcell.ColorGreen
 	}
-	_, changedBackground, _ := styleAt(0, 1).Decompose()
-	_, lastCellBackground, _ := styleAt(19, 1).Decompose()
-	_, untouchedBackground, _ := styleAt(0, 0).Decompose()
-	if changedBackground != tcell.ColorGreen || lastCellBackground != tcell.ColorGreen || untouchedBackground == tcell.ColorGreen {
-		t.Fatalf("backgrounds: changed %v, end of its row %v, untouched %v", changedBackground, lastCellBackground, untouchedBackground)
+}
+
+func TestALineChangedFromOutsideIsDrawnApartAcrossTheRowUntilItsTimeIsUp(t *testing.T) {
+	s, _, _, green := outsideChangeTest(t)
+	if !green(0, 1) || !green(19, 1) || green(0, 0) {
+		t.Fatalf("green: changed line %v, end of its row %v, untouched line %v", green(0, 1), green(19, 1), green(0, 0))
 	}
-	s.changedUntil = time.Now().Add(-time.Millisecond)
-	s.draw()
-	if _, bg, _ := styleAt(0, 1).Decompose(); bg == tcell.ColorGreen {
+	s.outsideChangeShownUntil = time.Now().Add(-time.Millisecond)
+	if green(0, 1) {
 		t.Fatal("still drawn apart after its time")
+	}
+}
+
+// The lines may have moved, so green on them would point at other lines.
+func TestALineChangedFromOutsideIsNoLongerDrawnApartOnceTheMemoIsEdited(t *testing.T) {
+	s, _, _, green := outsideChangeTest(t)
+	press(s, tcell.KeyEnter)
+	if green(0, 1) || green(0, 2) {
+		t.Fatal("still drawn apart after an edit")
 	}
 }

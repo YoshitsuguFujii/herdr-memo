@@ -21,6 +21,11 @@ func TestAnOutsideChangeIsMergedWithTheTypedText(t *testing.T) {
 		{"a clear that left blank lines keeps the typed text", "a\n", "a\ntyped", " \n\n", "a\ntyped", "Cleared"},
 		{"a rewrite keeps both versions", "a\n", "a\ntyped", "rewritten\n", "a\ntyped\n\n" + outsideHeading + "rewritten\n", "both"},
 		{"text added to the last line is not an appended line", "foo", "foo typed", "foobar", "foo typed\n\n" + outsideHeading + "foobar", "both"},
+		{"a pinned area put outside goes above the typed text", "note\n", "note!\n", "task\n<!-- end of pin -->\nnote\n", "task\n<!-- end of pin -->\nnote!\n", ""},
+		{"a pinned area changed outside replaces the old one", "p1\n<!-- end of pin -->\nnote\n", "p1\n<!-- end of pin -->\nnote!\n", "p2\n<!-- end of pin -->\nnote\n", "p2\n<!-- end of pin -->\nnote!\n", ""},
+		{"a pinned area removed outside goes", "p1\n<!-- end of pin -->\nnote\n", "p1\n<!-- end of pin -->\nnote!\n", "note\n", "note!\n", ""},
+		{"a pinned area changed on both sides keeps both, the outside end line made plain", "p1\n<!-- end of pin -->\nnote\n", "p1 typed\n<!-- end of pin -->\nnote\n", "p2\n<!-- end of pin -->\nnote\n",
+			"p1 typed\n<!-- end of pin -->\nnote\n\n" + outsideHeading + "p2\n <!-- end of pin -->\nnote\n", "both"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

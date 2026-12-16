@@ -65,9 +65,11 @@ type Screen struct {
 	quitting bool
 	// notice is shown on the bottom row until the next key.
 	notice string
-	// changed holds the lines a change from outside wrote, drawn apart until changedUntil.
-	changed      map[int]bool
-	changedUntil time.Time
+	// The lines from outsideChangeFrom to before outsideChangeTo are drawn apart while the memo is still
+	// outsideChangeText, until outsideChangeShownUntil.
+	outsideChangeFrom, outsideChangeTo int
+	outsideChangeText                  string
+	outsideChangeShownUntil            time.Time
 	// closeAgain is set by a close refused because the memo could not be saved, until the text changes.
 	closeAgain bool
 	// keptCopy is the last copy of an unsaved memo, so the same text is not copied twice.
@@ -626,25 +628,20 @@ func (s *Screen) moveTop(rows int) {
 	s.top = min(max(s.top+rows, 0), max(len(s.buf.Rows(w))-s.textHeight(), 0))
 }
 
-// changedFor is how long the lines a change from outside wrote stay drawn apart.
-const changedFor = 3 * time.Second
+const outsideChangeShownFor = 3 * time.Second
 
-// changedLines are the lines of to between the lines it shares with from at its start and at its end.
-func changedLines(from, to string) map[int]bool {
+// changedLines are the lines of to, from start to before end, between the lines it shares with from at
+// its start and at its end.
+func changedLines(from, to string) (start, end int) {
 	a, b := strings.Split(from, "\n"), strings.Split(to, "\n")
-	start := 0
 	for start < len(a) && start < len(b) && a[start] == b[start] {
 		start++
 	}
-	end := 0
-	for end < len(a)-start && end < len(b)-start && a[len(a)-1-end] == b[len(b)-1-end] {
-		end++
+	same := 0
+	for same < len(a)-start && same < len(b)-start && a[len(a)-1-same] == b[len(b)-1-same] {
+		same++
 	}
-	lines := map[int]bool{}
-	for i := start; i < len(b)-end; i++ {
-		lines[i] = true
-	}
-	return lines
+	return start, len(b) - same
 }
 
 // A change from outside while keys are being typed is merged with the typed text by the next save.
@@ -663,7 +660,8 @@ func (s *Screen) sync() {
 	if *u.to == u.from {
 		return
 	}
-	s.changed, s.changedUntil = changedLines(u.from, *u.to), time.Now().Add(changedFor)
+	s.outsideChangeFrom, s.outsideChangeTo = changedLines(u.from, *u.to)
+	s.outsideChangeText, s.outsideChangeShownUntil = *u.to, time.Now().Add(outsideChangeShownFor)
 	if s.Vim != nil {
 		s.Vim.ReplaceFromOutside(s.buf, *u.to)
 		return

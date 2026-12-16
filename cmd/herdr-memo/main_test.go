@@ -636,12 +636,17 @@ func TestPurgeWaitsForTheRunningCommand(t *testing.T) {
 	}
 }
 
-func TestPinReplacesThePinnedAreaFromTheArgumentsOrStdinAndReadsItBack(t *testing.T) {
+func TestReadingAMemoWithoutAPinnedAreaPrintsNothingAndFails(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "my note")
 	if code := h.run(t, "pin", "--tab", "w1:t1"); code != 1 || h.stdout.Len() != 0 || !strings.Contains(h.stderr.String(), "no pinned area") {
-		t.Fatalf("reading without an area: exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
 	}
+}
+
+func TestPinReplacesThePinnedAreaFromTheArgumentsOrStdinAndReadsItBackForList(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "my note")
 	if code := h.run(t, "pin", "--tab", "w1:t1", "--", "-", "login", "bug"); code != 0 {
 		t.Fatalf("pin exit %d: %s", code, h.stderr)
 	}
@@ -660,6 +665,12 @@ func TestPinReplacesThePinnedAreaFromTheArgumentsOrStdinAndReadsItBack(t *testin
 	if out := memosIn(t, h); !strings.Contains(out, "login bug") {
 		t.Fatalf("list = %q", out)
 	}
+}
+
+func TestPinClearRemovesThePinnedAreaAndTakesNoText(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "append", "--tab", "w1:t1", "my note")
+	h.run(t, "pin", "--tab", "w1:t1", "login bug")
 	if code := h.run(t, "pin", "--tab", "w1:t1", "--clear", "text"); code != 2 {
 		t.Fatalf("--clear with text: exit %d", code)
 	}

@@ -320,12 +320,9 @@ func (a *app) list() error {
 // firstLine is the first line of the pinned area when the memo has one, past its headings, so list tells
 // the tabs apart by what they are working on.
 func firstLine(body string) string {
-	lines := strings.Split(body, "\n")
-	if end := memo.PinEnd(lines); end >= 0 {
-		pin := slices.DeleteFunc(slices.Clone(lines[:end]), func(line string) bool { return strings.HasPrefix(line, "#") })
-		lines = append(pin, lines[end+1:]...)
-	}
-	for _, line := range lines {
+	pin, rest, _ := memo.SplitPin(body)
+	lines := slices.DeleteFunc(strings.Split(pin, "\n"), func(line string) bool { return strings.HasPrefix(line, "#") })
+	for _, line := range append(lines, strings.Split(rest, "\n")...) {
 		if line = strings.TrimSpace(line); line != "" {
 			return editor.Printable(line)
 		}
