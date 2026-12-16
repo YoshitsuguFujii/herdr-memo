@@ -191,6 +191,11 @@ with the first prompt of a session and the agent's plan.
 The area is everything above the `<!-- end of pin -->` line. Without that line, the memo has no area, and a
 new one goes above it.
 
+Earlier versions had the `task` and `task-hook` commands in place of `pin`. A Claude Code hook that still runs
+`herdr-memo task-hook` fails on every prompt, so remove it from your Claude Code settings. An old area keeps
+its `<!-- end of task -->` line as plain text; replace that line with `<!-- end of pin -->` to keep it as the
+area.
+
 ## Settings
 
 herdr-memo's settings go in `config.toml` in the folder `herdr plugin config-dir herdr-memo` prints.

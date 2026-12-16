@@ -167,6 +167,8 @@ herdr-memo は欄の中身を見ません。一部を変えたいときは、読
 
 欄は、`<!-- end of pin -->` の行より上のすべてです。この行が無ければ欄は無いものとし、新しい欄をメモの上に作ります。
 
+前の版では、`pin` の代わりに `task` と `task-hook` のコマンドがありました。`herdr-memo task-hook` を実行する Claude Code の hook が残っていると、プロンプトのたびに失敗するので、Claude Code の設定から外してください。前の欄の `<!-- end of task -->` の行はただの文として残ります。欄として使い続けるには、その行を `<!-- end of pin -->` に書き換えてください。
+
 ## 設定
 
 herdr-memo の設定は、`herdr plugin config-dir herdr-memo` が出すフォルダの `config.toml` に書きます。
