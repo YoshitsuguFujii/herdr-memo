@@ -135,16 +135,17 @@ func (s Store) Append(k Key, text string) error {
 	})
 }
 
-// TaskHeading starts the block at the top of a memo that says what the tab is working on.
-const TaskHeading = "## Task"
+// taskHeading starts the block at the top of a memo that says what the tab is working on, followed by
+// ": " and the directory the work is in when it is known.
+const taskHeading = "## Task"
 
 // taskEndLine ends the task block. It is a line nobody writes by hand, not a Markdown rule: a memo of the
 // user's own that starts with the heading is then never taken for the block, and none of it is replaced.
 const taskEndLine = "<!-- end of task -->"
 
 // SetTask replaces the task block at the top of the memo, or puts one above the memo, and leaves the
-// rest of the memo as it is.
-func (s Store) SetTask(k Key, text string) error {
+// rest of the memo as it is. An empty dir keeps the directory the block shows.
+func (s Store) SetTask(k Key, dir, text string) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 		for i, line := range lines {
@@ -152,23 +153,22 @@ func (s Store) SetTask(k Key, text string) error {
 				lines[i] = " " + line
 			}
 		}
-		return TaskHeading + "\n" + strings.Join(lines, "\n") + "\n" + taskEndLine + "\n" + withoutTask(body), nil
+		cur := strings.Split(body, "\n")
+		heading, rest := taskHeading, body
+		if end := TaskEnd(cur); end >= 0 {
+			heading, rest = cur[0], strings.Join(cur[end+1:], "\n")
+		}
+		if dir != "" {
+			heading = taskHeading + ": " + dir
+		}
+		return heading + "\n" + strings.Join(lines, "\n") + "\n" + taskEndLine + "\n" + rest, nil
 	})
-}
-
-func withoutTask(body string) string {
-	lines := strings.Split(body, "\n")
-	end := TaskEnd(lines)
-	if end < 0 {
-		return body
-	}
-	return strings.Join(lines[end+1:], "\n")
 }
 
 // TaskEnd returns the index of the line that ends the task block at the top of the memo, or -1 when the
 // memo has no task block.
 func TaskEnd(lines []string) int {
-	if len(lines) == 0 || lines[0] != TaskHeading {
+	if len(lines) == 0 || lines[0] != taskHeading && !strings.HasPrefix(lines[0], taskHeading+": ") {
 		return -1
 	}
 	for i, line := range lines[1:] {

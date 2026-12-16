@@ -172,7 +172,7 @@ sessions open you can tell them apart. Opening the memo shows it first, and its 
 rule across the pane.
 
 ```
-## Task
+## Task: ~/source/app
 Login bug: retry the token refresh
 <!-- end of task -->
 (the rest of your memo, which task never changes)
@@ -181,8 +181,9 @@ Login bug: retry the token refresh
 Only a memo that starts with `## Task` and has the `<!-- end of task -->` line counts as having the block.
 Otherwise the block goes above the memo, and none of it is replaced.
 
-With a Claude Code `UserPromptSubmit` hook, the first prompt of each session goes there as written, and
-Claude is asked to replace it with a one- or two-line summary. Later prompts of the same session leave it
+With a Claude Code `UserPromptSubmit` hook, the first prompt of each session goes there as written, under
+a heading with the session's working directory, and Claude is asked to replace it with a one- or two-line
+summary. `task` changes the text and keeps the directory. Later prompts of the same session leave it
 alone; a new session, including after `/clear`, replaces it. Add this to `~/.claude/settings.json`:
 
 ```json

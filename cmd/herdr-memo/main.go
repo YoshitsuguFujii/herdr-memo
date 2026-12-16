@@ -174,7 +174,7 @@ func (a *app) dispatch(command string, inv invocation) error {
 	case "append":
 		return a.store.Append(k, strings.Join(inv.positional, " "))
 	case "task":
-		return a.store.SetTask(k, strings.Join(inv.positional, " "))
+		return a.store.SetTask(k, "", strings.Join(inv.positional, " "))
 	case "clear":
 		return a.store.Save(k, "")
 	}
@@ -272,6 +272,7 @@ func (a *app) taskHook() error {
 	}
 	var event struct {
 		SessionID string `json:"session_id"`
+		Cwd       string `json:"cwd"`
 		Prompt    string `json:"prompt"`
 	}
 	if err := json.NewDecoder(a.stdin).Decode(&event); err != nil {
@@ -284,7 +285,7 @@ func (a *app) taskHook() error {
 	if slices.Contains(a.store.LoadState(k).TaskSessions, event.SessionID) {
 		return nil
 	}
-	if err := a.store.SetTask(k, event.Prompt); err != nil {
+	if err := a.store.SetTask(k, homeShortened(event.Cwd), event.Prompt); err != nil {
 		return err
 	}
 	if err := a.store.UpdateState(k, func(st *memo.TabState) {
@@ -301,6 +302,20 @@ func (a *app) taskHook() error {
 	return json.NewEncoder(a.stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{"hookEventName": "UserPromptSubmit", "additionalContext": context},
 	})
+}
+
+func homeShortened(dir string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return dir
+	}
+	if dir == home {
+		return "~"
+	}
+	if rest, ok := strings.CutPrefix(dir, home+"/"); ok {
+		return "~/" + rest
+	}
+	return dir
 }
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

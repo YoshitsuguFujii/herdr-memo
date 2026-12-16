@@ -655,7 +655,12 @@ func TestTaskPutsTheTaskAboveTheMemoAndListShowsTheTask(t *testing.T) {
 
 func hookPrompt(t *testing.T, h harness, session, prompt string) int {
 	t.Helper()
-	event := fmt.Sprintf(`{"session_id":%q,"hook_event_name":"UserPromptSubmit","prompt":%q}`, session, prompt)
+	return hookPromptIn(t, h, session, "", prompt)
+}
+
+func hookPromptIn(t *testing.T, h harness, session, cwd, prompt string) int {
+	t.Helper()
+	event := fmt.Sprintf(`{"session_id":%q,"hook_event_name":"UserPromptSubmit","cwd":%q,"prompt":%q}`, session, cwd, prompt)
 	h.app.stdin = strings.NewReader(event)
 	return h.run(t, "task-hook")
 }
@@ -731,5 +736,28 @@ func TestTheTaskHookOutsideHerdrWritesNothingAndSucceeds(t *testing.T) {
 	}
 	if out := memosIn(t, h); out != "" {
 		t.Fatalf("list = %q", out)
+	}
+}
+
+func TestTheTaskHookShowsTheSessionsDirectoryShortenedUnderHomeAndTaskKeepsIt(t *testing.T) {
+	t.Setenv("HOME", "/home/me")
+	h, memoText := taskHookHarness(t)
+	hookPromptIn(t, h, "s1", "/home/me/source/app", "fix the login bug")
+	if got := memoText(); got != "## Task: ~/source/app\nfix the login bug\n<!-- end of task -->\n" {
+		t.Fatalf("under home: %q", got)
+	}
+	if code := h.run(t, "task", "--tab", "w1:t1", "--", "login bug"); code != 0 {
+		t.Fatalf("task exit %d: %s", code, h.stderr)
+	}
+	if got := memoText(); got != "## Task: ~/source/app\nlogin bug\n<!-- end of task -->\n" {
+		t.Fatalf("after the summary: %q", got)
+	}
+	hookPromptIn(t, h, "s2", "/srv/api", "add the endpoint")
+	if got := memoText(); got != "## Task: /srv/api\nadd the endpoint\n<!-- end of task -->\n" {
+		t.Fatalf("outside home: %q", got)
+	}
+	hookPromptIn(t, h, "s3", "/home/me", "tidy the dotfiles")
+	if got := memoText(); got != "## Task: ~\ntidy the dotfiles\n<!-- end of task -->\n" {
+		t.Fatalf("home itself: %q", got)
 	}
 }
