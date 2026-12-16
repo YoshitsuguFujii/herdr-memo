@@ -145,7 +145,7 @@ func (s Store) SetTask(k Key, text string) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 		for i, line := range lines {
-			if IsRule(line) {
+			if isRule(line) {
 				lines[i] = " " + line
 			}
 		}
@@ -154,21 +154,30 @@ func (s Store) SetTask(k Key, text string) error {
 }
 
 func withoutTask(body string) string {
-	rest, ok := strings.CutPrefix(body, TaskHeading+"\n")
-	if !ok {
+	lines := strings.Split(body, "\n")
+	end := TaskEnd(lines)
+	if end < 0 {
 		return body
 	}
-	lines := strings.SplitAfter(rest, "\n")
-	for i, line := range lines {
-		if IsRule(strings.TrimSuffix(line, "\n")) {
-			return strings.Join(lines[i+1:], "")
-		}
-	}
-	return body
+	return strings.Join(lines[end+1:], "\n")
 }
 
-// IsRule tells a line of three or more dashes from the first column, the Markdown rule that ends the task block.
-func IsRule(line string) bool {
+// TaskEnd returns the index of the rule that closes the task block at the top of the memo, or -1 when the
+// memo has no task block.
+func TaskEnd(lines []string) int {
+	if len(lines) == 0 || lines[0] != TaskHeading {
+		return -1
+	}
+	for i, line := range lines[1:] {
+		if isRule(line) {
+			return i + 1
+		}
+	}
+	return -1
+}
+
+// isRule tells a line of three or more dashes from the first column, a Markdown rule.
+func isRule(line string) bool {
 	return len(line) >= 3 && strings.Trim(line, "-") == ""
 }
 

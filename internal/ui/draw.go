@@ -43,6 +43,7 @@ func (s *Screen) draw() {
 	sel, selecting := s.selection()
 	// The rows of one line follow each other, so its matches are looked for once.
 	matched, matchedLine := []bool(nil), -1
+	taskEnd := memo.TaskEnd(strings.Split(s.buf.String(), "\n"))
 	for y := 0; y < h && s.top+y < len(rows); y++ {
 		r := rows[s.top+y]
 		line := s.buf.Line(r.Line)
@@ -50,7 +51,7 @@ func (s *Screen) draw() {
 		if r.Line != matchedLine {
 			matched, matchedLine = s.matched(r.Line), r.Line
 		}
-		if isRule(line) {
+		if r.Line == taskEnd {
 			s.drawRule(w, y, selecting && sel.Has(r.Line, 0))
 			continue
 		}
@@ -87,19 +88,11 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// drawRule draws a Markdown rule across the screen, so the task block at the top of the memo stands apart.
+// drawRule draws the rule that closes the task block across the screen, so the block stands apart from the memo.
 func (s *Screen) drawRule(w, y int, selected bool) {
 	for x := 0; x < w; x++ {
 		s.screen.Put(x, y, "─", cellStyle(done, selected, false))
 	}
-}
-
-func isRule(line []editor.Cluster) bool {
-	var sb strings.Builder
-	for _, c := range line {
-		sb.WriteString(c.Text)
-	}
-	return memo.IsRule(sb.String())
 }
 
 // Room is kept for the longer label, so the first click does not take the button away.

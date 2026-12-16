@@ -489,16 +489,16 @@ func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
 	}
 }
 
-func TestARuleLineIsDrawnAcrossTheWholeWidthAndKeptAsWrittenInTheMemo(t *testing.T) {
-	text := "## Task\nfix the login bug\n\n---\n- [ ] note\n --- indented"
+func TestOnlyTheRuleClosingTheTaskIsDrawnAcrossTheWholeWidthAndTheMemoIsKeptAsWritten(t *testing.T) {
+	text := "## Task\nfix the login bug\n\n---\n- [ ] note\n---"
 	store, k := savedMemo(t, text)
 	s, sim := openScreen(t, store, k, 20, 10)
 	s.draw()
 	if got := row(sim, 3); got != strings.Repeat("─", 20) {
 		t.Errorf("rule row = %q", got)
 	}
-	if got := row(sim, 5); got != " --- indented" {
-		t.Errorf("indented dashes row = %q", got)
+	if got := row(sim, 5); got != "---" {
+		t.Errorf("a rule of the memo's own = %q", got)
 	}
 	if got := onDisk(t, store, k); got != text {
 		t.Errorf("memo changed to %q", got)
