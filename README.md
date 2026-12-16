@@ -180,7 +180,7 @@ Login bug: retry the token refresh
 
 | Command | Does |
 |---|---|
-| `pin` | Print the area. Without one, it prints nothing and exits with 1 |
+| `pin` | Print the area. Without one, it prints nothing to stdout and exits with 1 |
 | `pin <text>`, `pin -` | Replace all of the area with the text, or with stdin. Without an area, put one above the memo. A text of `-` alone is read from stdin, after `--` too |
 | `pin --clear` | Remove the area |
 

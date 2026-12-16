@@ -668,7 +668,7 @@ func TestPinReplacesThePinnedAreaFromStdinForADashAloneAndReadsItBackForList(t *
 			if code := h.run(t, "pin", "--tab", "w1:t1"); code != 0 || h.stdout.String() != "## Task\nlogin bug\n\nDir: ~/source/app\n" {
 				t.Fatalf("reading the area: exit %d, stdout %q", code, h.stdout)
 			}
-			if out := memosIn(t, h); !strings.Contains(out, "login bug") {
+			if out := memosIn(t, h); !strings.HasSuffix(out, "  login bug\n") {
 				t.Fatalf("list = %q", out)
 			}
 		})
