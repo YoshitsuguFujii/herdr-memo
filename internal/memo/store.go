@@ -176,8 +176,8 @@ func JoinPin(pin, rest string) string {
 	return EscapePinEnd(pin) + "\n" + pinEndLine + "\n" + rest
 }
 
-// EscapePinEnd puts a space before the lines of text equal to the end line, so only SetPin ends a pinned
-// area and no other write turns the memo above it into one.
+// Only SetPin may end a pinned area. Any other text written into the memo goes through EscapePinEnd, so it
+// cannot turn the memo above it into one.
 func EscapePinEnd(text string) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {

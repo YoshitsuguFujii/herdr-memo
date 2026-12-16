@@ -45,13 +45,27 @@ func TestSavedMemoIsPlainMarkdownReadableOnlyByOwner(t *testing.T) {
 	assertMode(t, filepath.Join(s.Root, "memos"), 0o700)
 }
 
+// A line equal to the end line would make the memo above it a pinned area, and the next pin would replace it.
+func TestAppendedTextCannotEndAPinnedArea(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.Save(k, "my note\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(k, "x\n<!-- end of pin -->"); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := s.Pin(k); err != nil || found {
+		t.Fatalf("pinned area found %v, err %v", found, err)
+	}
+}
+
 func TestAppendAddsTextAsTheLastLine(t *testing.T) {
 	cases := []struct{ before, text, want string }{
 		{"", "first", "first\n"},
 		{"line\n", "next", "line\nnext\n"},
 		{"no newline", "next", "no newline\nnext\n"},
 		{"a\n", "全角の行\n", "a\n全角の行\n"},
-		{"my note\n", "x\n<!-- end of pin -->", "my note\nx\n <!-- end of pin -->\n"},
 	}
 	for _, c := range cases {
 		s := newStore(t)
