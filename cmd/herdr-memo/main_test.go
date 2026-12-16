@@ -764,6 +764,10 @@ func TestTheTaskHookShowsTheSessionsDirectoryShortenedUnderHomeAndTaskKeepsIt(t 
 	if got := memoText(); got != "## Task: /home/me2/app\nanother user's app\n<!-- end of task -->\n" {
 		t.Fatalf("a directory beside home: %q", got)
 	}
+	hookPromptIn(t, h, "s5", "", "no directory given")
+	if got := memoText(); got != "## Task\nno directory given\n<!-- end of task -->\n" {
+		t.Fatalf("a session without a directory after one with: %q", got)
+	}
 }
 
 func TestTheTaskHookShortensUnderAHomeWrittenWithATrailingSlash(t *testing.T) {

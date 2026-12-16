@@ -521,3 +521,22 @@ func TestStartingATaskWithoutADirectoryDropsTheOneTheHeadingShowedAndALineBreakI
 		t.Fatalf("no directory: %q", body)
 	}
 }
+
+func TestOnlyTheTaskHeadingWithOrWithoutADirectoryStartsATaskBlock(t *testing.T) {
+	cases := map[string]struct {
+		first string
+		want  int
+	}{
+		"plain heading":          {"## Task", 2},
+		"heading with directory": {"## Task: ~/source/app", 2},
+		"another heading":        {"## Tasks", -1},
+		"no space after colon":   {"## Task:~/source/app", -1},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := TaskEnd([]string{c.first, "text", "<!-- end of task -->", "my note"}); got != c.want {
+				t.Fatalf("TaskEnd = %d, want %d", got, c.want)
+			}
+		})
+	}
+}
