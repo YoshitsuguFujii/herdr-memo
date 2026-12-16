@@ -135,45 +135,110 @@ func (s Store) Append(k Key, text string) error {
 	})
 }
 
-// taskHeading starts the block at the top of a memo that says what the tab is working on, followed by
-// ": " and the directory the work is in when it is known.
+// taskHeading starts the block at the top of a memo that says what the tab is working on. A heading
+// followed by ": " and a directory is read as a block too, and its directory moves to the dir line.
 const taskHeading = "## Task"
 
 // taskEndLine ends the task block. It is a line nobody writes by hand, not a Markdown rule: a memo of the
 // user's own that starts with the heading is then never taken for the block, and none of it is replaced.
 const taskEndLine = "<!-- end of task -->"
 
-// SetTask replaces the text of the task block at the top of the memo and keeps its heading, or puts a
-// block above the memo. The rest of the memo stays as it is.
-func (s Store) SetTask(k Key, text string) error { return s.setTask(k, "", text) }
+// dirPrefix starts the line below the task text that shows the directory the work is in.
+const dirPrefix = "Dir: "
 
-// StartTask is SetTask with a heading that shows dir, or no directory when dir is empty.
-func (s Store) StartTask(k Key, dir, text string) error {
-	heading := taskHeading
-	if dir != "" {
-		heading += ": " + strings.NewReplacer("\n", " ", "\r", " ").Replace(dir)
-	}
-	return s.setTask(k, heading, text)
+// task is the block read from the bottom up: the checklist lines at its end, the dir line above them,
+// and the text above that.
+type task struct {
+	text      []string
+	dir       string
+	checklist []string
 }
 
-func (s Store) setTask(k Key, heading, text string) error {
-	return s.Update(k, func(body string, _ bool) (string, error) {
-		lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
-		for i, line := range lines {
-			if line == taskEndLine {
-				lines[i] = " " + line
-			}
-		}
-		cur := strings.Split(body, "\n")
-		currentHeading, rest := taskHeading, body
-		if end := TaskEnd(cur); end >= 0 {
-			currentHeading, rest = cur[0], strings.Join(cur[end+1:], "\n")
-		}
-		if heading == "" {
-			heading = currentHeading
-		}
-		return heading + "\n" + strings.Join(lines, "\n") + "\n" + taskEndLine + "\n" + rest, nil
+// SetTask replaces the text of the task block at the top of the memo and keeps its directory and
+// checklist, or puts a block above the memo. The rest of the memo stays as it is.
+func (s Store) SetTask(k Key, text string) error {
+	return s.updateTask(k, func(t *task) { t.text = taskText(text) })
+}
+
+// StartTask replaces the whole block: the text, the directory, or no directory when dir is empty, and
+// no checklist.
+func (s Store) StartTask(k Key, dir, text string) error {
+	return s.updateTask(k, func(t *task) {
+		*t = task{text: taskText(text), dir: strings.NewReplacer("\n", " ", "\r", " ").Replace(dir)}
 	})
+}
+
+// SetChecklist replaces the checklist of the task block with the checklist lines of tasklist, a
+// Markdown file: the "- [ ]" and "- [x]" lines that are not indented and not in a code block.
+func (s Store) SetChecklist(k Key, tasklist string) error {
+	var items []string
+	inCode := false
+	for _, line := range strings.Split(tasklist, "\n") {
+		line = strings.TrimRight(line, "\r")
+		switch {
+		case strings.HasPrefix(line, "```"):
+			inCode = !inCode
+		case !inCode && isChecklistLine(line):
+			items = append(items, line)
+		}
+	}
+	return s.updateTask(k, func(t *task) { t.checklist = items })
+}
+
+func (s Store) updateTask(k Key, change func(*task)) error {
+	return s.Update(k, func(body string, _ bool) (string, error) {
+		cur := strings.Split(body, "\n")
+		var t task
+		rest := body
+		if end := TaskEnd(cur); end >= 0 {
+			t, rest = readTask(cur[0], cur[1:end]), strings.Join(cur[end+1:], "\n")
+		}
+		change(&t)
+		lines := append([]string{taskHeading}, t.text...)
+		if t.dir != "" {
+			lines = append(lines, dirPrefix+t.dir)
+		}
+		lines = append(append(lines, t.checklist...), taskEndLine)
+		return strings.Join(lines, "\n") + "\n" + rest, nil
+	})
+}
+
+func readTask(heading string, lines []string) task {
+	var t task
+	n := len(lines)
+	for n > 0 && isChecklistLine(lines[n-1]) {
+		n--
+	}
+	t.checklist = lines[n:]
+	if dir, ok := strings.CutPrefix(heading, taskHeading+": "); ok {
+		t.dir = dir
+	}
+	if n > 0 && strings.HasPrefix(lines[n-1], dirPrefix) {
+		n--
+		t.dir = strings.TrimPrefix(lines[n], dirPrefix)
+	}
+	t.text = lines[:n]
+	return t
+}
+
+// taskText escapes a line equal to the end line, which would otherwise end the block early.
+func taskText(text string) []string {
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	for i, line := range lines {
+		if line == taskEndLine {
+			lines[i] = " " + line
+		}
+	}
+	return lines
+}
+
+func isChecklistLine(line string) bool {
+	for _, box := range []string{"- [ ]", "- [x]", "- [X]"} {
+		if rest, ok := strings.CutPrefix(line, box); ok && (rest == "" || rest[0] == ' ') {
+			return true
+		}
+	}
+	return false
 }
 
 // TaskEnd returns the index of the line that ends the task block at the top of the memo, or -1 when the

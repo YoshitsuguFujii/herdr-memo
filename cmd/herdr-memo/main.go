@@ -29,7 +29,8 @@ commands:
   popup           show this tab's memo in a popup over the session (Esc closes it)
   append <text>   add text as a new line at the end of this tab's memo (after --, text may start with -)
   task <text>     replace the task at the top of this tab's memo (after --, text may start with -)
-  task-hook       for a Claude Code UserPromptSubmit hook: put the first prompt of each session in the task
+  task-hook       for Claude Code hooks: UserPromptSubmit puts the first prompt of each session in the task,
+                  PostToolUse on a file named tasklist.md puts its checklist below the task
   clear           empty this tab's memo
   list            list the memos of this Herdr session, and the copies of memos that could not be saved
   path            print the file path of this tab's memo
@@ -267,31 +268,42 @@ func (a *app) taskHook() error {
 	if a.env.PaneID == "" && a.env.TabID == "" && a.env.Context.TabID == "" {
 		return nil
 	}
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
 	var event struct {
-		SessionID string `json:"session_id"`
-		Cwd       string `json:"cwd"`
-		Prompt    string `json:"prompt"`
+		HookEventName string `json:"hook_event_name"`
+		SessionID     string `json:"session_id"`
+		Cwd           string `json:"cwd"`
+		Prompt        string `json:"prompt"`
+		ToolInput     struct {
+			FilePath string `json:"file_path"`
+		} `json:"tool_input"`
 	}
 	if err := json.NewDecoder(a.stdin).Decode(&event); err != nil {
 		return fmt.Errorf("reading the hook event: %w", err)
+	}
+	if event.HookEventName == "PostToolUse" {
+		return a.copyChecklist(event.Cwd, event.ToolInput.FilePath)
+	}
+	return a.startTask(event.SessionID, event.Cwd, event.Prompt)
+}
+
+func (a *app) startTask(session, cwd, prompt string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
 	}
 	k, err := a.key("")
 	if err != nil {
 		return err
 	}
-	if slices.Contains(a.store.LoadState(k).TaskSessions, event.SessionID) {
+	if slices.Contains(a.store.LoadState(k).TaskSessions, session) {
 		return nil
 	}
-	if err := a.store.StartTask(k, homeShortened(event.Cwd), event.Prompt); err != nil {
+	if err := a.store.StartTask(k, homeShortened(cwd), prompt); err != nil {
 		return err
 	}
 	if err := a.store.UpdateState(k, func(st *memo.TabState) {
 		// The latest few are enough to tell the sessions taking turns in one tab.
-		st.TaskSessions = append(st.TaskSessions, event.SessionID)
+		st.TaskSessions = append(st.TaskSessions, session)
 		st.TaskSessions = st.TaskSessions[max(len(st.TaskSessions)-20, 0):]
 	}); err != nil {
 		return err
@@ -303,6 +315,24 @@ func (a *app) taskHook() error {
 	return json.NewEncoder(a.stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{"hookEventName": "UserPromptSubmit", "additionalContext": context},
 	})
+}
+
+func (a *app) copyChecklist(cwd, path string) error {
+	if filepath.Base(path) != "tasklist.md" {
+		return nil
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(cwd, path)
+	}
+	tasklist, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	k, err := a.key("")
+	if err != nil {
+		return err
+	}
+	return a.store.SetChecklist(k, string(tasklist))
 }
 
 func homeShortened(dir string) string {

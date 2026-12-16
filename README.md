@@ -172,26 +172,48 @@ sessions open you can tell them apart. Opening the memo shows it first, and its 
 rule across the pane.
 
 ```
-## Task: ~/source/app
+## Task
 Login bug: retry the token refresh
+Dir: ~/source/app
+- [x] 1-1 reproduce it
+- [ ] 1-2 fix it
 <!-- end of task -->
 (the rest of your memo, which task never changes)
 ```
 
-Only a memo whose first line is `## Task` or `## Task: <directory>`, and that has the `<!-- end of task -->`
-line, counts as having the block.
+Only a memo whose first line is `## Task` (or `## Task: <directory>`, which earlier versions wrote), and
+that has the `<!-- end of task -->` line, counts as having the block.
 Otherwise the block goes above the memo, and none of it is replaced.
 
-With a Claude Code `UserPromptSubmit` hook, the first prompt of each session goes there as written, under
-a heading with the session's working directory, and Claude is asked to replace it with a one- or two-line
-summary. `task` changes the text and keeps the directory. Later prompts of the same session leave it
-alone; a new session, including after `/clear`, replaces it. Add this to `~/.claude/settings.json`:
+With Claude Code hooks, the block follows the session:
+
+- `UserPromptSubmit`: the first prompt of each session goes there as written, with the session's working
+  directory on the `Dir:` line below it, and Claude is asked to replace it with a one- or two-line summary.
+  Later prompts of the same session leave it alone; a new session, including after `/clear`, replaces the
+  whole block.
+- `PostToolUse` on `Edit`, `Write` and `MultiEdit`: when Claude changes a file named `tasklist.md`, its
+  checklist goes below the directory. That is the `- [ ]` and `- [x]` lines, without the indented ones and
+  those in code blocks, so checking an item off in the file checks it off in the memo.
+
+`task` changes only the text and keeps the directory and the checklist. Add this to
+`~/.claude/settings.json`:
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task-hook || exit 1"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
             "type": "command",
@@ -243,7 +265,7 @@ herdr-memo append "waiting for review"
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
 | `append <text>` | Add a line at the end of the memo. Text after `--` is taken as written |
 | `task <text>` | Replace the [task at the top of the memo](#what-the-tab-is-working-on). Text after `--` is taken as written |
-| `task-hook` | Read a Claude Code `UserPromptSubmit` event on stdin and put the first prompt of each session in the task |
+| `task-hook` | Read a Claude Code hook event on stdin: put the first prompt of each session, or the checklist of an edited `tasklist.md`, in the task |
 | `clear` | Empty the memo |
 | `list` | List the memos of this Herdr session with their first line (the task, when there is one), and the backups of unsaved text |
 | `path` | Print the memo's file path, to open it in another editor |

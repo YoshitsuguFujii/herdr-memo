@@ -743,25 +743,25 @@ func TestTheTaskHookShowsTheSessionsDirectoryShortenedUnderHomeAndTaskKeepsIt(t 
 	t.Setenv("HOME", "/home/me")
 	h, memoText := taskHookHarness(t)
 	hookPromptIn(t, h, "s1", "/home/me/source/app", "fix the login bug")
-	if got := memoText(); got != "## Task: ~/source/app\nfix the login bug\n<!-- end of task -->\n" {
+	if got := memoText(); got != "## Task\nfix the login bug\nDir: ~/source/app\n<!-- end of task -->\n" {
 		t.Fatalf("under home: %q", got)
 	}
 	if code := h.run(t, "task", "--tab", "w1:t1", "--", "login bug"); code != 0 {
 		t.Fatalf("task exit %d: %s", code, h.stderr)
 	}
-	if got := memoText(); got != "## Task: ~/source/app\nlogin bug\n<!-- end of task -->\n" {
+	if got := memoText(); got != "## Task\nlogin bug\nDir: ~/source/app\n<!-- end of task -->\n" {
 		t.Fatalf("after the summary: %q", got)
 	}
 	hookPromptIn(t, h, "s2", "/srv/api", "add the endpoint")
-	if got := memoText(); got != "## Task: /srv/api\nadd the endpoint\n<!-- end of task -->\n" {
+	if got := memoText(); got != "## Task\nadd the endpoint\nDir: /srv/api\n<!-- end of task -->\n" {
 		t.Fatalf("outside home: %q", got)
 	}
 	hookPromptIn(t, h, "s3", "/home/me", "tidy the dotfiles")
-	if got := memoText(); got != "## Task: ~\ntidy the dotfiles\n<!-- end of task -->\n" {
+	if got := memoText(); got != "## Task\ntidy the dotfiles\nDir: ~\n<!-- end of task -->\n" {
 		t.Fatalf("home itself: %q", got)
 	}
 	hookPromptIn(t, h, "s4", "/home/me2/app", "another user's app")
-	if got := memoText(); got != "## Task: /home/me2/app\nanother user's app\n<!-- end of task -->\n" {
+	if got := memoText(); got != "## Task\nanother user's app\nDir: /home/me2/app\n<!-- end of task -->\n" {
 		t.Fatalf("a directory beside home: %q", got)
 	}
 	hookPromptIn(t, h, "s5", "", "no directory given")
@@ -770,11 +770,65 @@ func TestTheTaskHookShowsTheSessionsDirectoryShortenedUnderHomeAndTaskKeepsIt(t 
 	}
 }
 
+func hookEdit(t *testing.T, h harness, cwd, path string) int {
+	t.Helper()
+	event := fmt.Sprintf(`{"session_id":"s1","hook_event_name":"PostToolUse","cwd":%q,"tool_name":"Edit","tool_input":{"file_path":%q}}`, cwd, path)
+	h.app.stdin = strings.NewReader(event)
+	return h.run(t, "task-hook")
+}
+
+func TestTheTaskHookPutsTheChecklistOfAnEditedTasklistBelowTheTaskAndIgnoresOtherFiles(t *testing.T) {
+	h, memoText := taskHookHarness(t)
+	dir := t.TempDir()
+	hookPromptIn(t, h, "s1", "/srv/app", "fix the login bug")
+	write := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("tasklist.md", "# Login bug\n- [x] 1-1 reproduce it\n  details\n- [ ] 1-2 fix it\n")
+	write("notes.md", "- [ ] not a task of the work\n")
+	if code := hookEdit(t, h, "/srv/app", filepath.Join(dir, "notes.md")); code != 0 || h.stdout.Len() != 0 {
+		t.Fatalf("another file: exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
+	}
+	if got := memoText(); got != "## Task\nfix the login bug\nDir: /srv/app\n<!-- end of task -->\n" {
+		t.Fatalf("after editing another file: %q", got)
+	}
+	if code := hookEdit(t, h, "/srv/app", filepath.Join(dir, "tasklist.md")); code != 0 || h.stdout.Len() != 0 {
+		t.Fatalf("tasklist: exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
+	}
+	if got := memoText(); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [ ] 1-2 fix it\n<!-- end of task -->\n" {
+		t.Fatalf("after editing the tasklist: %q", got)
+	}
+	write("tasklist.md", "- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n")
+	if code := hookEdit(t, h, dir, "tasklist.md"); code != 0 {
+		t.Fatalf("a relative path: exit %d, stderr %q", code, h.stderr)
+	}
+	if got := memoText(); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n<!-- end of task -->\n" {
+		t.Fatalf("after checking an item: %q", got)
+	}
+}
+
+func TestTheTaskHookOutsideHerdrIgnoresATasklistEdit(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	path := filepath.Join(t.TempDir(), "tasklist.md")
+	if err := os.WriteFile(path, []byte("- [ ] 1-1 step\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := hookEdit(t, h, "/srv/app", path); code != 0 || h.stderr.Len() != 0 {
+		t.Fatalf("exit %d, stderr %q", code, h.stderr)
+	}
+	if out := memosIn(t, h); out != "" {
+		t.Fatalf("list = %q", out)
+	}
+}
+
 func TestTheTaskHookShortensUnderAHomeWrittenWithATrailingSlash(t *testing.T) {
 	t.Setenv("HOME", "/home/me/")
 	h, memoText := taskHookHarness(t)
 	hookPromptIn(t, h, "s1", "/home/me/source/app", "fix the login bug")
-	if got := memoText(); got != "## Task: ~/source/app\nfix the login bug\n<!-- end of task -->\n" {
+	if got := memoText(); got != "## Task\nfix the login bug\nDir: ~/source/app\n<!-- end of task -->\n" {
 		t.Fatalf("memo = %q", got)
 	}
 }

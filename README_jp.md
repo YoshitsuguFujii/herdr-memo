@@ -151,21 +151,40 @@ Herdr も通知を出しますが、出るかどうかは Herdr の `[ui.toast] 
 `task` は、そのタブで何の対応をしているかを、メモの一番上の欄に書きます。エージェントのセッションをいくつも開いていても、メモを開けば見分けられます。欄の最後の行は、ペインの幅いっぱいの罫線で描きます。
 
 ```
-## Task: ~/source/app
+## Task
 ログインの不具合: トークンの更新をやり直す
+Dir: ~/source/app
+- [x] 1-1 再現する
+- [ ] 1-2 直す
 <!-- end of task -->
 （ここから下のメモは、task では変わりません）
 ```
 
-欄として扱うのは、メモの 1 行目が `## Task` か `## Task: <ディレクトリ>` で、`<!-- end of task -->` の行があるときだけです。そうでなければ、メモの上に欄を足し、メモは何も置き換えません。
+欄として扱うのは、メモの 1 行目が `## Task`（前の版が書いた `## Task: <ディレクトリ>` も）で、`<!-- end of task -->` の行があるときだけです。そうでなければ、メモの上に欄を足し、メモは何も置き換えません。
 
-Claude Code の `UserPromptSubmit` の hook にすると、セッションの最初のプロンプトをそのまま欄に書き、見出しにセッションの作業ディレクトリを入れ、Claude にそれを 1〜2 行の要約で書き換えるよう伝えます。`task` は文だけを書き換え、ディレクトリは残します。同じセッションの 2 回目からのプロンプトでは欄を変えず、新しいセッション（`/clear` のあとも含む）で置き換えます。`~/.claude/settings.json` に次を足します。
+Claude Code の hook にすると、欄がセッションに合わせて変わります。
+
+- `UserPromptSubmit`: セッションの最初のプロンプトをそのまま欄に書き、その下の `Dir:` の行にセッションの作業ディレクトリを書きます。Claude には、プロンプトを 1〜2 行の要約で書き換えるよう伝えます。同じセッションの 2 回目からのプロンプトでは欄を変えず、新しいセッション（`/clear` のあとも含む）で欄をまるごと置き換えます
+- `PostToolUse`（`Edit`・`Write`・`MultiEdit`）: Claude が `tasklist.md` という名前のファイルを書き換えると、その中のチェックリストをディレクトリの下に写します。写すのは行頭の `- [ ]`・`- [x]` の行で、字下げした行とコードブロックの中は除きます。ファイルでチェックを付けると、メモでも付きます
+
+`task` は文だけを書き換え、ディレクトリとチェックリストは残します。`~/.claude/settings.json` に次を足します。
 
 ```json
 {
   "hooks": {
     "UserPromptSubmit": [
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task-hook || exit 1"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           {
             "type": "command",
@@ -213,7 +232,7 @@ herdr-memo append "レビュー待ち"
 | `toggle`、`show`、`hide`、`edit`、`popup` | 同じ名前の操作と同じ |
 | `append <text>` | メモの末尾に 1 行足す。`--` より後ろの文字は書いたとおりに扱う |
 | `task <text>` | [メモの一番上の欄](#タブで何をしているかを書く)を書き換える。`--` より後ろの文字は書いたとおりに扱う |
-| `task-hook` | 標準入力から Claude Code の `UserPromptSubmit` のイベントを読み、セッションの最初のプロンプトを欄に書く |
+| `task-hook` | 標準入力から Claude Code の hook のイベントを読み、セッションの最初のプロンプトか、書き換えた `tasklist.md` のチェックリストを欄に書く |
 | `clear` | メモを空にする |
 | `list` | この Herdr のセッションのメモを最初の行（欄があればその中身）と一緒に一覧にし、未保存データのバックアップも並べる |
 | `path` | メモのファイルのパスを出す（ほかのエディタで開くため） |
