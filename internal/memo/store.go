@@ -156,7 +156,6 @@ func (s Store) StartTask(k Key, dir, text string) error {
 	return s.setTask(k, heading, text)
 }
 
-// An empty heading keeps the one the block has.
 func (s Store) setTask(k Key, heading, text string) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
@@ -166,12 +165,12 @@ func (s Store) setTask(k Key, heading, text string) error {
 			}
 		}
 		cur := strings.Split(body, "\n")
-		kept, rest := taskHeading, body
+		currentHeading, rest := taskHeading, body
 		if end := TaskEnd(cur); end >= 0 {
-			kept, rest = cur[0], strings.Join(cur[end+1:], "\n")
+			currentHeading, rest = cur[0], strings.Join(cur[end+1:], "\n")
 		}
 		if heading == "" {
-			heading = kept
+			heading = currentHeading
 		}
 		return heading + "\n" + strings.Join(lines, "\n") + "\n" + taskEndLine + "\n" + rest, nil
 	})

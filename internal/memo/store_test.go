@@ -540,3 +540,32 @@ func TestOnlyTheTaskHeadingWithOrWithoutADirectoryStartsATaskBlock(t *testing.T)
 		})
 	}
 }
+
+func TestStartingATaskOnABlockWithoutADirectoryPutsTheDirectoryInItsHeading(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.Save(k, "## Task\nold task\n<!-- end of task -->\nmy note\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.StartTask(k, "~/source/app", "new task"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task: ~/source/app\nnew task\n<!-- end of task -->\nmy note\n" {
+		t.Fatalf("memo = %q", body)
+	}
+}
+
+func TestAMemoStartingWithAHeadingWithADirectoryButNoEndLineIsKeptWholeBelowTheTask(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	own := "## Task: ~/source/app\n- [ ] step one\n---\nkeep this\n"
+	if err := s.Save(k, own); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTask(k, "new task"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nnew task\n<!-- end of task -->\n"+own {
+		t.Fatalf("memo = %q", body)
+	}
+}
