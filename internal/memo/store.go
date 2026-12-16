@@ -145,12 +145,19 @@ const taskEndLine = "<!-- end of task -->"
 
 // SetTask replaces the text of the task block at the top of the memo and keeps its heading, or puts a
 // block above the memo. The rest of the memo stays as it is.
-func (s Store) SetTask(k Key, text string) error { return s.setTask(k, nil, text) }
+func (s Store) SetTask(k Key, text string) error { return s.setTask(k, "", text) }
 
 // StartTask is SetTask with a heading that shows dir, or no directory when dir is empty.
-func (s Store) StartTask(k Key, dir, text string) error { return s.setTask(k, &dir, text) }
+func (s Store) StartTask(k Key, dir, text string) error {
+	heading := taskHeading
+	if dir != "" {
+		heading += ": " + strings.NewReplacer("\n", " ", "\r", " ").Replace(dir)
+	}
+	return s.setTask(k, heading, text)
+}
 
-func (s Store) setTask(k Key, dir *string, text string) error {
+// An empty heading keeps the one the block has.
+func (s Store) setTask(k Key, heading, text string) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 		for i, line := range lines {
@@ -159,15 +166,12 @@ func (s Store) setTask(k Key, dir *string, text string) error {
 			}
 		}
 		cur := strings.Split(body, "\n")
-		heading, rest := taskHeading, body
+		kept, rest := taskHeading, body
 		if end := TaskEnd(cur); end >= 0 {
-			heading, rest = cur[0], strings.Join(cur[end+1:], "\n")
+			kept, rest = cur[0], strings.Join(cur[end+1:], "\n")
 		}
-		if dir != nil {
-			heading = taskHeading
-		}
-		if dir != nil && *dir != "" {
-			heading = taskHeading + ": " + strings.NewReplacer("\n", " ", "\r", " ").Replace(*dir)
+		if heading == "" {
+			heading = kept
 		}
 		return heading + "\n" + strings.Join(lines, "\n") + "\n" + taskEndLine + "\n" + rest, nil
 	})
