@@ -646,6 +646,17 @@ func TestReadingAMemoWithoutAPinnedAreaPrintsNothingAndExitsWithItsOwnCode(t *te
 	}
 }
 
+func TestReadingAMemoThatCannotBeReadExitsWith1NotTheCodeForNoPinnedArea(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "path", "--tab", "w1:t1")
+	if err := os.MkdirAll(strings.TrimSpace(h.stdout.String()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code := h.run(t, "pin", "--tab", "w1:t1"); code != 1 || h.stdout.Len() != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
+	}
+}
+
 func TestPinReplacesThePinnedAreaWithTheArgumentsTakenAsWrittenAfterTwoDashes(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "my note")

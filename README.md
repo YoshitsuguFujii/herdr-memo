@@ -233,7 +233,7 @@ herdr-memo append "waiting for review"
 |---|---|
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
 | `append <text>` | Add a line at the end of the memo. Text after `--` is taken as written |
-| `pin [<text> \| - \| --clear]` | Print or replace the [pinned area at the top of the memo](#a-pinned-area-for-agents). Text after `--` is taken as written |
+| `pin [<text> \| - \| --clear]` | Print or replace the [pinned area at the top of the memo](#a-pinned-area-for-agents). Text after `--` is taken as written, except a `-` alone, which reads stdin |
 | `clear` | Empty the memo |
 | `list` | List the memos of this Herdr session with their first line (of the pinned area, when there is one), and the backups of unsaved text |
 | `path` | Print the memo's file path, to open it in another editor |
