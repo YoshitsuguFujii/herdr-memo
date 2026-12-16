@@ -2,13 +2,10 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 
 	"herdr-memo/internal/config"
@@ -28,9 +25,12 @@ commands:
   edit            open this tab's memo pane and type into it; from the memo pane, return to your pane as Esc does
   popup           show this tab's memo in a popup over the session (Esc closes it)
   append <text>   add text as a new line at the end of this tab's memo (after --, text may start with -)
-  task <text>     replace the task at the top of this tab's memo (after --, text may start with -)
-  task-hook       for Claude Code hooks: UserPromptSubmit puts the first prompt of each session in the task,
-                  PostToolUse on a file named tasklist.md puts its checklist below the task
+  task [--new] [--dir <dir>] <text>
+                  replace the text of the task at the top of this tab's memo (after --, text may start with -);
+                  --new replaces the whole task, with the directory line from --dir
+  checklist [<file>]
+                  replace the checklist of the task with the "- [ ]" and "- [x]" lines of a Markdown file,
+                  or of stdin without a file
   clear           empty this tab's memo
   list            list the memos of this Herdr session, and the copies of memos that could not be saved
   path            print the file path of this tab's memo
@@ -72,20 +72,26 @@ func newApp(env herdr.Env, stdin *os.File, stdout, stderr io.Writer) *app {
 type invocation struct {
 	tab        string
 	yes        bool
+	newTask    bool
+	dir        string
 	positional []string
 }
 
 type takes struct {
-	tab, yes bool
-	// args is the number of positional arguments; anyText is one or more words of text.
+	tab, yes, newTask bool
+	// args is the number of positional arguments; anyText is one or more words of text, and atMostOne
+	// is none or one.
 	args int
 }
 
-const anyText = -1
+const (
+	anyText   = -1
+	atMostOne = -2
+)
 
 var commands = map[string]takes{
 	"toggle": {tab: true}, "show": {tab: true}, "hide": {tab: true}, "edit": {tab: true}, "popup": {tab: true},
-	"append": {tab: true, args: anyText}, "task": {tab: true, args: anyText}, "task-hook": {}, "clear": {tab: true}, "path": {tab: true},
+	"append": {tab: true, args: anyText}, "task": {tab: true, newTask: true, args: anyText}, "checklist": {tab: true, args: atMostOne}, "clear": {tab: true}, "path": {tab: true},
 	"list": {}, "purge": {yes: true}, "init": {}, "ui": {args: 1}, "hook": {args: 1},
 }
 
@@ -111,14 +117,26 @@ func parseArgs(command string, args []string) (invocation, error) {
 			inv.tab = args[i]
 		case (a == "--yes" || a == "-y") && t.yes:
 			inv.yes = true
+		case a == "--new" && t.newTask:
+			inv.newTask = true
+		case a == "--dir" && t.newTask:
+			if i+1 >= len(args) {
+				return inv, usageError("--dir needs a directory")
+			}
+			i++
+			inv.dir = args[i]
 		default:
 			inv.positional = append(inv.positional, a)
 		}
 	}
 	switch n := len(inv.positional); {
+	case inv.dir != "" && !inv.newTask:
+		return inv, usageError("--dir goes with --new")
 	case t.args == anyText && n == 0:
 		return inv, usageError(command + " needs the text to add")
-	case t.args != anyText && n != t.args:
+	case t.args == atMostOne && n > 1:
+		return inv, usageError(fmt.Sprintf("%s takes at most one file, got %q", command, inv.positional))
+	case t.args >= 0 && n != t.args:
 		return inv, usageError(fmt.Sprintf("%s takes %d argument(s), got %q", command, t.args, inv.positional))
 	}
 	return inv, nil
@@ -162,8 +180,6 @@ func (a *app) dispatch(command string, inv invocation) error {
 		return a.purge(inv.yes)
 	case "init":
 		return a.addKeyBindings()
-	case "task-hook":
-		return a.taskHook()
 	}
 	k, err := a.key(inv.tab)
 	if err != nil {
@@ -176,7 +192,12 @@ func (a *app) dispatch(command string, inv invocation) error {
 	case "append":
 		return a.store.Append(k, strings.Join(inv.positional, " "))
 	case "task":
+		if inv.newTask {
+			return a.store.StartTask(k, inv.dir, strings.Join(inv.positional, " "))
+		}
 		return a.store.SetTask(k, strings.Join(inv.positional, " "))
+	case "checklist":
+		return a.checklist(k, inv.positional)
 	case "clear":
 		return a.store.Save(k, "")
 	}
@@ -264,93 +285,19 @@ func (a *app) hook(args []string) error {
 	return c.HandleEvent(a.env.Instance(), args[0], a.env.EventJSON, a.env.Context.TabID)
 }
 
-func (a *app) taskHook() error {
-	if a.env.PaneID == "" && a.env.TabID == "" && a.env.Context.TabID == "" {
-		return nil
+func (a *app) checklist(k memo.Key, file []string) error {
+	var markdown []byte
+	var err error
+	if len(file) == 1 {
+		markdown, err = os.ReadFile(file[0])
+	} else {
+		markdown, err = io.ReadAll(a.stdin)
 	}
-	var event struct {
-		HookEventName string `json:"hook_event_name"`
-		SessionID     string `json:"session_id"`
-		Cwd           string `json:"cwd"`
-		Prompt        string `json:"prompt"`
-		ToolInput     struct {
-			FilePath string `json:"file_path"`
-		} `json:"tool_input"`
+	if err != nil {
+		return err
 	}
-	if err := json.NewDecoder(a.stdin).Decode(&event); err != nil {
-		return fmt.Errorf("reading the hook event: %w", err)
-	}
-	switch event.HookEventName {
-	case "UserPromptSubmit":
-		return a.startTask(event.SessionID, event.Cwd, event.Prompt)
-	case "PostToolUse":
-		return a.copyChecklist(event.ToolInput.FilePath)
-	}
-	return nil
+	return a.store.SetChecklist(k, string(markdown))
 }
-
-func (a *app) startTask(session, cwd, prompt string) error {
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	k, err := a.key("")
-	if err != nil {
-		return err
-	}
-	if slices.Contains(a.store.LoadState(k).TaskSessions, session) {
-		return nil
-	}
-	if err := a.store.StartTask(k, homeShortened(cwd), prompt); err != nil {
-		return err
-	}
-	if err := a.store.UpdateState(k, func(st *memo.TabState) {
-		// The latest few are enough to tell the sessions taking turns in one tab.
-		st.TaskSessions = append(st.TaskSessions, session)
-		st.TaskSessions = st.TaskSessions[max(len(st.TaskSessions)-20, 0):]
-	}); err != nil {
-		return err
-	}
-	context := fmt.Sprintf("herdr-memo: the memo of this Herdr tab starts with a Task block holding this "+
-		"request as written. Summarize what the user asked for in one or two short lines, in the language "+
-		"they wrote in, and replace the block by running: %s task --tab %s -- <the summary, quoted for the shell>",
-		shellQuote(self), k.TabID)
-	return json.NewEncoder(a.stdout).Encode(map[string]any{
-		"hookSpecificOutput": map[string]string{"hookEventName": "UserPromptSubmit", "additionalContext": context},
-	})
-}
-
-func (a *app) copyChecklist(path string) error {
-	if filepath.Base(path) != "tasklist.md" {
-		return nil
-	}
-	tasklist, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	k, err := a.key("")
-	if err != nil {
-		return err
-	}
-	return a.store.SetChecklist(k, string(tasklist))
-}
-
-func homeShortened(dir string) string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return dir
-	}
-	home = filepath.Clean(home)
-	if dir == home {
-		return "~"
-	}
-	if rest, ok := strings.CutPrefix(dir, home+"/"); ok {
-		return "~/" + rest
-	}
-	return dir
-}
-
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func (a *app) list() error {
 	tabs, err := a.store.Keys(a.env.Instance())

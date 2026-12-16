@@ -73,8 +73,6 @@ type TabState struct {
 	// PaneID is the memo pane last opened in this tab. After a restart it may point at a leftover shell.
 	PaneID     string `json:"pane_id,omitempty"`
 	ReturnPane string `json:"return_pane,omitempty"`
-	// TaskSessions are the agent sessions whose first prompt the task hook wrote, the latest last.
-	TaskSessions []string `json:"task_sessions,omitempty"`
 }
 
 type Store struct {
@@ -145,8 +143,6 @@ const taskEndLine = "<!-- end of task -->"
 
 const dirPrefix = "Dir: "
 
-// task is the block read from the bottom up: everything below the dir line is the checklist, and
-// without a dir line, the checklist lines at the end are.
 type task struct {
 	text      []string
 	dir       string
@@ -156,23 +152,23 @@ type task struct {
 // SetTask replaces the text of the task block at the top of the memo and keeps its directory and
 // checklist, or puts a block above the memo. The rest of the memo stays as it is.
 func (s Store) SetTask(k Key, text string) error {
-	return s.updateTask(k, func(t *task) { t.text = taskText(text) })
+	return s.updateTask(k, func(t *task) { t.text = escapedTaskLines(text) })
 }
 
 // StartTask replaces the whole block: the text, the directory, or no directory when dir is empty, and
 // no checklist.
 func (s Store) StartTask(k Key, dir, text string) error {
 	return s.updateTask(k, func(t *task) {
-		*t = task{text: taskText(text), dir: strings.NewReplacer("\n", " ", "\r", " ").Replace(dir)}
+		*t = task{text: escapedTaskLines(text), dir: strings.NewReplacer("\n", " ", "\r", " ").Replace(dir)}
 	})
 }
 
-// SetChecklist replaces the checklist of the task block with the checklist lines of tasklist, a
-// Markdown file.
-func (s Store) SetChecklist(k Key, tasklist string) error {
+// SetChecklist replaces the checklist of the task block, the lines below its directory, with the
+// checklist lines of a Markdown text that are not indented and not in a code block.
+func (s Store) SetChecklist(k Key, markdown string) error {
 	var items []string
 	inCode := false
-	for _, line := range strings.Split(tasklist, "\n") {
+	for _, line := range strings.Split(markdown, "\n") {
 		line = strings.TrimRight(line, "\r")
 		switch {
 		case strings.HasPrefix(line, "```"):
@@ -184,8 +180,6 @@ func (s Store) SetChecklist(k Key, tasklist string) error {
 	return s.updateTask(k, func(t *task) { t.checklist = items })
 }
 
-// A block left with nothing in it is not written, so a tasklist without checklist lines puts no empty
-// block on a memo that has none.
 func (s Store) updateTask(k Key, change func(*task)) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		cur := strings.Split(body, "\n")
@@ -230,8 +224,7 @@ func readTask(heading string, lines []string) task {
 	return t
 }
 
-// taskText escapes the lines that would be read as the end of the block, the dir line or the checklist.
-func taskText(text string) []string {
+func escapedTaskLines(text string) []string {
 	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 	for i, line := range lines {
 		if line == taskEndLine || strings.HasPrefix(line, dirPrefix) || isChecklistLine(line) {

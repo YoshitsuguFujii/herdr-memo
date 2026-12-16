@@ -185,49 +185,17 @@ Only a memo whose first line is `## Task` or `## Task: <directory>`, and that ha
 line, counts as having the block.
 Otherwise the block goes above the memo, and none of it is replaced.
 
-With Claude Code hooks, the block follows the session:
+Three parts of the block change on their own:
 
-- `UserPromptSubmit`: the first prompt of each session goes there as written, with the session's working
-  directory on the `Dir:` line below it, and Claude is asked to replace it with a one- or two-line summary.
-  Later prompts of the same session leave it alone; a new session, including after `/clear`, replaces the
-  whole block.
-- `PostToolUse` on `Edit`, `Write` and `MultiEdit`: when Claude changes a file named `tasklist.md`, its
-  checklist replaces the lines below the directory. That is the `- [ ]` and `- [x]` lines, without the
-  indented ones and those in code blocks, so checking an item off in the file checks it off in the memo.
+| Command | Changes |
+|---|---|
+| `task --new [--dir <dir>] <text>` | The whole block: the text, the `Dir:` line (none without `--dir`), and no checklist |
+| `task <text>` | Only the text |
+| `checklist [<file>]` | The lines below the `Dir:` line, to the `- [ ]` and `- [x]` lines of a Markdown file (or stdin), without the indented ones and those in code blocks |
 
-`task` changes only the text and keeps the directory and the checklist. Add this to
-`~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task-hook || exit 1"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task-hook || exit 1"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-Outside Herdr the hook does nothing. `|| exit 1` keeps a failing hook from holding back your prompt:
-Claude Code drops the prompt when a hook exits with 2, which herdr-memo does for a command it does not know.
+An agent's hooks can keep the block up to date: `task --new --dir "$PWD"` with the first prompt of a
+session, then `checklist` with the agent's plan file each time it changes. The memo then shows what each
+tab is on and how far it has got.
 
 ## Settings
 
@@ -264,8 +232,8 @@ herdr-memo append "waiting for review"
 |---|---|
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
 | `append <text>` | Add a line at the end of the memo. Text after `--` is taken as written |
-| `task <text>` | Replace the [task at the top of the memo](#what-the-tab-is-working-on). Text after `--` is taken as written |
-| `task-hook` | Read a Claude Code hook event on stdin: put the first prompt of each session, or the checklist of an edited `tasklist.md`, in the task |
+| `task [--new] [--dir <dir>] <text>` | Replace the [task at the top of the memo](#what-the-tab-is-working-on). Text after `--` is taken as written |
+| `checklist [<file>]` | Replace the checklist of the task with the checklist of a Markdown file, or of stdin |
 | `clear` | Empty the memo |
 | `list` | List the memos of this Herdr session with their first line (the task, when there is one), and the backups of unsaved text |
 | `path` | Print the memo's file path, to open it in another editor |

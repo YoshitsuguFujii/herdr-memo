@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -653,196 +652,72 @@ func TestTaskPutsTheTaskAboveTheMemoAndListShowsTheTask(t *testing.T) {
 	}
 }
 
-func hookPrompt(t *testing.T, h harness, session, prompt string) int {
+func memoOf(t *testing.T, h harness, tab string) string {
 	t.Helper()
-	return hookPromptIn(t, h, session, "", prompt)
-}
-
-func hookPromptIn(t *testing.T, h harness, session, cwd, prompt string) int {
-	t.Helper()
-	event := fmt.Sprintf(`{"session_id":%q,"hook_event_name":"UserPromptSubmit","cwd":%q,"prompt":%q}`, session, cwd, prompt)
-	h.app.stdin = strings.NewReader(event)
-	return h.run(t, "task-hook")
-}
-
-func taskHookHarness(t *testing.T) (harness, func() string) {
-	t.Helper()
-	h := inTab(t, filepath.Join(t.TempDir(), "absent.sock"), map[string]string{"HERDR_TAB_ID": "w1:t1"})
-	return h, func() string {
-		t.Helper()
-		k, _ := memo.KeyFor("default", "w1:t1")
-		body, err := h.app.store.Load(k)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return body
-	}
-}
-
-func TestTheTaskHookWritesTheFirstPromptOfEachSessionAndAsksForASummary(t *testing.T) {
-	h, memoText := taskHookHarness(t)
-	if code := hookPrompt(t, h, "s1", "fix the login bug"); code != 0 {
-		t.Fatalf("exit %d: %s", code, h.stderr)
-	}
-	if got := memoText(); got != "## Task\nfix the login bug\n<!-- end of task -->\n" {
-		t.Fatalf("after the first prompt: %q", got)
-	}
-	var out struct {
-		HookSpecificOutput struct {
-			HookEventName     string `json:"hookEventName"`
-			AdditionalContext string `json:"additionalContext"`
-		} `json:"hookSpecificOutput"`
-	}
-	if err := json.Unmarshal(h.stdout.Bytes(), &out); err != nil {
-		t.Fatalf("stdout %q: %v", h.stdout, err)
-	}
-	if out.HookSpecificOutput.HookEventName != "UserPromptSubmit" ||
-		!strings.Contains(out.HookSpecificOutput.AdditionalContext, "' task --tab w1:t1 --") {
-		t.Fatalf("hook output = %+v", out)
-	}
-
-	if code := hookPrompt(t, h, "s1", "also update the docs"); code != 0 || h.stdout.Len() != 0 {
-		t.Fatalf("second prompt of the session: exit %d, stdout %q", code, h.stdout)
-	}
-	if got := memoText(); got != "## Task\nfix the login bug\n<!-- end of task -->\n" {
-		t.Fatalf("the second prompt of the session changed the task: %q", got)
-	}
-
-	hookPrompt(t, h, "s2", "write the release notes")
-	if got := memoText(); got != "## Task\nwrite the release notes\n<!-- end of task -->\n" {
-		t.Fatalf("a new session's prompt: %q", got)
-	}
-}
-
-// Two agents in one tab, or an agent starting another, take turns; each would otherwise put its prompt
-// back at every turn.
-func TestTheTaskHookLeavesTheTaskToTheLatestNewSessionWhenSessionsTakeTurns(t *testing.T) {
-	h, memoText := taskHookHarness(t)
-	hookPrompt(t, h, "s1", "fix the login bug")
-	hookPrompt(t, h, "s2", "write the release notes")
-	if code := hookPrompt(t, h, "s1", "also update the docs"); code != 0 || h.stdout.Len() != 0 {
-		t.Fatalf("s1 again: exit %d, stdout %q", code, h.stdout)
-	}
-	if got := memoText(); got != "## Task\nwrite the release notes\n<!-- end of task -->\n" {
-		t.Fatalf("memo = %q", got)
-	}
-}
-
-// Claude Code runs the hook in every terminal, and one outside Herdr has no memo to write to.
-func TestTheTaskHookOutsideHerdrWritesNothingAndSucceeds(t *testing.T) {
-	h := newHarness(t, t.TempDir(), "", "", false)
-	if code := hookPrompt(t, h, "s1", "fix the login bug"); code != 0 || h.stdout.Len() != 0 || h.stderr.Len() != 0 {
-		t.Fatalf("exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
-	}
-	if out := memosIn(t, h); out != "" {
-		t.Fatalf("list = %q", out)
-	}
-}
-
-func TestTheTaskHookShowsTheSessionsDirectoryShortenedUnderHomeAndTaskKeepsIt(t *testing.T) {
-	t.Setenv("HOME", "/home/me")
-	h, memoText := taskHookHarness(t)
-	hookPromptIn(t, h, "s1", "/home/me/source/app", "fix the login bug")
-	if got := memoText(); got != "## Task\nfix the login bug\nDir: ~/source/app\n<!-- end of task -->\n" {
-		t.Fatalf("under home: %q", got)
-	}
-	if code := h.run(t, "task", "--tab", "w1:t1", "--", "login bug"); code != 0 {
-		t.Fatalf("task exit %d: %s", code, h.stderr)
-	}
-	if got := memoText(); got != "## Task\nlogin bug\nDir: ~/source/app\n<!-- end of task -->\n" {
-		t.Fatalf("after the summary: %q", got)
-	}
-	hookPromptIn(t, h, "s2", "/srv/api", "add the endpoint")
-	if got := memoText(); got != "## Task\nadd the endpoint\nDir: /srv/api\n<!-- end of task -->\n" {
-		t.Fatalf("outside home: %q", got)
-	}
-	hookPromptIn(t, h, "s3", "/home/me", "tidy the dotfiles")
-	if got := memoText(); got != "## Task\ntidy the dotfiles\nDir: ~\n<!-- end of task -->\n" {
-		t.Fatalf("home itself: %q", got)
-	}
-	hookPromptIn(t, h, "s4", "/home/me2/app", "another user's app")
-	if got := memoText(); got != "## Task\nanother user's app\nDir: /home/me2/app\n<!-- end of task -->\n" {
-		t.Fatalf("a directory beside home: %q", got)
-	}
-	hookPromptIn(t, h, "s5", "", "no directory given")
-	if got := memoText(); got != "## Task\nno directory given\n<!-- end of task -->\n" {
-		t.Fatalf("a session without a directory after one with: %q", got)
-	}
-}
-
-func hookEdit(t *testing.T, h harness, cwd, path string) int {
-	t.Helper()
-	event := fmt.Sprintf(`{"session_id":"s1","hook_event_name":"PostToolUse","cwd":%q,"tool_name":"Edit","tool_input":{"file_path":%q}}`, cwd, path)
-	h.app.stdin = strings.NewReader(event)
-	return h.run(t, "task-hook")
-}
-
-func TestTheTaskHookPutsTheChecklistOfAnEditedTasklistBelowTheTaskAndIgnoresOtherFiles(t *testing.T) {
-	h, memoText := taskHookHarness(t)
-	dir := t.TempDir()
-	hookPromptIn(t, h, "s1", "/srv/app", "fix the login bug")
-	write := func(name, text string) {
-		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("tasklist.md", "# Login bug\n- [x] 1-1 reproduce it\n  details\n- [ ] 1-2 fix it\n")
-	write("notes.md", "- [ ] not a task of the work\n")
-	if code := hookEdit(t, h, "/srv/app", filepath.Join(dir, "notes.md")); code != 0 || h.stdout.Len() != 0 {
-		t.Fatalf("another file: exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
-	}
-	if got := memoText(); got != "## Task\nfix the login bug\nDir: /srv/app\n<!-- end of task -->\n" {
-		t.Fatalf("after editing another file: %q", got)
-	}
-	if code := hookEdit(t, h, "/srv/app", filepath.Join(dir, "tasklist.md")); code != 0 || h.stdout.Len() != 0 {
-		t.Fatalf("tasklist: exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
-	}
-	if got := memoText(); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [ ] 1-2 fix it\n<!-- end of task -->\n" {
-		t.Fatalf("after editing the tasklist: %q", got)
-	}
-	write("tasklist.md", "- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n")
-	if code := hookEdit(t, h, "/srv/app", filepath.Join(dir, "tasklist.md")); code != 0 {
-		t.Fatalf("checking an item: exit %d, stderr %q", code, h.stderr)
-	}
-	if got := memoText(); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n<!-- end of task -->\n" {
-		t.Fatalf("after checking an item: %q", got)
-	}
-}
-
-// The same command goes in two hooks, and a copy put under another event must not take its empty prompt
-// for a new task.
-func TestTheTaskHookIgnoresEventsOtherThanAPromptAndAToolUse(t *testing.T) {
-	h, memoText := taskHookHarness(t)
-	hookPrompt(t, h, "s1", "fix the login bug")
-	h.app.stdin = strings.NewReader(`{"session_id":"s2","hook_event_name":"Stop","cwd":"/srv/app"}`)
-	if code := h.run(t, "task-hook"); code != 0 || h.stdout.Len() != 0 {
-		t.Fatalf("exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
-	}
-	if got := memoText(); got != "## Task\nfix the login bug\n<!-- end of task -->\n" {
-		t.Fatalf("memo = %q", got)
-	}
-}
-
-func TestTheTaskHookOutsideHerdrIgnoresATasklistEdit(t *testing.T) {
-	h := newHarness(t, t.TempDir(), "", "", false)
-	path := filepath.Join(t.TempDir(), "tasklist.md")
-	if err := os.WriteFile(path, []byte("- [ ] 1-1 step\n"), 0o644); err != nil {
+	k, _ := memo.KeyFor("default", tab)
+	body, err := h.app.store.Load(k)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if code := hookEdit(t, h, "/srv/app", path); code != 0 || h.stderr.Len() != 0 {
-		t.Fatalf("exit %d, stderr %q", code, h.stderr)
+	return body
+}
+
+func TestTaskWithNewReplacesTheWholeTaskWithItsDirectoryAndTaskKeepsTheRest(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.app.stdin = strings.NewReader("- [ ] 1-1 step\n")
+	h.run(t, "checklist", "--tab", "w1:t1")
+	if code := h.run(t, "task", "--tab", "w1:t1", "--new", "--dir", "~/source/app", "--", "fix", "the", "login", "bug"); code != 0 {
+		t.Fatalf("task --new exit %d: %s", code, h.stderr)
 	}
-	if out := memosIn(t, h); out != "" {
-		t.Fatalf("list = %q", out)
+	if got := memoOf(t, h, "w1:t1"); got != "## Task\nfix the login bug\nDir: ~/source/app\n<!-- end of task -->\n" {
+		t.Fatalf("after task --new: %q", got)
+	}
+	h.app.stdin = strings.NewReader("- [ ] 1-1 step\n")
+	h.run(t, "checklist", "--tab", "w1:t1")
+	h.run(t, "task", "--tab", "w1:t1", "login bug")
+	if got := memoOf(t, h, "w1:t1"); got != "## Task\nlogin bug\nDir: ~/source/app\n- [ ] 1-1 step\n<!-- end of task -->\n" {
+		t.Fatalf("after task: %q", got)
+	}
+	h.run(t, "task", "--tab", "w1:t1", "--new", "write the release notes")
+	if got := memoOf(t, h, "w1:t1"); got != "## Task\nwrite the release notes\n<!-- end of task -->\n" {
+		t.Fatalf("after task --new without a directory: %q", got)
 	}
 }
 
-func TestTheTaskHookShortensUnderAHomeWrittenWithATrailingSlash(t *testing.T) {
-	t.Setenv("HOME", "/home/me/")
-	h, memoText := taskHookHarness(t)
-	hookPromptIn(t, h, "s1", "/home/me/source/app", "fix the login bug")
-	if got := memoText(); got != "## Task\nfix the login bug\nDir: ~/source/app\n<!-- end of task -->\n" {
-		t.Fatalf("memo = %q", got)
+func TestTaskTakesTheDirectoryOnlyForANewTask(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	if code := h.run(t, "task", "--tab", "w1:t1", "--dir", "~/source/app", "login bug"); code != 2 {
+		t.Fatalf("exit %d, stderr %q", code, h.stderr)
+	}
+	if code := h.run(t, "task", "--tab", "w1:t1", "--new", "--dir"); code != 2 {
+		t.Fatalf("--dir without a value: exit %d, stderr %q", code, h.stderr)
+	}
+}
+
+func TestChecklistReadsTheChecklistOfAFileOrOfStdin(t *testing.T) {
+	h := newHarness(t, t.TempDir(), "", "", false)
+	h.run(t, "task", "--tab", "w1:t1", "--new", "--dir", "/srv/app", "fix the login bug")
+	file := filepath.Join(t.TempDir(), "tasklist.md")
+	if err := os.WriteFile(file, []byte("# Login bug\n- [x] 1-1 reproduce it\n  details\n- [ ] 1-2 fix it\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := h.run(t, "checklist", "--tab", "w1:t1", file); code != 0 {
+		t.Fatalf("checklist exit %d: %s", code, h.stderr)
+	}
+	if got := memoOf(t, h, "w1:t1"); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [ ] 1-2 fix it\n<!-- end of task -->\n" {
+		t.Fatalf("from a file: %q", got)
+	}
+	h.app.stdin = strings.NewReader("- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n")
+	if code := h.run(t, "checklist", "--tab", "w1:t1"); code != 0 {
+		t.Fatalf("checklist from stdin exit %d: %s", code, h.stderr)
+	}
+	if got := memoOf(t, h, "w1:t1"); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n<!-- end of task -->\n" {
+		t.Fatalf("from stdin: %q", got)
+	}
+	if code := h.run(t, "checklist", "--tab", "w1:t1", file, file); code != 2 {
+		t.Fatalf("two files: exit %d", code)
+	}
+	if code := h.run(t, "checklist", "--tab", "w1:t1", filepath.Join(t.TempDir(), "absent.md")); code != 1 {
+		t.Fatalf("a missing file: exit %d", code)
 	}
 }

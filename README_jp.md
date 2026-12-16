@@ -162,42 +162,15 @@ Dir: ~/source/app
 
 欄として扱うのは、メモの 1 行目が `## Task` か `## Task: <ディレクトリ>` で、`<!-- end of task -->` の行があるときだけです。そうでなければ、メモの上に欄を足し、メモは何も置き換えません。
 
-Claude Code の hook にすると、欄がセッションに合わせて変わります。
+欄の 3 つの部分は、別々に書き換えられます。
 
-- `UserPromptSubmit`: セッションの最初のプロンプトをそのまま欄に書き、その下の `Dir:` の行にセッションの作業ディレクトリを書きます。Claude には、プロンプトを 1〜2 行の要約で書き換えるよう伝えます。同じセッションの 2 回目からのプロンプトでは欄を変えず、新しいセッション（`/clear` のあとも含む）で欄をまるごと置き換えます
-- `PostToolUse`（`Edit`・`Write`・`MultiEdit`）: Claude が `tasklist.md` という名前のファイルを書き換えると、ディレクトリより下の行を、その中のチェックリストで置き換えます。写すのは行頭の `- [ ]`・`- [x]` の行で、字下げした行とコードブロックの中は除きます。ファイルでチェックを付けると、メモでも付きます
+| コマンド | 変わるところ |
+|---|---|
+| `task --new [--dir <dir>] <text>` | 欄のすべて。文、`Dir:` の行（`--dir` が無ければ無し）、チェックリストは空になる |
+| `task <text>` | 文だけ |
+| `checklist [<file>]` | `Dir:` の行より下を、Markdown のファイル（省くと標準入力）の `- [ ]`・`- [x]` の行で置き換える。字下げした行とコードブロックの中は除く |
 
-`task` は文だけを書き換え、ディレクトリとチェックリストは残します。`~/.claude/settings.json` に次を足します。
-
-```json
-{
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task-hook || exit 1"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task-hook || exit 1"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-Herdr の外では、hook は何もしません。`|| exit 1` は、hook が失敗してもプロンプトを止めないためのものです。Claude Code は終了コード 2 の hook でプロンプトを捨てますが、herdr-memo は知らないコマンドに 2 を返します。
+エージェントの hook から呼べば、欄を作業に合わせて保てます。セッションの最初のプロンプトで `task --new --dir "$PWD"` を、エージェントの計画のファイルが変わるたびに `checklist` を呼ぶと、メモを開けば、どのタブが何をどこまで進めたかが分かります。
 
 ## 設定
 
@@ -231,8 +204,8 @@ herdr-memo append "レビュー待ち"
 |---|---|
 | `toggle`、`show`、`hide`、`edit`、`popup` | 同じ名前の操作と同じ |
 | `append <text>` | メモの末尾に 1 行足す。`--` より後ろの文字は書いたとおりに扱う |
-| `task <text>` | [メモの一番上の欄](#タブで何をしているかを書く)を書き換える。`--` より後ろの文字は書いたとおりに扱う |
-| `task-hook` | 標準入力から Claude Code の hook のイベントを読み、セッションの最初のプロンプトか、書き換えた `tasklist.md` のチェックリストを欄に書く |
+| `task [--new] [--dir <dir>] <text>` | [メモの一番上の欄](#タブで何をしているかを書く)を書き換える。`--` より後ろの文字は書いたとおりに扱う |
+| `checklist [<file>]` | 欄のチェックリストを、Markdown のファイルか標準入力のチェックリストで置き換える |
 | `clear` | メモを空にする |
 | `list` | この Herdr のセッションのメモを最初の行（欄があればその中身）と一緒に一覧にし、未保存データのバックアップも並べる |
 | `path` | メモのファイルのパスを出す（ほかのエディタで開くため） |
