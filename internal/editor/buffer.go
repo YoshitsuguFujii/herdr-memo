@@ -78,7 +78,6 @@ func (b *Buffer) SetText(text string) {
 	b.clampCursor()
 }
 
-// sameTail counts the last lines of old that are the same as the last of now.
 func sameTail(old [][]Cluster, now []string) int {
 	n := 0
 	for n < len(old) && n < len(now) && lineText(old[len(old)-1-n]) == now[len(now)-1-n] {

@@ -262,7 +262,6 @@ func (a *app) hook(args []string) error {
 	return c.HandleEvent(a.env.Instance(), args[0], a.env.EventJSON, a.env.Context.TabID)
 }
 
-// A session that wrote the task once leaves it alone, also after another session in the tab wrote it.
 func (a *app) taskHook() error {
 	if a.env.PaneID == "" && a.env.TabID == "" && a.env.Context.TabID == "" {
 		return nil

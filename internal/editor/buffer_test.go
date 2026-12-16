@@ -41,7 +41,7 @@ func TestTextRoundTripsUnchanged(t *testing.T) {
 	}
 }
 
-func TestTextSetFromOutsideKeepsTheCursorOnItsLineWhenOnlyLinesAboveItChange(t *testing.T) {
+func TestTextSetFromOutsideMovesTheCursorWithItsLineOnlyWhileTheLinesFromItDownAreUnchanged(t *testing.T) {
 	cases := map[string]struct {
 		before, after string
 		cursorLine    int
