@@ -489,13 +489,16 @@ func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
 	}
 }
 
-func TestOnlyTheRuleClosingTheTaskIsDrawnAcrossTheWholeWidthAndTheMemoIsKeptAsWritten(t *testing.T) {
-	text := "## Task\nfix the login bug\n\n---\n- [ ] note\n---"
+func TestTheEndOfTheTaskIsDrawnAsARuleAcrossTheWholeWidthAndTheMemoIsKeptAsWritten(t *testing.T) {
+	text := "## Task\nfix the login bug\n<!-- end of task -->\n- [ ] note\n---"
 	store, k := savedMemo(t, text)
-	s, sim := openScreen(t, store, k, 20, 10)
+	s, sim := openScreen(t, store, k, 18, 10)
 	s.draw()
-	if got := row(sim, 3); got != strings.Repeat("─", 20) {
+	if got := row(sim, 2); got != strings.Repeat("─", 18) {
 		t.Errorf("rule row = %q", got)
+	}
+	if got := row(sim, 3); got != "" {
+		t.Errorf("the rest of the wrapped end line = %q", got)
 	}
 	if got := row(sim, 5); got != "---" {
 		t.Errorf("a rule of the memo's own = %q", got)
@@ -504,3 +507,4 @@ func TestOnlyTheRuleClosingTheTaskIsDrawnAcrossTheWholeWidthAndTheMemoIsKeptAsWr
 		t.Errorf("memo changed to %q", got)
 	}
 }
+

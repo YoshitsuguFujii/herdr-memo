@@ -166,8 +166,8 @@ func TestDeleteRemovesOnlyThatTab(t *testing.T) {
 	if got, _ := s.Load(closed); got != "" {
 		t.Errorf("closed tab memo = %q", got)
 	}
-	if st := s.LoadState(closed); st != (TabState{}) {
-		t.Errorf("closed tab state = %+v", st)
+	if s.HasState(closed) {
+		t.Errorf("closed tab state = %+v", s.LoadState(closed))
 	}
 	if got, _ := s.Load(kept); got != "memo" {
 		t.Errorf("other tab memo = %q", got)
@@ -422,14 +422,14 @@ func TestSetTaskPutsTheTaskAboveTheMemoAndReplacesOnlyThatBlockLater(t *testing.
 	if err := s.SetTask(k, "fix the login bug\nand add a test"); err != nil {
 		t.Fatal(err)
 	}
-	first := "## Task\nfix the login bug\nand add a test\n\n---\n- [ ] my own note\n---\nbelow a rule of my own\n"
+	first := "## Task\nfix the login bug\nand add a test\n<!-- end of task -->\n- [ ] my own note\n---\nbelow a rule of my own\n"
 	if body, _ := s.Load(k); body != first {
 		t.Fatalf("after the first task: %q", body)
 	}
 	if err := s.SetTask(k, "login bug: retry the token refresh"); err != nil {
 		t.Fatal(err)
 	}
-	second := "## Task\nlogin bug: retry the token refresh\n\n---\n- [ ] my own note\n---\nbelow a rule of my own\n"
+	second := "## Task\nlogin bug: retry the token refresh\n<!-- end of task -->\n- [ ] my own note\n---\nbelow a rule of my own\n"
 	if body, _ := s.Load(k); body != second {
 		t.Fatalf("after the second task: %q", body)
 	}
@@ -441,37 +441,40 @@ func TestSetTaskOnAnEmptyMemoWritesOnlyTheTask(t *testing.T) {
 	if err := s.SetTask(k, "write the README\n"); err != nil {
 		t.Fatal(err)
 	}
-	if body, _ := s.Load(k); body != "## Task\nwrite the README\n\n---\n" {
+	if body, _ := s.Load(k); body != "## Task\nwrite the README\n<!-- end of task -->\n" {
 		t.Fatalf("memo = %q", body)
 	}
 }
 
-// A rule inside the task would otherwise end the block early, and the next task would leave the rest behind.
-func TestARuleInsideTheTaskTextIsReplacedWithTheNextTask(t *testing.T) {
+// The block's end line inside the task would otherwise end the block early, and the next task would
+// leave the rest behind.
+func TestTheEndLineInsideTheTaskTextIsReplacedWithTheNextTask(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	if err := s.SetTask(k, "before\n---\nafter"); err != nil {
+	if err := s.SetTask(k, "before\n<!-- end of task -->\nafter"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetTask(k, "summary"); err != nil {
 		t.Fatal(err)
 	}
-	if body, _ := s.Load(k); body != "## Task\nsummary\n\n---\n" {
+	if body, _ := s.Load(k); body != "## Task\nsummary\n<!-- end of task -->\n" {
 		t.Fatalf("memo = %q", body)
 	}
 }
 
-// Without the closing rule there is no telling where the task ended, so the memo is kept whole below.
-func TestATaskHeadingWithoutItsClosingRuleIsKeptAndTheTaskGoesAboveIt(t *testing.T) {
+// A heading of the memo's own, or a block whose end line was deleted, cannot be told from text the user
+// wrote, so all of it is kept below the new task.
+func TestAMemoStartingWithATaskHeadingButNoEndLineIsKeptWholeBelowTheTask(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "## Task\nold task\nmy note\n"); err != nil {
+	own := "## Task\n- [ ] step one\n---\n## Notes\nkeep this\n"
+	if err := s.Save(k, own); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetTask(k, "new task"); err != nil {
 		t.Fatal(err)
 	}
-	if body, _ := s.Load(k); body != "## Task\nnew task\n\n---\n## Task\nold task\nmy note\n" {
+	if body, _ := s.Load(k); body != "## Task\nnew task\n<!-- end of task -->\n"+own {
 		t.Fatalf("memo = %q", body)
 	}
 }

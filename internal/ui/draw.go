@@ -52,7 +52,9 @@ func (s *Screen) draw() {
 			matched, matchedLine = s.matched(r.Line), r.Line
 		}
 		if r.Line == taskEnd {
-			s.drawRule(w, y, selecting && sel.Has(r.Line, 0))
+			if r.Start == 0 {
+				s.drawRule(w, y, selecting && sel.Has(r.Line, 0))
+			}
 			continue
 		}
 		x := 0
@@ -88,7 +90,7 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// drawRule draws the rule that closes the task block across the screen, so the block stands apart from the memo.
+// The task block's end line is drawn as a rule, so the block stands apart from the memo.
 func (s *Screen) drawRule(w, y int, selected bool) {
 	for x := 0; x < w; x++ {
 		s.screen.Put(x, y, "─", cellStyle(done, selected, false))

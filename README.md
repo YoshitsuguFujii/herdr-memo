@@ -168,16 +168,18 @@ Herdr also notifies you, if its `[ui.toast] delivery` setting lets it (off by de
 ## What the tab is working on
 
 `task` keeps a block at the top of the memo that says what the tab is working on, so with several agent
-sessions open you can tell them apart. Opening the memo shows it first; the rule under it is drawn across
-the pane.
+sessions open you can tell them apart. Opening the memo shows it first, and its last line is drawn as a
+rule across the pane.
 
 ```
 ## Task
 Login bug: retry the token refresh
-
----
+<!-- end of task -->
 (the rest of your memo, which task never changes)
 ```
+
+Only a memo that starts with `## Task` and has the `<!-- end of task -->` line counts as having the block.
+Otherwise the block goes above the memo, and none of it is replaced.
 
 With a Claude Code `UserPromptSubmit` hook, the first prompt of each session goes there as written, and
 Claude is asked to replace it with a one- or two-line summary. Later prompts of the same session leave it
@@ -191,7 +193,7 @@ alone; a new session, including after `/clear`, replaces it. Add this to `~/.cla
         "hooks": [
           {
             "type": "command",
-            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task --hook"
+            "command": "[ -z \"$HERDR_PANE_ID\" ] || \"$(herdr plugin list --json --plugin herdr-memo | jq -r '.result.plugins[0].plugin_root')/bin/herdr-memo\" task-hook || exit 1"
           }
         ]
       }
@@ -200,7 +202,8 @@ alone; a new session, including after `/clear`, replaces it. Add this to `~/.cla
 }
 ```
 
-Outside Herdr the hook does nothing.
+Outside Herdr the hook does nothing. `|| exit 1` keeps a failing hook from holding back your prompt:
+Claude Code drops the prompt when a hook exits with 2, which herdr-memo does for a command it does not know.
 
 ## Settings
 
@@ -238,7 +241,7 @@ herdr-memo append "waiting for review"
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
 | `append <text>` | Add a line at the end of the memo. Text after `--` is taken as written |
 | `task <text>` | Replace the [task at the top of the memo](#what-the-tab-is-working-on). Text after `--` is taken as written |
-| `task --hook` | Read a Claude Code `UserPromptSubmit` event on stdin and put the first prompt of each session in the task |
+| `task-hook` | Read a Claude Code `UserPromptSubmit` event on stdin and put the first prompt of each session in the task |
 | `clear` | Empty the memo |
 | `list` | List the memos of this Herdr session with their first line (the task, when there is one), and the backups of unsaved text |
 | `path` | Print the memo's file path, to open it in another editor |

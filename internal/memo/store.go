@@ -73,8 +73,8 @@ type TabState struct {
 	// PaneID is the memo pane last opened in this tab. After a restart it may point at a leftover shell.
 	PaneID     string `json:"pane_id,omitempty"`
 	ReturnPane string `json:"return_pane,omitempty"`
-	// TaskSession is the agent session whose first prompt the task hook last wrote.
-	TaskSession string `json:"task_session,omitempty"`
+	// TaskSessions are the agent sessions whose first prompt the task hook wrote, the latest last.
+	TaskSessions []string `json:"task_sessions,omitempty"`
 }
 
 type Store struct {
@@ -135,9 +135,12 @@ func (s Store) Append(k Key, text string) error {
 	})
 }
 
-// TaskHeading starts the block at the top of a memo that says what the tab is working on. The block
-// ends at the first rule after it.
+// TaskHeading starts the block at the top of a memo that says what the tab is working on.
 const TaskHeading = "## Task"
+
+// taskEndLine ends the task block. It is a line nobody writes by hand, not a Markdown rule: a memo of the
+// user's own that starts with the heading is then never taken for the block, and none of it is replaced.
+const taskEndLine = "<!-- end of task -->"
 
 // SetTask replaces the task block at the top of the memo, or puts one above the memo, and leaves the
 // rest of the memo as it is.
@@ -145,11 +148,11 @@ func (s Store) SetTask(k Key, text string) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 		for i, line := range lines {
-			if isRule(line) {
+			if line == taskEndLine {
 				lines[i] = " " + line
 			}
 		}
-		return TaskHeading + "\n" + strings.Join(lines, "\n") + "\n\n---\n" + withoutTask(body), nil
+		return TaskHeading + "\n" + strings.Join(lines, "\n") + "\n" + taskEndLine + "\n" + withoutTask(body), nil
 	})
 }
 
@@ -162,23 +165,18 @@ func withoutTask(body string) string {
 	return strings.Join(lines[end+1:], "\n")
 }
 
-// TaskEnd returns the index of the rule that closes the task block at the top of the memo, or -1 when the
+// TaskEnd returns the index of the line that ends the task block at the top of the memo, or -1 when the
 // memo has no task block.
 func TaskEnd(lines []string) int {
 	if len(lines) == 0 || lines[0] != TaskHeading {
 		return -1
 	}
 	for i, line := range lines[1:] {
-		if isRule(line) {
+		if line == taskEndLine {
 			return i + 1
 		}
 	}
 	return -1
-}
-
-// isRule tells a line of three or more dashes from the first column, a Markdown rule.
-func isRule(line string) bool {
-	return len(line) >= 3 && strings.Trim(line, "-") == ""
 }
 
 // The name starts with a dot, so the file is never taken for a tab's memo.

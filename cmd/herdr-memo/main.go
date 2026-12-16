@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"herdr-memo/internal/config"
@@ -27,7 +28,7 @@ commands:
   popup           show this tab's memo in a popup over the session (Esc closes it)
   append <text>   add text as a new line at the end of this tab's memo (after --, text may start with -)
   task <text>     replace the task at the top of this tab's memo (after --, text may start with -)
-  task --hook     for a Claude Code UserPromptSubmit hook: put the first prompt of each session there
+  task-hook       for a Claude Code UserPromptSubmit hook: put the first prompt of each session in the task
   clear           empty this tab's memo
   list            list the memos of this Herdr session, and the copies of memos that could not be saved
   path            print the file path of this tab's memo
@@ -51,15 +52,11 @@ type app struct {
 	stdout      io.Writer
 	stderr      io.Writer
 	interactive bool
-	// self is this binary's path, which the task hook gives the agent to run.
-	self string
 }
 
 func newApp(env herdr.Env, stdin *os.File, stdout, stderr io.Writer) *app {
 	info, err := stdin.Stat()
-	self, _ := os.Executable()
 	return &app{
-		self:        self,
 		env:         env,
 		store:       memo.Store{Root: env.StateDir},
 		client:      herdr.Client{SocketPath: env.SocketPath},
@@ -73,12 +70,11 @@ func newApp(env herdr.Env, stdin *os.File, stdout, stderr io.Writer) *app {
 type invocation struct {
 	tab        string
 	yes        bool
-	hook       bool
 	positional []string
 }
 
 type takes struct {
-	tab, yes, hook bool
+	tab, yes bool
 	// args is the number of positional arguments; anyText is one or more words of text.
 	args int
 }
@@ -87,7 +83,7 @@ const anyText = -1
 
 var commands = map[string]takes{
 	"toggle": {tab: true}, "show": {tab: true}, "hide": {tab: true}, "edit": {tab: true}, "popup": {tab: true},
-	"append": {tab: true, args: anyText}, "task": {tab: true, hook: true, args: anyText}, "clear": {tab: true}, "path": {tab: true},
+	"append": {tab: true, args: anyText}, "task": {tab: true, args: anyText}, "task-hook": {}, "clear": {tab: true}, "path": {tab: true},
 	"list": {}, "purge": {yes: true}, "init": {}, "ui": {args: 1}, "hook": {args: 1},
 }
 
@@ -113,16 +109,11 @@ func parseArgs(command string, args []string) (invocation, error) {
 			inv.tab = args[i]
 		case (a == "--yes" || a == "-y") && t.yes:
 			inv.yes = true
-		case a == "--hook" && t.hook:
-			inv.hook = true
 		default:
 			inv.positional = append(inv.positional, a)
 		}
 	}
 	switch n := len(inv.positional); {
-	case inv.hook && (n != 0 || inv.tab != ""):
-		return inv, usageError(command + " --hook takes no text and no --tab: the prompt comes on stdin")
-	case inv.hook:
 	case t.args == anyText && n == 0:
 		return inv, usageError(command + " needs the text to add")
 	case t.args != anyText && n != t.args:
@@ -169,8 +160,7 @@ func (a *app) dispatch(command string, inv invocation) error {
 		return a.purge(inv.yes)
 	case "init":
 		return a.addKeyBindings()
-	}
-	if inv.hook {
+	case "task-hook":
 		return a.taskHook()
 	}
 	k, err := a.key(inv.tab)
@@ -272,11 +262,14 @@ func (a *app) hook(args []string) error {
 	return c.HandleEvent(a.env.Instance(), args[0], a.env.EventJSON, a.env.Context.TabID)
 }
 
-// taskHook reads a Claude Code UserPromptSubmit event. The first prompt of a session goes into the task
-// block as written, and the agent is asked to replace it with a summary.
+// A session that wrote the task once leaves it alone, also after another session in the tab wrote it.
 func (a *app) taskHook() error {
 	if a.env.PaneID == "" && a.env.TabID == "" && a.env.Context.TabID == "" {
 		return nil
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
 	}
 	var event struct {
 		SessionID string `json:"session_id"`
@@ -289,22 +282,29 @@ func (a *app) taskHook() error {
 	if err != nil {
 		return err
 	}
-	if event.SessionID != "" && a.store.LoadState(k).TaskSession == event.SessionID {
+	if slices.Contains(a.store.LoadState(k).TaskSessions, event.SessionID) {
 		return nil
 	}
 	if err := a.store.SetTask(k, event.Prompt); err != nil {
 		return err
 	}
-	if err := a.store.UpdateState(k, func(st *memo.TabState) { st.TaskSession = event.SessionID }); err != nil {
+	if err := a.store.UpdateState(k, func(st *memo.TabState) {
+		// The latest few are enough to tell the sessions taking turns in one tab.
+		st.TaskSessions = append(st.TaskSessions, event.SessionID)
+		st.TaskSessions = st.TaskSessions[max(len(st.TaskSessions)-20, 0):]
+	}); err != nil {
 		return err
 	}
 	context := fmt.Sprintf("herdr-memo: the memo of this Herdr tab starts with a Task block holding this "+
 		"request as written. Summarize what the user asked for in one or two short lines, in the language "+
-		"they wrote in, and replace the block by running: %s task --tab %s -- '<summary>'", a.self, k.TabID)
+		"they wrote in, and replace the block by running: %s task --tab %s -- <the summary, quoted for the shell>",
+		shellQuote(self), k.TabID)
 	return json.NewEncoder(a.stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{"hookEventName": "UserPromptSubmit", "additionalContext": context},
 	})
 }
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func (a *app) list() error {
 	tabs, err := a.store.Keys(a.env.Instance())
@@ -330,9 +330,14 @@ func (a *app) list() error {
 	return errors.Join(errs...)
 }
 
+// firstLine is the task when the memo has one, so list tells the tabs apart by what they are working on.
 func firstLine(body string) string {
-	for _, line := range strings.Split(body, "\n") {
-		if line = strings.TrimSpace(line); line != "" && line != memo.TaskHeading {
+	lines := strings.Split(body, "\n")
+	if end := memo.TaskEnd(lines); end >= 0 {
+		lines = append(lines[1:end:end], lines[end+1:]...)
+	}
+	for _, line := range lines {
+		if line = strings.TrimSpace(line); line != "" {
 			return editor.Printable(line)
 		}
 	}

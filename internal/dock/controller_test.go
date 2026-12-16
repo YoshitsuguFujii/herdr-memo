@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -375,7 +376,7 @@ func TestTheLastPaneOfTheTabIsNotClosedAndTheUserIsToldWhy(t *testing.T) {
 			if got := observe(t, srv, ctl, k); got.memoPanes != 1 {
 				t.Errorf("got %+v, want %s left open", got, oldMemo)
 			}
-			if got := ctl.Store.LoadState(k); got != (memo.TabState{PaneID: oldMemo, ReturnPane: userPane}) {
+			if got := ctl.Store.LoadState(k); !reflect.DeepEqual(got, memo.TabState{PaneID: oldMemo, ReturnPane: userPane}) {
 				t.Errorf("state %+v changed", got)
 			}
 			if got := srv.Notifications(); len(got) != 1 || got[0] != wantOnlyMemoLeft {

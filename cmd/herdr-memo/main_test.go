@@ -637,7 +637,7 @@ func TestPurgeWaitsForTheRunningCommand(t *testing.T) {
 	}
 }
 
-func TestTaskReplacesTheTaskAtTheTopOfTheMemoAndListShowsIt(t *testing.T) {
+func TestTaskPutsTheTaskAboveTheMemoAndListShowsTheTask(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "my note")
 	if code := h.run(t, "task", "--tab", "w1:t1", "--", "-", "login", "bug"); code != 0 {
@@ -645,7 +645,7 @@ func TestTaskReplacesTheTaskAtTheTopOfTheMemoAndListShowsIt(t *testing.T) {
 	}
 	h.run(t, "path", "--tab", "w1:t1")
 	raw, err := os.ReadFile(strings.TrimSpace(h.stdout.String()))
-	if err != nil || string(raw) != "## Task\n- login bug\n\n---\nmy note\n" {
+	if err != nil || string(raw) != "## Task\n- login bug\n<!-- end of task -->\nmy note\n" {
 		t.Fatalf("memo file = %q, %v", raw, err)
 	}
 	if out := memosIn(t, h); !strings.Contains(out, "- login bug") {
@@ -653,17 +653,17 @@ func TestTaskReplacesTheTaskAtTheTopOfTheMemoAndListShowsIt(t *testing.T) {
 	}
 }
 
-// hookPrompt runs the task hook as Claude Code does, with the prompt event on stdin.
 func hookPrompt(t *testing.T, h harness, session, prompt string) int {
 	t.Helper()
 	event := fmt.Sprintf(`{"session_id":%q,"hook_event_name":"UserPromptSubmit","prompt":%q}`, session, prompt)
 	h.app.stdin = strings.NewReader(event)
-	return h.run(t, "task", "--hook")
+	return h.run(t, "task-hook")
 }
 
-func TestTheTaskHookWritesTheFirstPromptOfEachSessionAndAsksForASummary(t *testing.T) {
+func taskHookHarness(t *testing.T) (harness, func() string) {
+	t.Helper()
 	h := inTab(t, filepath.Join(t.TempDir(), "absent.sock"), map[string]string{"HERDR_TAB_ID": "w1:t1"})
-	memoText := func() string {
+	return h, func() string {
 		t.Helper()
 		k, _ := memo.KeyFor("default", "w1:t1")
 		body, err := h.app.store.Load(k)
@@ -672,10 +672,14 @@ func TestTheTaskHookWritesTheFirstPromptOfEachSessionAndAsksForASummary(t *testi
 		}
 		return body
 	}
+}
+
+func TestTheTaskHookWritesTheFirstPromptOfEachSessionAndAsksForASummary(t *testing.T) {
+	h, memoText := taskHookHarness(t)
 	if code := hookPrompt(t, h, "s1", "fix the login bug"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.stderr)
 	}
-	if got := memoText(); got != "## Task\nfix the login bug\n\n---\n" {
+	if got := memoText(); got != "## Task\nfix the login bug\n<!-- end of task -->\n" {
 		t.Fatalf("after the first prompt: %q", got)
 	}
 	var out struct {
@@ -688,20 +692,34 @@ func TestTheTaskHookWritesTheFirstPromptOfEachSessionAndAsksForASummary(t *testi
 		t.Fatalf("stdout %q: %v", h.stdout, err)
 	}
 	if out.HookSpecificOutput.HookEventName != "UserPromptSubmit" ||
-		!strings.Contains(out.HookSpecificOutput.AdditionalContext, "task --tab w1:t1 --") {
+		!strings.Contains(out.HookSpecificOutput.AdditionalContext, "' task --tab w1:t1 --") {
 		t.Fatalf("hook output = %+v", out)
 	}
 
 	if code := hookPrompt(t, h, "s1", "also update the docs"); code != 0 || h.stdout.Len() != 0 {
 		t.Fatalf("second prompt of the session: exit %d, stdout %q", code, h.stdout)
 	}
-	if got := memoText(); got != "## Task\nfix the login bug\n\n---\n" {
+	if got := memoText(); got != "## Task\nfix the login bug\n<!-- end of task -->\n" {
 		t.Fatalf("the second prompt of the session changed the task: %q", got)
 	}
 
 	hookPrompt(t, h, "s2", "write the release notes")
-	if got := memoText(); got != "## Task\nwrite the release notes\n\n---\n" {
+	if got := memoText(); got != "## Task\nwrite the release notes\n<!-- end of task -->\n" {
 		t.Fatalf("a new session's prompt: %q", got)
+	}
+}
+
+// Two agents in one tab, or an agent starting another, take turns; each would otherwise put its prompt
+// back at every turn.
+func TestTheTaskHookLeavesTheTaskToTheLatestNewSessionWhenSessionsTakeTurns(t *testing.T) {
+	h, memoText := taskHookHarness(t)
+	hookPrompt(t, h, "s1", "fix the login bug")
+	hookPrompt(t, h, "s2", "write the release notes")
+	if code := hookPrompt(t, h, "s1", "also update the docs"); code != 0 || h.stdout.Len() != 0 {
+		t.Fatalf("s1 again: exit %d, stdout %q", code, h.stdout)
+	}
+	if got := memoText(); got != "## Task\nwrite the release notes\n<!-- end of task -->\n" {
+		t.Fatalf("memo = %q", got)
 	}
 }
 
@@ -713,12 +731,5 @@ func TestTheTaskHookOutsideHerdrWritesNothingAndSucceeds(t *testing.T) {
 	}
 	if out := memosIn(t, h); out != "" {
 		t.Fatalf("list = %q", out)
-	}
-}
-
-func TestTheTaskHookTakesNoText(t *testing.T) {
-	h := newHarness(t, t.TempDir(), "", "", false)
-	if code := h.run(t, "task", "--hook", "text"); code != 2 {
-		t.Fatalf("exit %d", code)
 	}
 }
