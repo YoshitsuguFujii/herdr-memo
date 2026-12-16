@@ -136,18 +136,17 @@ func (s Store) Append(k Key, text string) error {
 }
 
 // taskHeading starts the block at the top of a memo that says what the tab is working on. A heading
-// followed by ": " and a directory is read as a block too, and its directory moves to the dir line.
+// followed by ": " and a directory is read as a block too.
 const taskHeading = "## Task"
 
 // taskEndLine ends the task block. It is a line nobody writes by hand, not a Markdown rule: a memo of the
 // user's own that starts with the heading is then never taken for the block, and none of it is replaced.
 const taskEndLine = "<!-- end of task -->"
 
-// dirPrefix starts the line below the task text that shows the directory the work is in.
 const dirPrefix = "Dir: "
 
-// task is the block read from the bottom up: the checklist lines at its end, the dir line above them,
-// and the text above that.
+// task is the block read from the bottom up: everything below the dir line is the checklist, and
+// without a dir line, the checklist lines at the end are.
 type task struct {
 	text      []string
 	dir       string
@@ -169,7 +168,7 @@ func (s Store) StartTask(k Key, dir, text string) error {
 }
 
 // SetChecklist replaces the checklist of the task block with the checklist lines of tasklist, a
-// Markdown file: the "- [ ]" and "- [x]" lines that are not indented and not in a code block.
+// Markdown file.
 func (s Store) SetChecklist(k Key, tasklist string) error {
 	var items []string
 	inCode := false
@@ -185,6 +184,8 @@ func (s Store) SetChecklist(k Key, tasklist string) error {
 	return s.updateTask(k, func(t *task) { t.checklist = items })
 }
 
+// A block left with nothing in it is not written, so a tasklist without checklist lines puts no empty
+// block on a memo that has none.
 func (s Store) updateTask(k Key, change func(*task)) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		cur := strings.Split(body, "\n")
@@ -194,6 +195,9 @@ func (s Store) updateTask(k Key, change func(*task)) error {
 			t, rest = readTask(cur[0], cur[1:end]), strings.Join(cur[end+1:], "\n")
 		}
 		change(&t)
+		if len(t.text) == 0 && t.dir == "" && len(t.checklist) == 0 {
+			return rest, nil
+		}
 		lines := append([]string{taskHeading}, t.text...)
 		if t.dir != "" {
 			lines = append(lines, dirPrefix+t.dir)
@@ -205,27 +209,32 @@ func (s Store) updateTask(k Key, change func(*task)) error {
 
 func readTask(heading string, lines []string) task {
 	var t task
-	n := len(lines)
-	for n > 0 && isChecklistLine(lines[n-1]) {
-		n--
-	}
-	t.checklist = lines[n:]
 	if dir, ok := strings.CutPrefix(heading, taskHeading+": "); ok {
 		t.dir = dir
 	}
-	if n > 0 && strings.HasPrefix(lines[n-1], dirPrefix) {
+	n := len(lines)
+	for n > 0 && strings.TrimSpace(lines[n-1]) == "" {
 		n--
-		t.dir = strings.TrimPrefix(lines[n], dirPrefix)
 	}
-	t.text = lines[:n]
+	lines = lines[:n]
+	for i := n - 1; i >= 0; i-- {
+		if dir, ok := strings.CutPrefix(lines[i], dirPrefix); ok {
+			t.text, t.dir, t.checklist = lines[:i], dir, lines[i+1:]
+			return t
+		}
+	}
+	for n > 0 && isChecklistLine(lines[n-1]) {
+		n--
+	}
+	t.text, t.checklist = lines[:n], lines[n:]
 	return t
 }
 
-// taskText escapes a line equal to the end line, which would otherwise end the block early.
+// taskText escapes the lines that would be read as the end of the block, the dir line or the checklist.
 func taskText(text string) []string {
 	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 	for i, line := range lines {
-		if line == taskEndLine {
+		if line == taskEndLine || strings.HasPrefix(line, dirPrefix) || isChecklistLine(line) {
 			lines[i] = " " + line
 		}
 	}

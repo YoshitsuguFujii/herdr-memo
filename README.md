@@ -181,8 +181,8 @@ Dir: ~/source/app
 (the rest of your memo, which task never changes)
 ```
 
-Only a memo whose first line is `## Task` (or `## Task: <directory>`, which earlier versions wrote), and
-that has the `<!-- end of task -->` line, counts as having the block.
+Only a memo whose first line is `## Task` or `## Task: <directory>`, and that has the `<!-- end of task -->`
+line, counts as having the block.
 Otherwise the block goes above the memo, and none of it is replaced.
 
 With Claude Code hooks, the block follows the session:
@@ -192,8 +192,8 @@ With Claude Code hooks, the block follows the session:
   Later prompts of the same session leave it alone; a new session, including after `/clear`, replaces the
   whole block.
 - `PostToolUse` on `Edit`, `Write` and `MultiEdit`: when Claude changes a file named `tasklist.md`, its
-  checklist goes below the directory. That is the `- [ ]` and `- [x]` lines, without the indented ones and
-  those in code blocks, so checking an item off in the file checks it off in the memo.
+  checklist replaces the lines below the directory. That is the `- [ ]` and `- [x]` lines, without the
+  indented ones and those in code blocks, so checking an item off in the file checks it off in the memo.
 
 `task` changes only the text and keeps the directory and the checklist. Add this to
 `~/.claude/settings.json`:

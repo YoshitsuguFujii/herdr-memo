@@ -280,10 +280,13 @@ func (a *app) taskHook() error {
 	if err := json.NewDecoder(a.stdin).Decode(&event); err != nil {
 		return fmt.Errorf("reading the hook event: %w", err)
 	}
-	if event.HookEventName == "PostToolUse" {
-		return a.copyChecklist(event.Cwd, event.ToolInput.FilePath)
+	switch event.HookEventName {
+	case "UserPromptSubmit":
+		return a.startTask(event.SessionID, event.Cwd, event.Prompt)
+	case "PostToolUse":
+		return a.copyChecklist(event.ToolInput.FilePath)
 	}
-	return a.startTask(event.SessionID, event.Cwd, event.Prompt)
+	return nil
 }
 
 func (a *app) startTask(session, cwd, prompt string) error {
@@ -317,12 +320,9 @@ func (a *app) startTask(session, cwd, prompt string) error {
 	})
 }
 
-func (a *app) copyChecklist(cwd, path string) error {
+func (a *app) copyChecklist(path string) error {
 	if filepath.Base(path) != "tasklist.md" {
 		return nil
-	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(cwd, path)
 	}
 	tasklist, err := os.ReadFile(path)
 	if err != nil {

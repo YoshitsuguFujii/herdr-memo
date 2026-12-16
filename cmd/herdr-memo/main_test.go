@@ -802,11 +802,25 @@ func TestTheTaskHookPutsTheChecklistOfAnEditedTasklistBelowTheTaskAndIgnoresOthe
 		t.Fatalf("after editing the tasklist: %q", got)
 	}
 	write("tasklist.md", "- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n")
-	if code := hookEdit(t, h, dir, "tasklist.md"); code != 0 {
-		t.Fatalf("a relative path: exit %d, stderr %q", code, h.stderr)
+	if code := hookEdit(t, h, "/srv/app", filepath.Join(dir, "tasklist.md")); code != 0 {
+		t.Fatalf("checking an item: exit %d, stderr %q", code, h.stderr)
 	}
 	if got := memoText(); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n<!-- end of task -->\n" {
 		t.Fatalf("after checking an item: %q", got)
+	}
+}
+
+// The same command goes in two hooks, and a copy put under another event must not take its empty prompt
+// for a new task.
+func TestTheTaskHookIgnoresEventsOtherThanAPromptAndAToolUse(t *testing.T) {
+	h, memoText := taskHookHarness(t)
+	hookPrompt(t, h, "s1", "fix the login bug")
+	h.app.stdin = strings.NewReader(`{"session_id":"s2","hook_event_name":"Stop","cwd":"/srv/app"}`)
+	if code := h.run(t, "task-hook"); code != 0 || h.stdout.Len() != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
+	}
+	if got := memoText(); got != "## Task\nfix the login bug\n<!-- end of task -->\n" {
+		t.Fatalf("memo = %q", got)
 	}
 }
 

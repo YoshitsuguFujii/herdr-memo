@@ -557,17 +557,56 @@ func TestTheChecklistOfATasklistGoesBelowTheDirectoryAndOnlyStartingATaskDropsIt
 	}
 }
 
-// A prompt may end in a checklist of its own; the dir line below it keeps it in the text.
-func TestChecklistLinesAtTheEndOfThePromptStayInTheTextAboveTheDirectory(t *testing.T) {
+func TestLinesOfThePromptThatLookLikeTheDirLineOrTheChecklistStayInTheTextWithoutADirectory(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	if err := s.StartTask(k, "~/source/app", "do these\n- [ ] one\n- [ ] two"); err != nil {
+	if err := s.StartTask(k, "", "do these\n- [ ] one\nDir: elsewhere"); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.SetChecklist(k, "- [ ] 1-1 step\n"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\ndo these\n - [ ] one\n Dir: elsewhere\n- [ ] 1-1 step\n<!-- end of task -->\n" {
+		t.Fatalf("with the checklist: %q", body)
 	}
 	if err := s.SetTask(k, "two steps"); err != nil {
 		t.Fatal(err)
 	}
-	if body, _ := s.Load(k); body != "## Task\ntwo steps\nDir: ~/source/app\n<!-- end of task -->\n" {
+	if body, _ := s.Load(k); body != "## Task\ntwo steps\n- [ ] 1-1 step\n<!-- end of task -->\n" {
+		t.Fatalf("after the summary: %q", body)
+	}
+}
+
+func TestABlockEditedByHandKeepsItsDirectoryAndEverythingBelowItWhenTheTextChanges(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.Save(k, "## Task\nold\nDir: ~/source/app\n- [ ] 1-1 step\nmy note in the block\n\n<!-- end of task -->\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTask(k, "new summary"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n- [ ] 1-1 step\nmy note in the block\n<!-- end of task -->\n" {
+		t.Fatalf("after the summary: %q", body)
+	}
+	if err := s.SetChecklist(k, "- [x] 1-1 step\n"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n- [x] 1-1 step\n<!-- end of task -->\n" {
+		t.Fatalf("after the checklist: %q", body)
+	}
+}
+
+func TestATasklistWithoutChecklistLinesPutsNoBlockOnAMemoWithoutOne(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.Save(k, "my note\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetChecklist(k, "# Draft\n\nno steps yet\n"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "my note\n" {
 		t.Fatalf("memo = %q", body)
 	}
 }
@@ -586,7 +625,6 @@ func TestAChecklistOnAMemoWithoutATaskPutsABlockOfOnlyTheChecklistAboveIt(t *tes
 	}
 }
 
-// Memos written before the directory had its own line show it in the heading.
 func TestABlockWithTheDirectoryInItsHeadingKeepsTheDirectoryOnTheDirLine(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
