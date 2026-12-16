@@ -514,14 +514,14 @@ func TestTextTypedAfterTheTaskIsPutAboveTheMemoLandsWhereTheCursorWas(t *testing
 	store, k := savedMemo(t, "note one\nnote two\n")
 	s, _ := openScreen(t, store, k, 40, 10)
 	press(s, tcell.KeyDown, tcell.KeyEnd)
-	if err := store.SetTask(k, "", "fix the login bug"); err != nil {
+	if err := store.SetTask(k, "fix the login bug"); err != nil {
 		t.Fatal(err)
 	}
 	s.saver.Poll()
 	settle(s)
 	typeInto(s, "!")
 	settle(s)
-	if err := store.SetTask(k, "", "login bug: retry the token refresh"); err != nil {
+	if err := store.SetTask(k, "login bug: retry the token refresh"); err != nil {
 		t.Fatal(err)
 	}
 	want := "## Task\nlogin bug: retry the token refresh\n<!-- end of task -->\nnote one\nnote two!\n"

@@ -178,7 +178,8 @@ Login bug: retry the token refresh
 (the rest of your memo, which task never changes)
 ```
 
-Only a memo that starts with `## Task` and has the `<!-- end of task -->` line counts as having the block.
+Only a memo whose first line is `## Task` or `## Task: <directory>`, and that has the `<!-- end of task -->`
+line, counts as having the block.
 Otherwise the block goes above the memo, and none of it is replaced.
 
 With a Claude Code `UserPromptSubmit` hook, the first prompt of each session goes there as written, under

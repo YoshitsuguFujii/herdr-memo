@@ -419,14 +419,14 @@ func TestSetTaskPutsTheTaskAboveTheMemoAndReplacesOnlyThatBlockLater(t *testing.
 	if err := s.Save(k, "- [ ] my own note\n---\nbelow a rule of my own\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTask(k, "", "fix the login bug\nand add a test"); err != nil {
+	if err := s.SetTask(k, "fix the login bug\nand add a test"); err != nil {
 		t.Fatal(err)
 	}
 	first := "## Task\nfix the login bug\nand add a test\n<!-- end of task -->\n- [ ] my own note\n---\nbelow a rule of my own\n"
 	if body, _ := s.Load(k); body != first {
 		t.Fatalf("after the first task: %q", body)
 	}
-	if err := s.SetTask(k, "", "login bug: retry the token refresh"); err != nil {
+	if err := s.SetTask(k, "login bug: retry the token refresh"); err != nil {
 		t.Fatal(err)
 	}
 	second := "## Task\nlogin bug: retry the token refresh\n<!-- end of task -->\n- [ ] my own note\n---\nbelow a rule of my own\n"
@@ -438,7 +438,7 @@ func TestSetTaskPutsTheTaskAboveTheMemoAndReplacesOnlyThatBlockLater(t *testing.
 func TestSetTaskOnAnEmptyMemoWritesOnlyTheTask(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	if err := s.SetTask(k, "", "write the README\n"); err != nil {
+	if err := s.SetTask(k, "write the README\n"); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task\nwrite the README\n<!-- end of task -->\n" {
@@ -451,10 +451,10 @@ func TestSetTaskOnAnEmptyMemoWritesOnlyTheTask(t *testing.T) {
 func TestTheEndLineInsideTheTaskTextIsReplacedWithTheNextTask(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	if err := s.SetTask(k, "", "before\n<!-- end of task -->\nafter"); err != nil {
+	if err := s.SetTask(k, "before\n<!-- end of task -->\nafter"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTask(k, "", "summary"); err != nil {
+	if err := s.SetTask(k, "summary"); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task\nsummary\n<!-- end of task -->\n" {
@@ -471,7 +471,7 @@ func TestAMemoStartingWithATaskHeadingButNoEndLineIsKeptWholeBelowTheTask(t *tes
 	if err := s.Save(k, own); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTask(k, "", "new task"); err != nil {
+	if err := s.SetTask(k, "new task"); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task\nnew task\n<!-- end of task -->\n"+own {
@@ -485,22 +485,39 @@ func TestTheTaskShowsItsDirectoryInTheHeadingAndKeepsItWhenOnlyTheTextChanges(t 
 	if err := s.Save(k, "my note\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTask(k, "~/source/app", "fix the login bug"); err != nil {
+	if err := s.StartTask(k, "~/source/app", "fix the login bug"); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task: ~/source/app\nfix the login bug\n<!-- end of task -->\nmy note\n" {
 		t.Fatalf("with a directory: %q", body)
 	}
-	if err := s.SetTask(k, "", "login bug: retry the token refresh"); err != nil {
+	if err := s.SetTask(k, "login bug: retry the token refresh"); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task: ~/source/app\nlogin bug: retry the token refresh\n<!-- end of task -->\nmy note\n" {
 		t.Fatalf("text only: %q", body)
 	}
-	if err := s.SetTask(k, "~/source/api", "add the endpoint"); err != nil {
+	if err := s.StartTask(k, "~/source/api", "add the endpoint"); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task: ~/source/api\nadd the endpoint\n<!-- end of task -->\nmy note\n" {
 		t.Fatalf("another directory: %q", body)
+	}
+}
+
+func TestStartingATaskWithoutADirectoryDropsTheOneTheHeadingShowedAndALineBreakInItIsASpace(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.StartTask(k, "/tmp/a\nb", "first"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task: /tmp/a b\nfirst\n<!-- end of task -->\n" {
+		t.Fatalf("a directory with a line break: %q", body)
+	}
+	if err := s.StartTask(k, "", "second"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nsecond\n<!-- end of task -->\n" {
+		t.Fatalf("no directory: %q", body)
 	}
 }

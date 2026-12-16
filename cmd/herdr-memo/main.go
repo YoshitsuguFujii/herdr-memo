@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -174,7 +175,7 @@ func (a *app) dispatch(command string, inv invocation) error {
 	case "append":
 		return a.store.Append(k, strings.Join(inv.positional, " "))
 	case "task":
-		return a.store.SetTask(k, "", strings.Join(inv.positional, " "))
+		return a.store.SetTask(k, strings.Join(inv.positional, " "))
 	case "clear":
 		return a.store.Save(k, "")
 	}
@@ -285,7 +286,7 @@ func (a *app) taskHook() error {
 	if slices.Contains(a.store.LoadState(k).TaskSessions, event.SessionID) {
 		return nil
 	}
-	if err := a.store.SetTask(k, homeShortened(event.Cwd), event.Prompt); err != nil {
+	if err := a.store.StartTask(k, homeShortened(event.Cwd), event.Prompt); err != nil {
 		return err
 	}
 	if err := a.store.UpdateState(k, func(st *memo.TabState) {
@@ -309,6 +310,7 @@ func homeShortened(dir string) string {
 	if err != nil {
 		return dir
 	}
+	home = filepath.Clean(home)
 	if dir == home {
 		return "~"
 	}

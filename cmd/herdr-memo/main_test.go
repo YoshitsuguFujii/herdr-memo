@@ -760,4 +760,17 @@ func TestTheTaskHookShowsTheSessionsDirectoryShortenedUnderHomeAndTaskKeepsIt(t 
 	if got := memoText(); got != "## Task: ~\ntidy the dotfiles\n<!-- end of task -->\n" {
 		t.Fatalf("home itself: %q", got)
 	}
+	hookPromptIn(t, h, "s4", "/home/me2/app", "another user's app")
+	if got := memoText(); got != "## Task: /home/me2/app\nanother user's app\n<!-- end of task -->\n" {
+		t.Fatalf("a directory beside home: %q", got)
+	}
+}
+
+func TestTheTaskHookShortensUnderAHomeWrittenWithATrailingSlash(t *testing.T) {
+	t.Setenv("HOME", "/home/me/")
+	h, memoText := taskHookHarness(t)
+	hookPromptIn(t, h, "s1", "/home/me/source/app", "fix the login bug")
+	if got := memoText(); got != "## Task: ~/source/app\nfix the login bug\n<!-- end of task -->\n" {
+		t.Fatalf("memo = %q", got)
+	}
 }
