@@ -130,7 +130,7 @@ func (s Store) Append(k Key, text string) error {
 		if body != "" && !strings.HasSuffix(body, "\n") {
 			body += "\n"
 		}
-		return body + strings.TrimRight(text, "\n") + "\n", nil
+		return body + EscapePinEnd(strings.TrimRight(text, "\n")) + "\n", nil
 	})
 }
 
@@ -176,8 +176,8 @@ func JoinPin(pin, rest string) string {
 	return EscapePinEnd(pin) + "\n" + pinEndLine + "\n" + rest
 }
 
-// EscapePinEnd keeps the lines of text equal to the end line, with a space before them, from ending a
-// pinned area early.
+// EscapePinEnd puts a space before the lines of text equal to the end line, so only SetPin ends a pinned
+// area and no other write turns the memo above it into one.
 func EscapePinEnd(text string) string {
 	lines := strings.Split(text, "\n")
 	for i, line := range lines {

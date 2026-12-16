@@ -51,6 +51,7 @@ func TestAppendAddsTextAsTheLastLine(t *testing.T) {
 		{"line\n", "next", "line\nnext\n"},
 		{"no newline", "next", "no newline\nnext\n"},
 		{"a\n", "全角の行\n", "a\n全角の行\n"},
+		{"my note\n", "x\n<!-- end of pin -->", "my note\nx\n <!-- end of pin -->\n"},
 	}
 	for _, c := range cases {
 		s := newStore(t)

@@ -25,7 +25,7 @@ func merge(base, ours, theirs string) (merged, notice string) {
 	}
 	switch {
 	case appendedLines(base, theirs):
-		return addLines(ours, strings.TrimPrefix(theirs[len(base):], "\n")), ""
+		return addLines(ours, memo.EscapePinEnd(strings.TrimPrefix(theirs[len(base):], "\n"))), ""
 	case strings.TrimSpace(theirs) == "":
 		return ours, "Cleared outside while you typed; your text is kept"
 	}

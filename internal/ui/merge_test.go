@@ -21,6 +21,7 @@ func TestAnOutsideChangeIsMergedWithTheTypedText(t *testing.T) {
 		{"a clear that left blank lines keeps the typed text", "a\n", "a\ntyped", " \n\n", "a\ntyped", "Cleared"},
 		{"a rewrite keeps both versions", "a\n", "a\ntyped", "rewritten\n", "a\ntyped\n\n" + outsideHeading + "rewritten\n", "both"},
 		{"text added to the last line is not an appended line", "foo", "foo typed", "foobar", "foo typed\n\n" + outsideHeading + "foobar", "both"},
+		{"an end line appended outside is made plain, so the typed text does not become the area", "a\n", "a\ntyped", "a\n<!-- end of pin -->\n", "a\ntyped\n <!-- end of pin -->\n", ""},
 		{"a pinned area put outside goes above the typed text", "note\n", "note!\n", "task\n<!-- end of pin -->\nnote\n", "task\n<!-- end of pin -->\nnote!\n", ""},
 		{"a pinned area changed outside replaces the old one", "p1\n<!-- end of pin -->\nnote\n", "p1\n<!-- end of pin -->\nnote!\n", "p2\n<!-- end of pin -->\nnote\n", "p2\n<!-- end of pin -->\nnote!\n", ""},
 		{"a pinned area put outside on an empty memo goes above the typed text", "", "x", "task\n<!-- end of pin -->\n", "task\n<!-- end of pin -->\nx", ""},
