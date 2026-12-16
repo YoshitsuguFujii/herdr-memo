@@ -43,7 +43,7 @@ func (s *Screen) draw() {
 	sel, selecting := s.selection()
 	// The rows of one line follow each other, so its matches are looked for once.
 	matched, matchedLine := []bool(nil), -1
-	taskEnd := memo.TaskEnd(strings.Split(s.buf.String(), "\n"))
+	pinEnd := memo.PinEnd(strings.Split(s.buf.String(), "\n"))
 	for y := 0; y < h && s.top+y < len(rows); y++ {
 		r := rows[s.top+y]
 		line := s.buf.Line(r.Line)
@@ -51,8 +51,8 @@ func (s *Screen) draw() {
 		if r.Line != matchedLine {
 			matched, matchedLine = s.matched(r.Line), r.Line
 		}
-		// The task block's end line is drawn as a rule, so the block stands apart from the memo.
-		if r.Line == taskEnd {
+		// The end line of the pinned area is drawn as a rule, so the area stands apart from the memo.
+		if r.Line == pinEnd {
 			if r.Start == 0 {
 				s.drawRule(w, y, selecting && sel.Has(r.Line, 0))
 			}

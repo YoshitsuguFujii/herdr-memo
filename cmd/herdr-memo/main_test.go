@@ -636,88 +636,38 @@ func TestPurgeWaitsForTheRunningCommand(t *testing.T) {
 	}
 }
 
-func TestTaskPutsTheTaskAboveTheMemoAndListShowsTheTask(t *testing.T) {
+func TestPinReplacesThePinnedAreaFromTheArgumentsOrStdinAndReadsItBack(t *testing.T) {
 	h := newHarness(t, t.TempDir(), "", "", false)
 	h.run(t, "append", "--tab", "w1:t1", "my note")
-	if code := h.run(t, "task", "--tab", "w1:t1", "--", "-", "login", "bug"); code != 0 {
-		t.Fatalf("task exit %d: %s", code, h.stderr)
+	if code := h.run(t, "pin", "--tab", "w1:t1"); code != 1 || h.stdout.Len() != 0 || !strings.Contains(h.stderr.String(), "no pinned area") {
+		t.Fatalf("reading without an area: exit %d, stdout %q, stderr %q", code, h.stdout, h.stderr)
+	}
+	if code := h.run(t, "pin", "--tab", "w1:t1", "--", "-", "login", "bug"); code != 0 {
+		t.Fatalf("pin exit %d: %s", code, h.stderr)
+	}
+	h.app.stdin = strings.NewReader("## Task\nlogin bug\n\nDir: ~/source/app\n")
+	if code := h.run(t, "pin", "--tab", "w1:t1", "-"); code != 0 {
+		t.Fatalf("pin from stdin exit %d: %s", code, h.stderr)
 	}
 	h.run(t, "path", "--tab", "w1:t1")
 	raw, err := os.ReadFile(strings.TrimSpace(h.stdout.String()))
-	if err != nil || string(raw) != "## Task\n- login bug\n<!-- end of task -->\nmy note\n" {
+	if err != nil || string(raw) != "## Task\nlogin bug\n\nDir: ~/source/app\n<!-- end of pin -->\nmy note\n" {
 		t.Fatalf("memo file = %q, %v", raw, err)
 	}
-	if out := memosIn(t, h); !strings.Contains(out, "- login bug") {
+	if code := h.run(t, "pin", "--tab", "w1:t1"); code != 0 || h.stdout.String() != "## Task\nlogin bug\n\nDir: ~/source/app\n" {
+		t.Fatalf("reading the area: exit %d, stdout %q", code, h.stdout)
+	}
+	if out := memosIn(t, h); !strings.Contains(out, "login bug") {
 		t.Fatalf("list = %q", out)
 	}
-}
-
-func memoOf(t *testing.T, h harness, tab string) string {
-	t.Helper()
-	k, _ := memo.KeyFor("default", tab)
-	body, err := h.app.store.Load(k)
-	if err != nil {
-		t.Fatal(err)
+	if code := h.run(t, "pin", "--tab", "w1:t1", "--clear", "text"); code != 2 {
+		t.Fatalf("--clear with text: exit %d", code)
 	}
-	return body
-}
-
-func TestTaskWithNewReplacesTheWholeTaskWithItsDirectoryAndTaskKeepsTheRest(t *testing.T) {
-	h := newHarness(t, t.TempDir(), "", "", false)
-	h.app.stdin = strings.NewReader("- [ ] 1-1 step\n")
-	h.run(t, "checklist", "--tab", "w1:t1")
-	if code := h.run(t, "task", "--tab", "w1:t1", "--new", "--dir", "~/source/app", "--", "fix", "the", "login", "bug"); code != 0 {
-		t.Fatalf("task --new exit %d: %s", code, h.stderr)
+	if code := h.run(t, "pin", "--tab", "w1:t1", "--clear"); code != 0 {
+		t.Fatalf("--clear exit %d: %s", code, h.stderr)
 	}
-	if got := memoOf(t, h, "w1:t1"); got != "## Task\nfix the login bug\nDir: ~/source/app\n<!-- end of task -->\n" {
-		t.Fatalf("after task --new: %q", got)
-	}
-	h.app.stdin = strings.NewReader("- [ ] 1-1 step\n")
-	h.run(t, "checklist", "--tab", "w1:t1")
-	h.run(t, "task", "--tab", "w1:t1", "login bug")
-	if got := memoOf(t, h, "w1:t1"); got != "## Task\nlogin bug\nDir: ~/source/app\n- [ ] 1-1 step\n<!-- end of task -->\n" {
-		t.Fatalf("after task: %q", got)
-	}
-	h.run(t, "task", "--tab", "w1:t1", "--new", "write the release notes")
-	if got := memoOf(t, h, "w1:t1"); got != "## Task\nwrite the release notes\n<!-- end of task -->\n" {
-		t.Fatalf("after task --new without a directory: %q", got)
-	}
-}
-
-func TestTaskTakesTheDirectoryOnlyForANewTask(t *testing.T) {
-	h := newHarness(t, t.TempDir(), "", "", false)
-	if code := h.run(t, "task", "--tab", "w1:t1", "--dir", "~/source/app", "login bug"); code != 2 {
-		t.Fatalf("exit %d, stderr %q", code, h.stderr)
-	}
-	if code := h.run(t, "task", "--tab", "w1:t1", "--new", "--dir"); code != 2 {
-		t.Fatalf("--dir without a value: exit %d, stderr %q", code, h.stderr)
-	}
-}
-
-func TestChecklistReadsTheChecklistOfAFileOrOfStdin(t *testing.T) {
-	h := newHarness(t, t.TempDir(), "", "", false)
-	h.run(t, "task", "--tab", "w1:t1", "--new", "--dir", "/srv/app", "fix the login bug")
-	file := filepath.Join(t.TempDir(), "tasklist.md")
-	if err := os.WriteFile(file, []byte("# Login bug\n- [x] 1-1 reproduce it\n  details\n- [ ] 1-2 fix it\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if code := h.run(t, "checklist", "--tab", "w1:t1", file); code != 0 {
-		t.Fatalf("checklist exit %d: %s", code, h.stderr)
-	}
-	if got := memoOf(t, h, "w1:t1"); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [ ] 1-2 fix it\n<!-- end of task -->\n" {
-		t.Fatalf("from a file: %q", got)
-	}
-	h.app.stdin = strings.NewReader("- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n")
-	if code := h.run(t, "checklist", "--tab", "w1:t1"); code != 0 {
-		t.Fatalf("checklist from stdin exit %d: %s", code, h.stderr)
-	}
-	if got := memoOf(t, h, "w1:t1"); got != "## Task\nfix the login bug\nDir: /srv/app\n- [x] 1-1 reproduce it\n- [x] 1-2 fix it\n<!-- end of task -->\n" {
-		t.Fatalf("from stdin: %q", got)
-	}
-	if code := h.run(t, "checklist", "--tab", "w1:t1", file, file); code != 2 {
-		t.Fatalf("two files: exit %d", code)
-	}
-	if code := h.run(t, "checklist", "--tab", "w1:t1", filepath.Join(t.TempDir(), "absent.md")); code != 1 {
-		t.Fatalf("a missing file: exit %d", code)
+	h.run(t, "path", "--tab", "w1:t1")
+	if raw, _ := os.ReadFile(strings.TrimSpace(h.stdout.String())); string(raw) != "my note\n" {
+		t.Fatalf("after --clear = %q", raw)
 	}
 }

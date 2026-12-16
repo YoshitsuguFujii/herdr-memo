@@ -489,8 +489,8 @@ func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
 	}
 }
 
-func TestTheEndOfTheTaskIsDrawnAsARuleAcrossTheWholeWidthAndTheMemoIsKeptAsWritten(t *testing.T) {
-	text := "## Task\nfix the login bug\n<!-- end of task -->\n- [ ] note\n---"
+func TestTheEndOfThePinnedAreaIsDrawnAsARuleAcrossTheWholeWidthAndTheMemoIsKeptAsWritten(t *testing.T) {
+	text := "## Task\nfix the login bug\n<!-- end of pin -->\n- [ ] note\n---"
 	store, k := savedMemo(t, text)
 	s, sim := openScreen(t, store, k, 18, 10)
 	s.draw()
@@ -508,23 +508,23 @@ func TestTheEndOfTheTaskIsDrawnAsARuleAcrossTheWholeWidthAndTheMemoIsKeptAsWritt
 	}
 }
 
-// The task goes above the memo, and the cursor stays on the line it was on, so what is typed next is not
-// put in the task and lost when the task is replaced.
-func TestTextTypedAfterTheTaskIsPutAboveTheMemoLandsWhereTheCursorWas(t *testing.T) {
+// The pinned area goes above the memo, and the cursor stays on the line it was on, so what is typed next
+// is not put in the area and lost when the area is replaced.
+func TestTextTypedAfterThePinnedAreaIsPutAboveTheMemoLandsWhereTheCursorWas(t *testing.T) {
 	store, k := savedMemo(t, "note one\nnote two\n")
 	s, _ := openScreen(t, store, k, 40, 10)
 	press(s, tcell.KeyDown, tcell.KeyEnd)
-	if err := store.SetTask(k, "fix the login bug"); err != nil {
+	if err := store.SetPin(k, "fix the login bug"); err != nil {
 		t.Fatal(err)
 	}
 	s.saver.Poll()
 	settle(s)
 	typeInto(s, "!")
 	settle(s)
-	if err := store.SetTask(k, "login bug: retry the token refresh"); err != nil {
+	if err := store.SetPin(k, "login bug: retry the token refresh"); err != nil {
 		t.Fatal(err)
 	}
-	want := "## Task\nlogin bug: retry the token refresh\n<!-- end of task -->\nnote one\nnote two!\n"
+	want := "login bug: retry the token refresh\n<!-- end of pin -->\nnote one\nnote two!\n"
 	if got := onDisk(t, store, k); got != want {
 		t.Fatalf("memo = %q, want %q", got, want)
 	}

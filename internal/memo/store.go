@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -133,140 +134,49 @@ func (s Store) Append(k Key, text string) error {
 	})
 }
 
-// taskHeading starts the block at the top of a memo that says what the tab is working on. A heading
-// followed by ": " and a directory is read as a block too.
-const taskHeading = "## Task"
+// pinEndLine ends the pinned area at the top of the memo, the part an agent or a script writes. It is a
+// line nobody writes by hand, not a Markdown rule, so a memo of the user's own is never taken for the area.
+const pinEndLine = "<!-- end of pin -->"
 
-// taskEndLine ends the task block. It is a line nobody writes by hand, not a Markdown rule: a memo of the
-// user's own that starts with the heading is then never taken for the block, and none of it is replaced.
-const taskEndLine = "<!-- end of task -->"
-
-const dirPrefix = "Dir: "
-
-type task struct {
-	text      []string
-	dir       string
-	checklist []string
-}
-
-// SetTask replaces the text of the task block at the top of the memo and keeps its directory and
-// checklist, or puts a block above the memo. The rest of the memo stays as it is.
-func (s Store) SetTask(k Key, text string) error {
-	return s.updateTask(k, func(t *task) { t.text = escapedTaskLines(text) })
-}
-
-// StartTask replaces the whole block: the text, the directory, or no directory when dir is empty, and
-// no checklist.
-func (s Store) StartTask(k Key, dir, text string) error {
-	return s.updateTask(k, func(t *task) {
-		*t = task{text: escapedTaskLines(text), dir: strings.NewReplacer("\n", " ", "\r", " ").Replace(dir)}
-	})
-}
-
-// SetChecklist replaces the checklist of the task block, the lines below its directory, with items.
-func (s Store) SetChecklist(k Key, items []string) error {
-	return s.updateTask(k, func(t *task) { t.checklist = items })
-}
-
-// ChecklistLines returns the "- [ ]" and "- [x]" lines of a Markdown text that are not indented and
-// not in a code block.
-func ChecklistLines(markdown string) []string {
-	var items []string
-	inCode := false
-	for _, line := range strings.Split(markdown, "\n") {
-		line = strings.TrimRight(line, "\r")
-		switch {
-		case strings.HasPrefix(line, "```"):
-			inCode = !inCode
-		case !inCode && isChecklistLine(line):
-			items = append(items, line)
-		}
+// Pin returns the pinned area at the top of the memo, and false when the memo has none.
+func (s Store) Pin(k Key) (string, bool, error) {
+	body, err := s.Load(k)
+	if err != nil {
+		return "", false, err
 	}
-	return items
+	lines := strings.Split(body, "\n")
+	end := PinEnd(lines)
+	if end < 0 {
+		return "", false, nil
+	}
+	return strings.Join(lines[:end], "\n") + "\n", true, nil
 }
 
-// A block left with nothing in it is removed, and none is put on a memo that has none.
-func (s Store) updateTask(k Key, change func(*task)) error {
+// SetPin replaces the pinned area with text, or puts one above the memo, and removes it when text is
+// empty. The rest of the memo stays as it is.
+func (s Store) SetPin(k Key, text string) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		cur := strings.Split(body, "\n")
-		var t task
-		rest := body
-		if end := TaskEnd(cur); end >= 0 {
-			t, rest = readTask(cur[0], cur[1:end]), strings.Join(cur[end+1:], "\n")
+		if end := PinEnd(cur); end >= 0 {
+			body = strings.Join(cur[end+1:], "\n")
 		}
-		change(&t)
-		if len(t.text) == 0 && t.dir == "" && len(t.checklist) == 0 {
-			return rest, nil
+		text = strings.TrimRight(text, "\n")
+		if text == "" {
+			return body, nil
 		}
-		lines := append([]string{taskHeading}, t.text...)
-		if t.dir != "" {
-			lines = append(lines, dirPrefix+t.dir)
+		lines := strings.Split(text, "\n")
+		for i, line := range lines {
+			if line == pinEndLine {
+				lines[i] = " " + line
+			}
 		}
-		lines = append(append(lines, t.checklist...), taskEndLine)
-		return strings.Join(lines, "\n") + "\n" + rest, nil
+		return strings.Join(lines, "\n") + "\n" + pinEndLine + "\n" + body, nil
 	})
 }
 
-func readTask(heading string, lines []string) task {
-	var t task
-	n := len(lines)
-	for n > 0 && strings.TrimSpace(lines[n-1]) == "" {
-		n--
-	}
-	lines = lines[:n]
-	// The text of a block with the directory in its heading may hold a line starting like the dir line.
-	headingDir, hasHeadingDir := strings.CutPrefix(heading, taskHeading+": ")
-	if !hasHeadingDir {
-		headingDir = ""
-	}
-	for i := n - 1; i >= 0 && !hasHeadingDir; i-- {
-		if dir, ok := strings.CutPrefix(lines[i], dirPrefix); ok {
-			t.text, t.dir, t.checklist = lines[:i], dir, lines[i+1:]
-			return t
-		}
-	}
-	for n > 0 && isChecklistLine(lines[n-1]) {
-		n--
-	}
-	t.text, t.dir, t.checklist = lines[:n], headingDir, lines[n:]
-	return t
-}
-
-func escapedTaskLines(text string) []string {
-	text = strings.TrimRight(text, "\n")
-	if text == "" {
-		return nil
-	}
-	lines := strings.Split(text, "\n")
-	for i, line := range lines {
-		if line == taskEndLine || strings.HasPrefix(line, dirPrefix) || isChecklistLine(line) {
-			lines[i] = " " + line
-		}
-	}
-	return lines
-}
-
-func isChecklistLine(line string) bool {
-	for _, box := range []string{"- [ ]", "- [x]", "- [X]"} {
-		if rest, ok := strings.CutPrefix(line, box); ok && (rest == "" || rest[0] == ' ') {
-			return true
-		}
-	}
-	return false
-}
-
-// TaskEnd returns the index of the line that ends the task block at the top of the memo, or -1 when the
-// memo has no task block.
-func TaskEnd(lines []string) int {
-	if len(lines) == 0 || lines[0] != taskHeading && !strings.HasPrefix(lines[0], taskHeading+": ") {
-		return -1
-	}
-	for i, line := range lines[1:] {
-		if line == taskEndLine {
-			return i + 1
-		}
-	}
-	return -1
+// PinEnd returns the index of the line that ends the pinned area, or -1 when the memo has none.
+func PinEnd(lines []string) int {
+	return slices.Index(lines, pinEndLine)
 }
 
 // The name starts with a dot, so the file is never taken for a tab's memo.

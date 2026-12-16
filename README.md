@@ -165,37 +165,31 @@ Herdr also notifies you, if its `[ui.toast] delivery` setting lets it (off by de
 `close_tab_when_only_memo_left` on, a pane closing gives no notification. See
 [the last pane of a tab](docs/behavior.md#the-last-pane-of-a-tab).
 
-## What the tab is working on
+## A pinned area for agents
 
-`task` keeps a block at the top of the memo that says what the tab is working on, so with several agent
-sessions open you can tell them apart. Opening the memo shows it first, and its last line is drawn as a
-rule across the pane.
+`pin` keeps an area at the top of the memo that an agent or a script writes, such as what the tab is working
+on, so with several agent sessions open you can tell them apart. Opening the memo shows it first, and its
+end line is drawn as a rule across the pane.
 
 ```
 ## Task
 Login bug: retry the token refresh
-Dir: ~/source/app
-- [x] 1-1 reproduce it
-- [ ] 1-2 fix it
-<!-- end of task -->
-(the rest of your memo, which task never changes)
+<!-- end of pin -->
+(the rest of your memo, which pin never changes)
 ```
 
-Only a memo whose first line is `## Task` or `## Task: <directory>`, and that has the `<!-- end of task -->`
-line, counts as having the block.
-Otherwise the block goes above the memo, and none of it is replaced.
-
-Three parts of the block change on their own:
-
-| Command | Changes |
+| Command | Does |
 |---|---|
-| `task --new [--dir <dir>] <text>` | The whole block: the text, the `Dir:` line (none without `--dir`), and no checklist |
-| `task <text>` | Only the text |
-| `checklist [<file>]` | The lines below the `Dir:` line, to the `- [ ]` and `- [x]` lines of a Markdown file (or stdin), without the indented ones and those in code blocks |
+| `pin` | Print the area. Without one, it prints nothing and exits with 1 |
+| `pin <text>`, `pin -` | Replace all of the area with the text, or with stdin. Without an area, put one above the memo |
+| `pin --clear` | Remove the area |
 
-An agent's hooks can keep the block up to date: `task --new --dir "$PWD"` with the first prompt of a
-session, then `checklist` with the agent's plan file each time it changes. The memo then shows what each
-tab is on and how far it has got.
+herdr-memo does not look inside the area. To change part of it, read it, change that part, and write all of
+it back; what you added to the area by hand then stays. An agent's hooks can keep it up to date, for example
+with the first prompt of a session and the agent's plan.
+
+The area is everything above the `<!-- end of pin -->` line. Without that line, the memo has no area, and a
+new one goes above it.
 
 ## Settings
 
@@ -232,10 +226,9 @@ herdr-memo append "waiting for review"
 |---|---|
 | `toggle`, `show`, `hide`, `edit`, `popup` | Same as the actions |
 | `append <text>` | Add a line at the end of the memo. Text after `--` is taken as written |
-| `task [--new] [--dir <dir>] <text>` | Replace the [task at the top of the memo](#what-the-tab-is-working-on). Text after `--` is taken as written |
-| `checklist [<file>]` | Replace the checklist of the task with the checklist of a Markdown file, or of stdin |
+| `pin [<text> \| - \| --clear]` | Print or replace the [pinned area at the top of the memo](#a-pinned-area-for-agents). Text after `--` is taken as written |
 | `clear` | Empty the memo |
-| `list` | List the memos of this Herdr session with their first line (the task, when there is one), and the backups of unsaved text |
+| `list` | List the memos of this Herdr session with their first line (of the pinned area, when there is one), and the backups of unsaved text |
 | `path` | Print the memo's file path, to open it in another editor |
 | `purge` | Delete every memo of every session, with the backups. Asks first; `--yes` skips the question |
 

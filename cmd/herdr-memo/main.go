@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	"herdr-memo/internal/config"
@@ -25,12 +26,9 @@ commands:
   edit            open this tab's memo pane and type into it; from the memo pane, return to your pane as Esc does
   popup           show this tab's memo in a popup over the session (Esc closes it)
   append <text>   add text as a new line at the end of this tab's memo (after --, text may start with -)
-  task [--new] [--dir <dir>] <text>
-                  replace the text of the task at the top of this tab's memo (after --, text may start with -);
-                  --new replaces the whole task, with the directory line from --dir
-  checklist [<file>]
-                  replace the checklist of the task with the "- [ ]" and "- [x]" lines of a Markdown file,
-                  or of stdin without a file
+  pin [<text> | - | --clear]
+                  print the pinned area at the top of this tab's memo, or replace all of it with text, or
+                  with stdin for -; --clear removes it (after --, text may start with -)
   clear           empty this tab's memo
   list            list the memos of this Herdr session, and the copies of memos that could not be saved
   path            print the file path of this tab's memo
@@ -71,27 +69,25 @@ func newApp(env herdr.Env, stdin *os.File, stdout, stderr io.Writer) *app {
 
 type invocation struct {
 	tab        string
-	yes        bool
-	newTask    bool
-	dir        string
+	yes, clear bool
 	positional []string
 }
 
 type takes struct {
-	tab, yes, newTask bool
-	// args is the number of positional arguments; anyText is one or more words of text, and atMostOne
-	// is none or one.
+	tab, yes, clear bool
+	// args is the number of positional arguments; anyText is one or more words of text, and optionalText
+	// may also be none.
 	args int
 }
 
 const (
-	anyText   = -1
-	atMostOne = -2
+	anyText      = -1
+	optionalText = -2
 )
 
 var commands = map[string]takes{
 	"toggle": {tab: true}, "show": {tab: true}, "hide": {tab: true}, "edit": {tab: true}, "popup": {tab: true},
-	"append": {tab: true, args: anyText}, "task": {tab: true, newTask: true, args: anyText}, "checklist": {tab: true, args: atMostOne}, "clear": {tab: true}, "path": {tab: true},
+	"append": {tab: true, args: anyText}, "pin": {tab: true, clear: true, args: optionalText}, "clear": {tab: true}, "path": {tab: true},
 	"list": {}, "purge": {yes: true}, "init": {}, "ui": {args: 1}, "hook": {args: 1},
 }
 
@@ -117,25 +113,17 @@ func parseArgs(command string, args []string) (invocation, error) {
 			inv.tab = args[i]
 		case (a == "--yes" || a == "-y") && t.yes:
 			inv.yes = true
-		case a == "--new" && t.newTask:
-			inv.newTask = true
-		case a == "--dir" && t.newTask:
-			if i+1 >= len(args) {
-				return inv, usageError("--dir needs a directory")
-			}
-			i++
-			inv.dir = args[i]
+		case a == "--clear" && t.clear:
+			inv.clear = true
 		default:
 			inv.positional = append(inv.positional, a)
 		}
 	}
 	switch n := len(inv.positional); {
-	case inv.dir != "" && !inv.newTask:
-		return inv, usageError("--dir goes with --new")
+	case inv.clear && n > 0:
+		return inv, usageError(command + " --clear takes no text")
 	case t.args == anyText && n == 0:
 		return inv, usageError(command + " needs the text to add")
-	case t.args == atMostOne && n > 1:
-		return inv, usageError(fmt.Sprintf("%s takes at most one file, got %q", command, inv.positional))
 	case t.args >= 0 && n != t.args:
 		return inv, usageError(fmt.Sprintf("%s takes %d argument(s), got %q", command, t.args, inv.positional))
 	}
@@ -191,13 +179,8 @@ func (a *app) dispatch(command string, inv invocation) error {
 		return nil
 	case "append":
 		return a.store.Append(k, strings.Join(inv.positional, " "))
-	case "task":
-		if inv.newTask {
-			return a.store.StartTask(k, inv.dir, strings.Join(inv.positional, " "))
-		}
-		return a.store.SetTask(k, strings.Join(inv.positional, " "))
-	case "checklist":
-		return a.checklist(k, inv.positional)
+	case "pin":
+		return a.pin(k, inv)
 	case "clear":
 		return a.store.Save(k, "")
 	}
@@ -285,18 +268,29 @@ func (a *app) hook(args []string) error {
 	return c.HandleEvent(a.env.Instance(), args[0], a.env.EventJSON, a.env.Context.TabID)
 }
 
-func (a *app) checklist(k memo.Key, file []string) error {
-	var markdown []byte
-	var err error
-	if len(file) == 1 {
-		markdown, err = os.ReadFile(file[0])
-	} else {
-		markdown, err = io.ReadAll(a.stdin)
-	}
-	if err != nil {
+func (a *app) pin(k memo.Key, inv invocation) error {
+	text := strings.Join(inv.positional, " ")
+	switch {
+	case inv.clear:
+		return a.store.SetPin(k, "")
+	case len(inv.positional) == 0:
+		pin, found, err := a.store.Pin(k)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return errors.New("this memo has no pinned area")
+		}
+		_, err = io.WriteString(a.stdout, pin)
 		return err
+	case text == "-":
+		stdin, err := io.ReadAll(a.stdin)
+		if err != nil {
+			return err
+		}
+		text = string(stdin)
 	}
-	return a.store.SetChecklist(k, memo.ChecklistLines(string(markdown)))
+	return a.store.SetPin(k, text)
 }
 
 func (a *app) list() error {
@@ -323,11 +317,13 @@ func (a *app) list() error {
 	return errors.Join(errs...)
 }
 
-// firstLine is the task when the memo has one, so list tells the tabs apart by what they are working on.
+// firstLine is the first line of the pinned area when the memo has one, past its headings, so list tells
+// the tabs apart by what they are working on.
 func firstLine(body string) string {
 	lines := strings.Split(body, "\n")
-	if end := memo.TaskEnd(lines); end >= 0 {
-		lines = append(lines[1:end:end], lines[end+1:]...)
+	if end := memo.PinEnd(lines); end >= 0 {
+		pin := slices.DeleteFunc(slices.Clone(lines[:end]), func(line string) bool { return strings.HasPrefix(line, "#") })
+		lines = append(pin, lines[end+1:]...)
 	}
 	for _, line := range lines {
 		if line = strings.TrimSpace(line); line != "" {

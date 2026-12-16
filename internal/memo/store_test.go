@@ -413,283 +413,65 @@ func TestDeleteRemovesTheTabsUnsavedCopiesButNotAnotherTabs(t *testing.T) {
 	}
 }
 
-func TestSetTaskPutsTheTaskAboveTheMemoAndReplacesOnlyThatBlockLater(t *testing.T) {
+func TestThePinnedAreaGoesAboveTheMemoAndOnlyItIsReplacedOrRemovedLater(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "- [ ] my own note\n---\nbelow a rule of my own\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetTask(k, "fix the login bug\nand add a test"); err != nil {
-		t.Fatal(err)
-	}
-	first := "## Task\nfix the login bug\nand add a test\n<!-- end of task -->\n- [ ] my own note\n---\nbelow a rule of my own\n"
-	if body, _ := s.Load(k); body != first {
-		t.Fatalf("after the first task: %q", body)
-	}
-	if err := s.SetTask(k, "login bug: retry the token refresh"); err != nil {
-		t.Fatal(err)
-	}
-	second := "## Task\nlogin bug: retry the token refresh\n<!-- end of task -->\n- [ ] my own note\n---\nbelow a rule of my own\n"
-	if body, _ := s.Load(k); body != second {
-		t.Fatalf("after the second task: %q", body)
-	}
-}
-
-func TestSetTaskOnAnEmptyMemoWritesOnlyTheTask(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.SetTask(k, "write the README\n"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nwrite the README\n<!-- end of task -->\n" {
-		t.Fatalf("memo = %q", body)
-	}
-}
-
-// The block's end line inside the task would otherwise end the block early, and the next task would
-// leave the rest behind.
-func TestTheEndLineInsideTheTaskTextIsReplacedWithTheNextTask(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.SetTask(k, "before\n<!-- end of task -->\nafter"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetTask(k, "summary"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nsummary\n<!-- end of task -->\n" {
-		t.Fatalf("memo = %q", body)
-	}
-}
-
-// A heading of the memo's own, or a block whose end line was deleted, cannot be told from text the user
-// wrote, so all of it is kept below the new task.
-func TestAMemoStartingWithATaskHeadingButNoEndLineIsKeptWholeBelowTheTask(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	own := "## Task\n- [ ] step one\n---\n## Notes\nkeep this\n"
+	own := "- [ ] my own note\n---\nbelow a rule of my own\n"
 	if err := s.Save(k, own); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTask(k, "new task"); err != nil {
+	if pin, found, err := s.Pin(k); err != nil || found || pin != "" {
+		t.Fatalf("before the area: %q, %v, %v", pin, found, err)
+	}
+	if err := s.SetPin(k, "## Task\nfix the login bug\n"); err != nil {
 		t.Fatal(err)
 	}
-	if body, _ := s.Load(k); body != "## Task\nnew task\n<!-- end of task -->\n"+own {
+	if body, _ := s.Load(k); body != "## Task\nfix the login bug\n<!-- end of pin -->\n"+own {
+		t.Fatalf("after the first area: %q", body)
+	}
+	if pin, found, err := s.Pin(k); err != nil || !found || pin != "## Task\nfix the login bug\n" {
+		t.Fatalf("the area read back: %q, %v, %v", pin, found, err)
+	}
+	if err := s.SetPin(k, "login bug: retry the token refresh"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "login bug: retry the token refresh\n<!-- end of pin -->\n"+own {
+		t.Fatalf("after the second area: %q", body)
+	}
+	if err := s.SetPin(k, "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != own {
+		t.Fatalf("after removing the area: %q", body)
+	}
+}
+
+func TestAPinnedAreaOnAnEmptyMemoIsTheWholeMemo(t *testing.T) {
+	s := newStore(t)
+	k := mustKey(t, "default", "w1:t1")
+	if err := s.SetPin(k, "write the README"); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "write the README\n<!-- end of pin -->\n" {
 		t.Fatalf("memo = %q", body)
 	}
 }
 
-func TestTheTaskShowsItsDirectoryBelowTheTextAndKeepsItWhenOnlyTheTextChanges(t *testing.T) {
+// The end line inside the text would otherwise end the area early, and the next text would leave the
+// rest behind.
+func TestTheEndLineInsideThePinnedTextIsReplacedWithTheNextText(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "my note\n"); err != nil {
+	if err := s.SetPin(k, "before\n<!-- end of pin -->\nafter"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.StartTask(k, "~/source/app", "fix the login bug"); err != nil {
+	if pin, _, _ := s.Pin(k); pin != "before\n <!-- end of pin -->\nafter\n" {
+		t.Fatalf("pin = %q", pin)
+	}
+	if err := s.SetPin(k, "summary"); err != nil {
 		t.Fatal(err)
 	}
-	if body, _ := s.Load(k); body != "## Task\nfix the login bug\nDir: ~/source/app\n<!-- end of task -->\nmy note\n" {
-		t.Fatalf("with a directory: %q", body)
-	}
-	if err := s.SetTask(k, "login bug: retry the token refresh"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nlogin bug: retry the token refresh\nDir: ~/source/app\n<!-- end of task -->\nmy note\n" {
-		t.Fatalf("text only: %q", body)
-	}
-	if err := s.StartTask(k, "~/source/api", "add the endpoint"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nadd the endpoint\nDir: ~/source/api\n<!-- end of task -->\nmy note\n" {
-		t.Fatalf("another directory: %q", body)
-	}
-}
-
-func TestStartingATaskWithoutADirectoryDropsTheDirLineAndALineBreakInTheDirectoryIsASpace(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.StartTask(k, "/tmp/a\nb", "first"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nfirst\nDir: /tmp/a b\n<!-- end of task -->\n" {
-		t.Fatalf("a directory with a line break: %q", body)
-	}
-	if err := s.StartTask(k, "", "second"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nsecond\n<!-- end of task -->\n" {
-		t.Fatalf("no directory: %q", body)
-	}
-}
-
-func TestTheChecklistOfATasklistGoesBelowTheDirectoryAndOnlyStartingATaskDropsIt(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.StartTask(k, "~/source/app", "fix the login bug"); err != nil {
-		t.Fatal(err)
-	}
-	tasklist := "# Login bug\n\n## Done when\n\n```\n- [ ] an example in a code block\n```\n\n" +
-		"- [x] 1-1 reproduce it\n  - [ ] an indented step\n  details of 1-1\n- [ ] 1-2 fix it\r\n- [X] 1-3 review\n- [ ]\n- [ ]not a box\n"
-	if err := s.SetChecklist(k, ChecklistLines(tasklist)); err != nil {
-		t.Fatal(err)
-	}
-	withList := "## Task\nfix the login bug\nDir: ~/source/app\n- [x] 1-1 reproduce it\n- [ ] 1-2 fix it\n- [X] 1-3 review\n- [ ]\n<!-- end of task -->\n"
-	if body, _ := s.Load(k); body != withList {
-		t.Fatalf("with the checklist: %q", body)
-	}
-	if err := s.SetTask(k, "login bug: retry the token refresh"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != strings.Replace(withList, "fix the login bug", "login bug: retry the token refresh", 1) {
-		t.Fatalf("after the summary: %q", body)
-	}
-	if err := s.SetChecklist(k, ChecklistLines("- [x] 2-1 another tasklist\n")); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nlogin bug: retry the token refresh\nDir: ~/source/app\n- [x] 2-1 another tasklist\n<!-- end of task -->\n" {
-		t.Fatalf("another tasklist: %q", body)
-	}
-	if err := s.StartTask(k, "~/source/app", "write the release notes"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nwrite the release notes\nDir: ~/source/app\n<!-- end of task -->\n" {
-		t.Fatalf("a new task: %q", body)
-	}
-}
-
-func TestLinesOfThePromptThatLookLikeTheDirLineOrTheChecklistStayInTheTextWithoutADirectory(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.StartTask(k, "", "do these\n- [ ] one\nDir: elsewhere"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetChecklist(k, ChecklistLines("- [ ] 1-1 step\n")); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\ndo these\n - [ ] one\n Dir: elsewhere\n- [ ] 1-1 step\n<!-- end of task -->\n" {
-		t.Fatalf("with the checklist: %q", body)
-	}
-	if err := s.SetTask(k, "two steps"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\ntwo steps\n- [ ] 1-1 step\n<!-- end of task -->\n" {
-		t.Fatalf("after the summary: %q", body)
-	}
-}
-
-func TestABlockEditedByHandKeepsItsDirectoryAndEverythingBelowItWhenTheTextChanges(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "## Task\nold\nDir: ~/source/app\n- [ ] 1-1 step\nmy note in the block\n\n<!-- end of task -->\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetTask(k, "new summary"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n- [ ] 1-1 step\nmy note in the block\n<!-- end of task -->\n" {
-		t.Fatalf("after the summary: %q", body)
-	}
-	if err := s.SetChecklist(k, ChecklistLines("- [x] 1-1 step\n")); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n- [x] 1-1 step\n<!-- end of task -->\n" {
-		t.Fatalf("after the checklist: %q", body)
-	}
-}
-
-func TestABlockWithNothingInItIsNeitherPutOnTheMemoNorKept(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "my note\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetChecklist(k, ChecklistLines("# Draft\n\nno steps yet\n")); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetTask(k, "\n"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "my note\n" {
-		t.Fatalf("on a memo without a block: %q", body)
-	}
-	if err := s.Save(k, "## Task\n\n<!-- end of task -->\nmy note\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetChecklist(k, nil); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "my note\n" {
-		t.Fatalf("an empty block: %q", body)
-	}
-}
-
-func TestAChecklistOnAMemoWithoutATaskPutsABlockOfOnlyTheChecklistAboveIt(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "my note\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetChecklist(k, ChecklistLines("- [ ] 1-1 step\n")); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\n- [ ] 1-1 step\n<!-- end of task -->\nmy note\n" {
-		t.Fatalf("memo = %q", body)
-	}
-}
-
-func TestABlockWithTheDirectoryInItsHeadingKeepsTheDirectoryOnTheDirLine(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	if err := s.Save(k, "## Task: ~/source/app\nold task\n<!-- end of task -->\nmy note\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetTask(k, "new summary"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n<!-- end of task -->\nmy note\n" {
-		t.Fatalf("memo = %q", body)
-	}
-	if err := s.Save(k, "## Task: ~/source/app\nthe log\nDir: /var/log is full\nmore text\n<!-- end of task -->\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetChecklist(k, ChecklistLines("- [ ] 1-1 step\n")); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nthe log\nDir: /var/log is full\nmore text\nDir: ~/source/app\n- [ ] 1-1 step\n<!-- end of task -->\n" {
-		t.Fatalf("a line of the text like the dir line: %q", body)
-	}
-}
-
-func TestOnlyTheTaskHeadingWithOrWithoutADirectoryStartsATaskBlock(t *testing.T) {
-	cases := map[string]struct {
-		first string
-		want  int
-	}{
-		"plain heading":          {"## Task", 2},
-		"heading with directory": {"## Task: ~/source/app", 2},
-		"another heading":        {"## Tasks", -1},
-		"no space after colon":   {"## Task:~/source/app", -1},
-	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			if got := TaskEnd([]string{c.first, "text", "<!-- end of task -->", "my note"}); got != c.want {
-				t.Fatalf("TaskEnd = %d, want %d", got, c.want)
-			}
-		})
-	}
-}
-
-func TestAMemoStartingWithAHeadingWithADirectoryButNoEndLineIsKeptWholeBelowTheTask(t *testing.T) {
-	s := newStore(t)
-	k := mustKey(t, "default", "w1:t1")
-	own := "## Task: ~/source/app\n- [ ] step one\n---\nkeep this\n"
-	if err := s.Save(k, own); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetTask(k, "new task"); err != nil {
-		t.Fatal(err)
-	}
-	if body, _ := s.Load(k); body != "## Task\nnew task\n<!-- end of task -->\n"+own {
+	if body, _ := s.Load(k); body != "summary\n<!-- end of pin -->\n" {
 		t.Fatalf("memo = %q", body)
 	}
 }
