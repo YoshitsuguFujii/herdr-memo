@@ -163,9 +163,14 @@ func (s Store) StartTask(k Key, dir, text string) error {
 	})
 }
 
-// SetChecklist replaces the checklist of the task block, the lines below its directory, with the
-// checklist lines of a Markdown text that are not indented and not in a code block.
-func (s Store) SetChecklist(k Key, markdown string) error {
+// SetChecklist replaces the checklist of the task block, the lines below its directory, with items.
+func (s Store) SetChecklist(k Key, items []string) error {
+	return s.updateTask(k, func(t *task) { t.checklist = items })
+}
+
+// ChecklistLines returns the "- [ ]" and "- [x]" lines of a Markdown text that are not indented and
+// not in a code block.
+func ChecklistLines(markdown string) []string {
 	var items []string
 	inCode := false
 	for _, line := range strings.Split(markdown, "\n") {
@@ -177,9 +182,10 @@ func (s Store) SetChecklist(k Key, markdown string) error {
 			items = append(items, line)
 		}
 	}
-	return s.updateTask(k, func(t *task) { t.checklist = items })
+	return items
 }
 
+// A block left with nothing in it is removed, and none is put on a memo that has none.
 func (s Store) updateTask(k Key, change func(*task)) error {
 	return s.Update(k, func(body string, _ bool) (string, error) {
 		cur := strings.Split(body, "\n")
@@ -203,15 +209,17 @@ func (s Store) updateTask(k Key, change func(*task)) error {
 
 func readTask(heading string, lines []string) task {
 	var t task
-	if dir, ok := strings.CutPrefix(heading, taskHeading+": "); ok {
-		t.dir = dir
-	}
 	n := len(lines)
 	for n > 0 && strings.TrimSpace(lines[n-1]) == "" {
 		n--
 	}
 	lines = lines[:n]
-	for i := n - 1; i >= 0; i-- {
+	// The text of a block with the directory in its heading may hold a line starting like the dir line.
+	headingDir, hasHeadingDir := strings.CutPrefix(heading, taskHeading+": ")
+	if !hasHeadingDir {
+		headingDir = ""
+	}
+	for i := n - 1; i >= 0 && !hasHeadingDir; i-- {
 		if dir, ok := strings.CutPrefix(lines[i], dirPrefix); ok {
 			t.text, t.dir, t.checklist = lines[:i], dir, lines[i+1:]
 			return t
@@ -220,12 +228,16 @@ func readTask(heading string, lines []string) task {
 	for n > 0 && isChecklistLine(lines[n-1]) {
 		n--
 	}
-	t.text, t.checklist = lines[:n], lines[n:]
+	t.text, t.dir, t.checklist = lines[:n], headingDir, lines[n:]
 	return t
 }
 
 func escapedTaskLines(text string) []string {
-	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	text = strings.TrimRight(text, "\n")
+	if text == "" {
+		return nil
+	}
+	lines := strings.Split(text, "\n")
 	for i, line := range lines {
 		if line == taskEndLine || strings.HasPrefix(line, dirPrefix) || isChecklistLine(line) {
 			lines[i] = " " + line

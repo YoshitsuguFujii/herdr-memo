@@ -296,7 +296,7 @@ func (a *app) checklist(k memo.Key, file []string) error {
 	if err != nil {
 		return err
 	}
-	return a.store.SetChecklist(k, string(markdown))
+	return a.store.SetChecklist(k, memo.ChecklistLines(string(markdown)))
 }
 
 func (a *app) list() error {

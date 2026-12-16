@@ -530,7 +530,7 @@ func TestTheChecklistOfATasklistGoesBelowTheDirectoryAndOnlyStartingATaskDropsIt
 	}
 	tasklist := "# Login bug\n\n## Done when\n\n```\n- [ ] an example in a code block\n```\n\n" +
 		"- [x] 1-1 reproduce it\n  - [ ] an indented step\n  details of 1-1\n- [ ] 1-2 fix it\r\n- [X] 1-3 review\n- [ ]\n- [ ]not a box\n"
-	if err := s.SetChecklist(k, tasklist); err != nil {
+	if err := s.SetChecklist(k, ChecklistLines(tasklist)); err != nil {
 		t.Fatal(err)
 	}
 	withList := "## Task\nfix the login bug\nDir: ~/source/app\n- [x] 1-1 reproduce it\n- [ ] 1-2 fix it\n- [X] 1-3 review\n- [ ]\n<!-- end of task -->\n"
@@ -543,7 +543,7 @@ func TestTheChecklistOfATasklistGoesBelowTheDirectoryAndOnlyStartingATaskDropsIt
 	if body, _ := s.Load(k); body != strings.Replace(withList, "fix the login bug", "login bug: retry the token refresh", 1) {
 		t.Fatalf("after the summary: %q", body)
 	}
-	if err := s.SetChecklist(k, "- [x] 2-1 another tasklist\n"); err != nil {
+	if err := s.SetChecklist(k, ChecklistLines("- [x] 2-1 another tasklist\n")); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task\nlogin bug: retry the token refresh\nDir: ~/source/app\n- [x] 2-1 another tasklist\n<!-- end of task -->\n" {
@@ -563,7 +563,7 @@ func TestLinesOfThePromptThatLookLikeTheDirLineOrTheChecklistStayInTheTextWithou
 	if err := s.StartTask(k, "", "do these\n- [ ] one\nDir: elsewhere"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetChecklist(k, "- [ ] 1-1 step\n"); err != nil {
+	if err := s.SetChecklist(k, ChecklistLines("- [ ] 1-1 step\n")); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task\ndo these\n - [ ] one\n Dir: elsewhere\n- [ ] 1-1 step\n<!-- end of task -->\n" {
@@ -589,7 +589,7 @@ func TestABlockEditedByHandKeepsItsDirectoryAndEverythingBelowItWhenTheTextChang
 	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n- [ ] 1-1 step\nmy note in the block\n<!-- end of task -->\n" {
 		t.Fatalf("after the summary: %q", body)
 	}
-	if err := s.SetChecklist(k, "- [x] 1-1 step\n"); err != nil {
+	if err := s.SetChecklist(k, ChecklistLines("- [x] 1-1 step\n")); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n- [x] 1-1 step\n<!-- end of task -->\n" {
@@ -597,17 +597,29 @@ func TestABlockEditedByHandKeepsItsDirectoryAndEverythingBelowItWhenTheTextChang
 	}
 }
 
-func TestATasklistWithoutChecklistLinesPutsNoBlockOnAMemoWithoutOne(t *testing.T) {
+func TestABlockWithNothingInItIsNeitherPutOnTheMemoNorKept(t *testing.T) {
 	s := newStore(t)
 	k := mustKey(t, "default", "w1:t1")
 	if err := s.Save(k, "my note\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetChecklist(k, "# Draft\n\nno steps yet\n"); err != nil {
+	if err := s.SetChecklist(k, ChecklistLines("# Draft\n\nno steps yet\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTask(k, "\n"); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "my note\n" {
-		t.Fatalf("memo = %q", body)
+		t.Fatalf("on a memo without a block: %q", body)
+	}
+	if err := s.Save(k, "## Task\n\n<!-- end of task -->\nmy note\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetChecklist(k, nil); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "my note\n" {
+		t.Fatalf("an empty block: %q", body)
 	}
 }
 
@@ -617,7 +629,7 @@ func TestAChecklistOnAMemoWithoutATaskPutsABlockOfOnlyTheChecklistAboveIt(t *tes
 	if err := s.Save(k, "my note\n"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetChecklist(k, "- [ ] 1-1 step\n"); err != nil {
+	if err := s.SetChecklist(k, ChecklistLines("- [ ] 1-1 step\n")); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := s.Load(k); body != "## Task\n- [ ] 1-1 step\n<!-- end of task -->\nmy note\n" {
@@ -636,6 +648,15 @@ func TestABlockWithTheDirectoryInItsHeadingKeepsTheDirectoryOnTheDirLine(t *test
 	}
 	if body, _ := s.Load(k); body != "## Task\nnew summary\nDir: ~/source/app\n<!-- end of task -->\nmy note\n" {
 		t.Fatalf("memo = %q", body)
+	}
+	if err := s.Save(k, "## Task: ~/source/app\nthe log\nDir: /var/log is full\nmore text\n<!-- end of task -->\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetChecklist(k, ChecklistLines("- [ ] 1-1 step\n")); err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := s.Load(k); body != "## Task\nthe log\nDir: /var/log is full\nmore text\nDir: ~/source/app\n- [ ] 1-1 step\n<!-- end of task -->\n" {
+		t.Fatalf("a line of the text like the dir line: %q", body)
 	}
 }
 
