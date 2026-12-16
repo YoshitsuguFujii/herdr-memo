@@ -191,6 +191,25 @@ with the first prompt of a session and the agent's plan.
 The area is everything above the `<!-- end of pin -->` line. Without that line, the memo has no area, and a
 new one goes above it.
 
+Example: the author keeps the area with a Claude Code hook:
+
+```
+## Task
+Login bug: retry the token refresh
+
+Dir: ~/source/app
+
+## Tasks
+- [x] 1-1 reproduce
+- [ ] 1-2 fix
+<!-- end of pin -->
+```
+
+- On the first prompt of a session, the hook writes the prompt and the directory, and asks Claude to replace
+  the prompt with a short summary. Claude writes the area to a file and runs `pin - < file`.
+- When a checklist file of the task is edited, the hook replaces the `## Tasks` section with its checkbox
+  lines.
+
 Earlier versions had the `task` and `task-hook` commands in place of `pin`. A Claude Code hook that still runs
 `herdr-memo task-hook` fails on every prompt, so remove it from your Claude Code settings. An old area keeps
 its `<!-- end of task -->` line as plain text; replace that line with `<!-- end of pin -->` to keep it as the
