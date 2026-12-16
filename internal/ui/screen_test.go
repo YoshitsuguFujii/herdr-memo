@@ -530,6 +530,31 @@ func TestTextTypedAfterThePinnedAreaIsPutAboveTheMemoLandsWhereTheCursorWas(t *t
 	}
 }
 
+func TestAPinnedAreaWrittenWhileTextIsTypedKeepsTheTypedTextBelowItAndShowsTheAreaInGreen(t *testing.T) {
+	store, k := savedMemo(t, "note one\n")
+	s, sim := openScreen(t, store, k, 40, 10)
+	press(s, tcell.KeyEnd)
+	typeInto(s, "!")
+	if err := store.SetPin(k, "fix the login bug"); err != nil {
+		t.Fatal(err)
+	}
+	s.saver.Poll()
+	settle(s)
+	want := "fix the login bug\n<!-- end of pin -->\nnote one!\n"
+	if got := onDisk(t, store, k); got != want {
+		t.Fatalf("memo = %q, want %q", got, want)
+	}
+	s.draw()
+	cells, w, _ := sim.GetContents()
+	green := func(y int) bool {
+		_, background, _ := cells[y*w].Style.Decompose()
+		return background == tcell.ColorGreen
+	}
+	if !green(0) || green(2) {
+		t.Fatalf("green: the area %v, the typed line %v", green(0), green(2))
+	}
+}
+
 func TestTheLinesAChangeFromOutsideWroteAreThoseBetweenTheLinesItKeptAtTheStartAndTheEnd(t *testing.T) {
 	cases := map[string]struct {
 		from, to   string
