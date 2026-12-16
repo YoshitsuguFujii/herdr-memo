@@ -20,7 +20,7 @@ func merge(base, ours, theirs string) (merged, notice string) {
 	}
 	// Before the append and the clear: a pinned area put on an empty memo looks like lines appended to it,
 	// and an area removed from a memo of only the area looks like a clear.
-	if merged, ok := pinChangedOutside(base, ours, theirs); ok {
+	if merged, ok := mergePinChange(base, ours, theirs); ok {
 		return merged, ""
 	}
 	switch {
@@ -34,9 +34,7 @@ func merge(base, ours, theirs string) (merged, notice string) {
 	return addLines(ours, "\n"+outsideHeading+memo.EscapePinEnd(theirs)), "Changed outside while you typed; both versions are kept"
 }
 
-// pinChangedOutside takes the pinned area from theirs and the rest from ours, when the change outside was
-// to the area alone and the typing was not.
-func pinChangedOutside(base, ours, theirs string) (string, bool) {
+func mergePinChange(base, ours, theirs string) (string, bool) {
 	basePin, baseRest, baseFound := memo.SplitPin(base)
 	ourPin, ourRest, ourFound := memo.SplitPin(ours)
 	theirPin, theirRest, _ := memo.SplitPin(theirs)
