@@ -674,7 +674,7 @@ func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
 	}
 }
 
-func TestAURLStartsAtASchemeNotRightAfterALetterOrDigitAndFollowedByOne(t *testing.T) {
+func TestAURLStartsAtASchemeOfAnyCaseNotRightAfterALetterOrDigitAndNeedsOneAfterTheSlashes(t *testing.T) {
 	assertLinkedRuns(t, map[string][]string{
 		"見るhttps://a.com":              {"https://a.com"},
 		"HTTPS://A.COM/X":              {"HTTPS://A.COM/X"},
@@ -761,7 +761,7 @@ func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.
 	assertLinks(t, tty.printedWithLinks(), map[string]string{"Z": "https://example.com/reportZ", "b": ""})
 }
 
-// The URL fills the last row, so redrawing the whole screen ends inside the link.
+// Redrawing the whole screen ends inside its link.
 var urlFillingTheLastRow = "https://example.com/" + strings.Repeat("a", 20)
 
 func TestTextTypedAfterTheScreenIsResizedOnAURLFillingTheLastRowIsNotLinkedOnTheTerminal(t *testing.T) {
