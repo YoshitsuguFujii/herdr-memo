@@ -1,17 +1,23 @@
 package ui
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v2/terminfo"
 
 	"herdr-memo/internal/dock"
+	"herdr-memo/internal/editor"
 	"herdr-memo/internal/herdr"
 	"herdr-memo/internal/memo"
 )
@@ -616,7 +622,7 @@ func TestALineChangedFromOutsideIsNoLongerDrawnApartOnceTheMemoIsEdited(t *testi
 
 func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
 	url := "https://github.com/shiki-lab/skg04/pull/10308"
-	store, k := savedMemo(t, "## PR\nsee "+url+". 次へ")
+	store, k := savedMemo(t, "## PR\nsee "+url)
 	s, sim := openScreen(t, store, k, 20, 10)
 	s.draw()
 	cells, w, _ := sim.GetContents()
@@ -630,4 +636,130 @@ func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
 	if got.String() != url {
 		t.Errorf("linked text = %q, want %q", got.String(), url)
 	}
+}
+
+func TestAURLEndsBeforeTheTextAndPunctuationAroundIt(t *testing.T) {
+	for _, tc := range []struct{ line, want string }{
+		{"https://example.com/a. 次へ", "https://example.com/a"},
+		{"https://example.com/aを見る", "https://example.com/a"},
+		{"[PR](https://example.com/pull/1)", "https://example.com/pull/1"},
+		{"(see https://example.com/a_(b))", "https://example.com/a_(b)"},
+		{"**https://example.com/a**", "https://example.com/a"},
+		{"'https://example.com/a?q=1'", "https://example.com/a?q=1"},
+	} {
+		got := ""
+		for _, url := range links(editor.NewBuffer(tc.line).Line(0)) {
+			if url != "" {
+				got = url
+				break
+			}
+		}
+		if got != tc.want {
+			t.Errorf("%q links to %q, want %q", tc.line, got, tc.want)
+		}
+	}
+}
+
+func TestTextTypedAfterAURLIsNotLinkedOnTheTerminal(t *testing.T) {
+	url := "https://example.com/report"
+	store, k := savedMemo(t, "x\n"+url)
+	tty := &recordingTty{done: make(chan struct{})}
+	ti, err := terminfo.LookupTerminfo("xterm-256color")
+	if err != nil {
+		t.Fatal(err)
+	}
+	term, err := tcell.NewTerminfoScreenFromTtyTerminfo(tty, ti)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Screen{Placement: Popup, Key: k, Store: store}
+	if err := s.load(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.attach(term); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(term.Fini)
+	s.draw()
+	// Typing at the end of the URL redraws only its cells, so the frame ends inside the link.
+	press(s, tcell.KeyDown, tcell.KeyEnd)
+	typeInto(s, "s")
+	s.draw()
+	press(s, tcell.KeyUp, tcell.KeyHome)
+	typeInto(s, "b")
+	s.draw()
+	for _, c := range tty.linkedText() {
+		if c.text == "b" && c.url != "" {
+			t.Fatalf("the typed b is linked to %q", c.url)
+		}
+	}
+}
+
+// recordingTty is a terminal of 40 by 10 cells that keeps what the screen writes to it and sends no input.
+type recordingTty struct {
+	mu   sync.Mutex
+	out  bytes.Buffer
+	done chan struct{}
+	once sync.Once
+}
+
+func (r *recordingTty) Start() error { return nil }
+func (r *recordingTty) Stop() error  { return nil }
+func (r *recordingTty) Drain() error {
+	r.once.Do(func() { close(r.done) })
+	return nil
+}
+func (r *recordingTty) NotifyResize(func()) {}
+func (r *recordingTty) WindowSize() (tcell.WindowSize, error) {
+	return tcell.WindowSize{Width: 40, Height: 10}, nil
+}
+func (r *recordingTty) Read([]byte) (int, error) {
+	<-r.done
+	return 0, io.EOF
+}
+func (r *recordingTty) Write(b []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.out.Write(b)
+}
+func (r *recordingTty) Close() error { return r.Drain() }
+
+type printed struct{ text, url string }
+
+// linkedText reads what was written as a terminal would, and gives each printed character with the link
+// it was printed under.
+func (r *recordingTty) linkedText() []printed {
+	r.mu.Lock()
+	out := r.out.String()
+	r.mu.Unlock()
+	var chars []printed
+	url := ""
+	for len(out) > 0 {
+		switch {
+		case strings.HasPrefix(out, "\x1b]"):
+			end := strings.Index(out, "\x1b\\")
+			if end < 0 {
+				return chars
+			}
+			if osc := out[2:end]; strings.HasPrefix(osc, "8;") {
+				url = osc[strings.Index(osc[2:], ";")+3:]
+			}
+			out = out[end+2:]
+		case strings.HasPrefix(out, "\x1b["):
+			end := strings.IndexFunc(out[2:], func(r rune) bool { return r >= '@' && r <= '~' })
+			if end < 0 {
+				return chars
+			}
+			out = out[2+end+1:]
+		case out[0] == '\x1b':
+			out = out[min(2, len(out)):]
+		default:
+			r, size := utf8.DecodeRuneInString(out)
+			if r >= ' ' {
+				chars = append(chars, printed{text: out[:size], url: url})
+			}
+			out = out[size:]
+		}
+	}
+	return chars
 }

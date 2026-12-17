@@ -105,6 +105,11 @@ func (s *Screen) draw() {
 		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
 	s.screen.Show()
+	// tcell does not close a link left open at the end of a frame before the next frame's unlinked cells,
+	// so the terminal would link those too.
+	if tty, ok := s.screen.Tty(); ok {
+		_, _ = tty.Write([]byte("\x1b]8;;\x1b\\"))
+	}
 }
 
 func (s *Screen) drawRule(w, y int, selected bool) {
@@ -276,16 +281,32 @@ func links(line []editor.Cluster) []string {
 	}
 	text := sb.String()
 	var linked []string
+	i := 0
 	for _, m := range urlPattern.FindAllStringIndex(text, -1) {
-		url := strings.TrimRight(text[m[0]:m[1]], ".,;:!?")
+		url := trimURLEnd(text[m[0]:m[1]])
 		if linked == nil {
 			linked = make([]string, len(line))
 		}
-		for i, start := range starts {
-			if start >= m[0] && start < m[0]+len(url) {
+		for ; i < len(starts) && starts[i] < m[0]+len(url); i++ {
+			if starts[i] >= m[0] {
 				linked[i] = url
 			}
 		}
 	}
 	return linked
+}
+
+// trimURLEnd drops what more often ends the sentence around a URL than the URL, as GitHub's autolinks do:
+// punctuation, and a closing parenthesis the URL does not open, such as the one of a Markdown link.
+func trimURLEnd(url string) string {
+	for {
+		trimmed := strings.TrimRight(url, ".,:;!?*_~'")
+		if strings.HasSuffix(trimmed, ")") && strings.Count(trimmed, "(") < strings.Count(trimmed, ")") {
+			trimmed = trimmed[:len(trimmed)-1]
+		}
+		if trimmed == url {
+			return url
+		}
+		url = trimmed
+	}
 }
