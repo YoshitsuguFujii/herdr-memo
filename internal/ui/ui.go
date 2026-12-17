@@ -47,8 +47,6 @@ type Screen struct {
 	screen  tcell.Screen
 	top     int
 	pasting bool
-	// linksDrawn is whether the last frame drew a URL, and so may have left a link open on the terminal.
-	linksDrawn bool
 	// pasted collects a bracketed paste, inserted and saved once when it ends.
 	pasted    strings.Builder
 	pasteSeen time.Time
@@ -102,7 +100,11 @@ func (s *Screen) Run() error {
 		// Drawing first would resize the neighbor twice: to half the width and then to the final width.
 		s.fitFirstWidth(s.Store.LoadState(s.Key).Cols)
 	}
-	screen, err := tcell.NewScreen()
+	tty, err := tcell.NewDevTty()
+	if err != nil {
+		return err
+	}
+	screen, err := tcell.NewTerminfoScreenFromTty(linkClosingTty{tty})
 	if err != nil {
 		return err
 	}
@@ -191,7 +193,6 @@ func (s *Screen) handle(ev tcell.Event) {
 	switch ev := ev.(type) {
 	case *tcell.EventResize:
 		s.screen.Sync()
-		s.closeLink()
 		if s.Placement == Docked {
 			s.followResize()
 		}

@@ -523,7 +523,7 @@ func newTerminal(t *testing.T) (tcell.Screen, *recordingTty) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	term, err := tcell.NewTerminfoScreenFromTtyTerminfo(tty, ti)
+	term, err := tcell.NewTerminfoScreenFromTtyTerminfo(linkClosingTty{tty}, ti)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -675,13 +675,14 @@ func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
 
 func TestAURLStartsAtASchemeThatBeginsAWordAndIsFollowedByAHost(t *testing.T) {
 	assertLinkedRuns(t, map[string][]string{
-		"見るhttps://a.com":       {"https://a.com"},
-		"HTTPS://A.COM/X":       {"HTTPS://A.COM/X"},
-		"_https://example.com_": {"https://example.com"},
-		"xhttps://a.com":        nil,
-		"httpſ://a.com":         nil,
-		"see https://...":       nil,
-		"see https://#":         nil,
+		"見るhttps://a.com":              {"https://a.com"},
+		"HTTPS://A.COM/X":              {"HTTPS://A.COM/X"},
+		"_https://example.com_":        {"https://example.com"},
+		"xhttps://a.com":               nil,
+		"xhttps://a.com,https://b.com": {"https://b.com"},
+		"httpſ://a.com":                nil,
+		"see https://...":              nil,
+		"see https://#":                nil,
 	})
 }
 
@@ -692,6 +693,7 @@ func TestAURLEndsBeforeTheTextAndPunctuationAroundIt(t *testing.T) {
 		"https://example.com/a\u212a":                    {"https://example.com/a"},
 		"[PR](https://example.com/pull/1)":               {"https://example.com/pull/1"},
 		"[PR](https://example.com/pull/1).Next":          {"https://example.com/pull/1"},
+		"(https://a.com)(https://b.com)":                 {"https://a.com", "https://b.com"},
 		"[https://a.com](https://a.com)":                 {"https://a.com", "https://a.com"},
 		"[![CI](https://x.com/b.svg)](https://x.com/ci)": {"https://x.com/b.svg", "https://x.com/ci"},
 		"[see https://a.com]":                            {"https://a.com"},
@@ -769,14 +771,16 @@ func TestTextTypedAfterTheScreenIsResizedOnAURLFillingTheLastRowIsNotLinkedOnThe
 	assertLinks(t, tty.printedWithLinks(), map[string]string{"/": urlFillingTheLastRow, "b": ""})
 }
 
-func TestTextTypedAfterTcellRedrawsByItselfOnAURLFillingTheLastRowIsNotLinkedOnTheTerminal(t *testing.T) {
-	s, tty := openTerminal(t, strings.Repeat("\n", 9)+urlFillingTheLastRow)
+func TestTextAroundAURLFillingTheLastRowIsNotLinkedWhenTcellRedrawsByItselfTwice(t *testing.T) {
+	s, tty := openTerminal(t, "Q"+strings.Repeat("\n", 9)+urlFillingTheLastRow)
 	s.draw()
-	// What tcell does on its own when the terminal says its size changed, with no event to the memo.
-	s.screen.Sync()
+	// The terminal says its size changed without a change: tcell redraws the whole screen by itself, with no
+	// event to the memo.
+	tty.sayResized(t)
+	tty.sayResized(t)
 	typeInto(s, "b")
 	s.draw()
-	assertLinks(t, tty.printedWithLinks(), map[string]string{"/": urlFillingTheLastRow, "b": ""})
+	assertLinks(t, tty.printedWithLinks(), map[string]string{"Q": "", "/": urlFillingTheLastRow, "b": ""})
 }
 
 func TestAMemoWithoutAURLWritesNoLinkToTheTerminal(t *testing.T) {
@@ -829,12 +833,35 @@ func assertLinks(t *testing.T, chars []printed, want map[string]string) {
 
 // recordingTty gives the screen what is put on in as its input.
 type recordingTty struct {
-	mu     sync.Mutex
-	out    bytes.Buffer
-	in     chan []byte
-	unread []byte
-	done   chan struct{}
-	once   sync.Once
+	mu      sync.Mutex
+	out     bytes.Buffer
+	in      chan []byte
+	unread  []byte
+	done    chan struct{}
+	once    sync.Once
+	resized func()
+}
+
+// sayResized tells the screen the terminal's size changed, and waits until tcell has drawn it again.
+func (r *recordingTty) sayResized(t *testing.T) {
+	t.Helper()
+	r.mu.Lock()
+	before, resized := r.out.Len(), r.resized
+	r.mu.Unlock()
+	resized()
+	deadline := time.Now().Add(time.Second)
+	for {
+		r.mu.Lock()
+		drawn := r.out.Len() > before
+		r.mu.Unlock()
+		if drawn {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("tcell never drew the screen again")
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func (r *recordingTty) Start() error { return nil }
@@ -843,7 +870,11 @@ func (r *recordingTty) Drain() error {
 	r.once.Do(func() { close(r.done) })
 	return nil
 }
-func (r *recordingTty) NotifyResize(func()) {}
+func (r *recordingTty) NotifyResize(resized func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.resized = resized
+}
 func (r *recordingTty) WindowSize() (tcell.WindowSize, error) {
 	return tcell.WindowSize{Width: 40, Height: 10}, nil
 }

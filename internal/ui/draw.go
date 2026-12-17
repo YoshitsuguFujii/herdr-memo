@@ -45,7 +45,6 @@ func (s *Screen) draw() {
 	sel, selecting := s.selection()
 	// The rows of one line follow each other, so its matches and URLs are looked for once.
 	matched, linked, cachedLine := []bool(nil), []string(nil), -1
-	drewLink := false
 	text := s.buf.String()
 	pinEnd := memo.PinEnd(strings.Split(text, "\n"))
 	// Once the memo is edited, the lines may have moved.
@@ -78,7 +77,6 @@ func (s *Screen) draw() {
 			cell := cellStyle(style, selecting && sel.Has(r.Line, col), col < len(matched) && matched[col])
 			if col < len(linked) && linked[col] != "" {
 				cell = cell.Url(linked[col])
-				drewLink = true
 			}
 			s.screen.Put(x, y, text, cell)
 			x += c.Width
@@ -106,24 +104,7 @@ func (s *Screen) draw() {
 	default:
 		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
-	// Before this frame too: tcell may have redrawn the last one by itself since, when the terminal said its
-	// size changed, and ended inside a link.
-	s.closeLink()
 	s.screen.Show()
-	s.linksDrawn = drewLink
-	s.closeLink()
-}
-
-// closeLink ends a link the last frame may have left open. tcell does not close it before the next frame's
-// unlinked cells, so the terminal would link those too. Once tcell closes the link at the end of its frame,
-// this goes.
-func (s *Screen) closeLink() {
-	if !s.linksDrawn {
-		return
-	}
-	if tty, ok := s.screen.Tty(); ok {
-		_, _ = tty.Write([]byte("\x1b]8;;\x1b\\"))
-	}
 }
 
 func (s *Screen) drawRule(w, y int, selected bool) {
@@ -298,18 +279,27 @@ func links(line []editor.Cluster) []string {
 	text := sb.String()
 	var linked []string
 	i := 0
-	for _, m := range urlPattern.FindAllStringIndex(text, -1) {
+	// The search goes on right after what was taken, not after the match: a match can run on over the end of
+	// the URL into another one, as in (https://a.com)(https://b.com).
+	for from := 0; ; {
+		m := urlPattern.FindStringIndex(text[from:])
+		if m == nil {
+			break
+		}
+		start, end := from+m[0], from+m[1]
 		// A word ending in http is not a scheme. Not \b: it takes _ for a letter, and Markdown puts _ around
 		// a URL to stress it.
-		if m[0] > 0 && isASCIIAlnum(text[m[0]-1]) {
+		if start > 0 && isASCIIAlnum(text[start-1]) {
+			from = start + 1
 			continue
 		}
-		url := trimURLEnd(text[m[0]:m[1]])
+		url := trimURLEnd(text[start:end])
+		from = start + len(url)
 		if linked == nil {
 			linked = make([]string, len(line))
 		}
-		for ; i < len(starts) && starts[i] < m[0]+len(url); i++ {
-			if starts[i] >= m[0] {
+		for ; i < len(starts) && starts[i] < from; i++ {
+			if starts[i] >= start {
 				linked[i] = url
 			}
 		}
@@ -317,9 +307,7 @@ func links(line []editor.Cluster) []string {
 	return linked
 }
 
-// trimURLEnd drops what more often ends the sentence around a URL than the URL, as GitHub's autolinks do: a
-// closing parenthesis the URL did not open, such as the one of a Markdown link, with all after it, and then
-// punctuation.
+// trimURLEnd drops what more often ends the sentence around a URL than the URL.
 func trimURLEnd(url string) string {
 	depth := 0
 	for i, c := range url {
