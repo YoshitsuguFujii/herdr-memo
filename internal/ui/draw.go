@@ -307,7 +307,8 @@ func links(line []editor.Cluster) []string {
 	return linked
 }
 
-// trimURLEnd drops what more often ends the sentence around a URL than the URL.
+// trimURLEnd drops what more often ends the sentence around a URL than the URL. A URL cut at a closing
+// bracket keeps its end: Markdown closes a link's URL that way, and the URL ends where the writer said.
 func trimURLEnd(url string) string {
 	depth := 0
 	for i, c := range url {
@@ -315,8 +316,7 @@ func trimURLEnd(url string) string {
 			depth++
 		} else if c == ')' {
 			if depth == 0 {
-				url = url[:i]
-				break
+				return url[:i]
 			}
 			depth--
 		}

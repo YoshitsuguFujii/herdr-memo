@@ -699,6 +699,7 @@ func TestAURLEndsBeforeTheTextAndPunctuationAroundIt(t *testing.T) {
 		"[![CI](https://x.com/b.svg)](https://x.com/ci)": {"https://x.com/b.svg", "https://x.com/ci"},
 		"[see https://a.com]":                            {"https://a.com"},
 		"(see https://example.com/a_(b))":                {"https://example.com/a_(b)"},
+		"[report](https://example.com/files/report_)":    {"https://example.com/files/report_"},
 		"**https://example.com/a**":                      {"https://example.com/a"},
 		"'https://example.com/a?q=1'":                    {"https://example.com/a?q=1"},
 	})
