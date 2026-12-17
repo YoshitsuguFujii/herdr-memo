@@ -44,7 +44,7 @@ func (s *Screen) draw() {
 	s.top = scrollTop(s.top, cursorRow, h)
 	sel, selecting := s.selection()
 	// The rows of one line follow each other, so its matches and URLs are looked for once.
-	matched, linked, lookedUpLine := []bool(nil), []string(nil), -1
+	matched, linked, cachedLine := []bool(nil), []string(nil), -1
 	drewLink := false
 	text := s.buf.String()
 	pinEnd := memo.PinEnd(strings.Split(text, "\n"))
@@ -54,8 +54,8 @@ func (s *Screen) draw() {
 		r := rows[s.top+y]
 		line := s.buf.Line(r.Line)
 		style := lineStyle(line)
-		if r.Line != lookedUpLine {
-			matched, linked, lookedUpLine = s.matched(r.Line), links(line), r.Line
+		if r.Line != cachedLine {
+			matched, linked, cachedLine = s.matched(r.Line), links(line), r.Line
 		}
 		// The end line of the pinned area is drawn as a rule, so the area stands apart from the memo.
 		if r.Line == pinEnd {
@@ -106,15 +106,17 @@ func (s *Screen) draw() {
 	default:
 		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
+	// Before this frame too: tcell may have redrawn the last one by itself since, when the terminal said its
+	// size changed, and ended inside a link.
+	s.closeLink()
 	s.screen.Show()
 	s.linksDrawn = drewLink
 	s.closeLink()
 }
 
 // closeLink ends a link the last frame may have left open. tcell does not close it before the next frame's
-// unlinked cells, so the terminal would link those too. It cannot cover the frames tcell draws by itself
-// when the terminal says its size changed: one of those can still leave a link open. Once tcell closes the
-// link at the end of its frame, this goes.
+// unlinked cells, so the terminal would link those too. Once tcell closes the link at the end of its frame,
+// this goes.
 func (s *Screen) closeLink() {
 	if !s.linksDrawn {
 		return
@@ -281,8 +283,8 @@ func lineStyle(line []editor.Cluster) tcell.Style {
 
 // Only the characters a URL may hold, so text written right after it, such as Japanese, is left out. Not
 // brackets either: a URL holds them only around an IPv6 address, and Markdown puts them around links. The
-// scheme starts a word and a host follows it, so neither a word ending in http nor a bare https:// links.
-var urlPattern = regexp.MustCompile(`(?i)\bhttps?://[A-Za-z0-9][A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]*`)
+// scheme is matched letter by letter: (?i) would also take letters such as ſ for s.
+var urlPattern = regexp.MustCompile(`[Hh][Tt][Tt][Pp][Ss]?://[A-Za-z0-9][A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]*`)
 
 // links gives, for each cluster of the line, the URL it is part of, or "" outside one. The terminal finds
 // URLs row by row, so a URL wrapped onto the next row would open cut at the wrap unless each cell carries it.
@@ -297,6 +299,11 @@ func links(line []editor.Cluster) []string {
 	var linked []string
 	i := 0
 	for _, m := range urlPattern.FindAllStringIndex(text, -1) {
+		// A word ending in http is not a scheme. Not \b: it takes _ for a letter, and Markdown puts _ around
+		// a URL to stress it.
+		if m[0] > 0 && isASCIIAlnum(text[m[0]-1]) {
+			continue
+		}
 		url := trimURLEnd(text[m[0]:m[1]])
 		if linked == nil {
 			linked = make([]string, len(line))
@@ -310,17 +317,25 @@ func links(line []editor.Cluster) []string {
 	return linked
 }
 
-// trimURLEnd drops what more often ends the sentence around a URL than the URL, as GitHub's autolinks do:
-// punctuation, and a closing parenthesis the URL does not open, such as the one of a Markdown link.
+// trimURLEnd drops what more often ends the sentence around a URL than the URL, as GitHub's autolinks do: a
+// closing parenthesis the URL did not open, such as the one of a Markdown link, with all after it, and then
+// punctuation.
 func trimURLEnd(url string) string {
-	for {
-		trimmed := strings.TrimRight(url, ".,:;!?*_~'")
-		if strings.HasSuffix(trimmed, ")") && strings.Count(trimmed, "(") < strings.Count(trimmed, ")") {
-			trimmed = trimmed[:len(trimmed)-1]
+	depth := 0
+	for i, c := range url {
+		if c == '(' {
+			depth++
+		} else if c == ')' {
+			if depth == 0 {
+				url = url[:i]
+				break
+			}
+			depth--
 		}
-		if trimmed == url {
-			return url
-		}
-		url = trimmed
 	}
+	return strings.TrimRight(url, ".,:;!?*_~'")
+}
+
+func isASCIIAlnum(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }

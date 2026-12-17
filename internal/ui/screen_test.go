@@ -490,9 +490,33 @@ func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
 	}
 }
 
-// pasteFromTerminal sends text as a terminal sends a bracketed paste, and hands the screen the events tcell
-// makes of it.
+// pasteFromTerminal hands the screen the events tcell makes of text pasted on a terminal.
 func pasteFromTerminal(t *testing.T, s *Screen, text string) {
+	t.Helper()
+	term, tty := newTerminal(t)
+	if err := term.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer term.Fini()
+	term.EnablePaste()
+	events, quit := make(chan tcell.Event), make(chan struct{})
+	defer close(quit)
+	go term.ChannelEvents(events, quit)
+	tty.in <- []byte("\x1b[200~" + text + "\x1b[201~")
+	for {
+		select {
+		case ev := <-events:
+			s.handle(ev)
+			if paste, ok := ev.(*tcell.EventPaste); ok && paste.End() {
+				return
+			}
+		case <-time.After(time.Second):
+			t.Fatal("the end of the paste never came")
+		}
+	}
+}
+
+func newTerminal(t *testing.T) (tcell.Screen, *recordingTty) {
 	t.Helper()
 	tty := &recordingTty{in: make(chan []byte, 1), done: make(chan struct{})}
 	ti, err := terminfo.LookupTerminfo("xterm-256color")
@@ -503,19 +527,7 @@ func pasteFromTerminal(t *testing.T, s *Screen, text string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := term.Init(); err != nil {
-		t.Fatal(err)
-	}
-	defer term.Fini()
-	term.EnablePaste()
-	tty.in <- []byte("\x1b[200~" + text + "\x1b[201~")
-	for {
-		ev := term.PollEvent()
-		s.handle(ev)
-		if paste, ok := ev.(*tcell.EventPaste); ok && paste.End() {
-			return
-		}
-	}
+	return term, tty
 }
 
 func TestTheEndOfThePinnedAreaIsDrawnAsARuleAcrossTheWholeWidthAndTheMemoIsKeptAsWritten(t *testing.T) {
@@ -661,28 +673,39 @@ func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
 	}
 }
 
+func TestAURLStartsAtASchemeThatBeginsAWordAndIsFollowedByAHost(t *testing.T) {
+	assertLinkedRuns(t, map[string][]string{
+		"見るhttps://a.com":       {"https://a.com"},
+		"HTTPS://A.COM/X":       {"HTTPS://A.COM/X"},
+		"_https://example.com_": {"https://example.com"},
+		"xhttps://a.com":        nil,
+		"httpſ://a.com":         nil,
+		"see https://...":       nil,
+		"see https://#":         nil,
+	})
+}
+
 func TestAURLEndsBeforeTheTextAndPunctuationAroundIt(t *testing.T) {
-	for _, tc := range []struct {
-		line string
-		want []string
-	}{
-		{"https://example.com/a. 次へ", []string{"https://example.com/a"}},
-		{"https://example.com/aを見る", []string{"https://example.com/a"}},
-		{"[PR](https://example.com/pull/1)", []string{"https://example.com/pull/1"}},
-		{"[https://a.com](https://a.com)", []string{"https://a.com", "https://a.com"}},
-		{"[![CI](https://x.com/b.svg)](https://x.com/ci)", []string{"https://x.com/b.svg", "https://x.com/ci"}},
-		{"[see https://a.com]", []string{"https://a.com"}},
-		{"(see https://example.com/a_(b))", []string{"https://example.com/a_(b)"}},
-		{"**https://example.com/a**", []string{"https://example.com/a"}},
-		{"'https://example.com/a?q=1'", []string{"https://example.com/a?q=1"}},
-		{"see https://...", nil},
-		{"see https://#", nil},
-		{"xhttps://a.com", nil},
-		{"見るhttps://a.com", []string{"https://a.com"}},
-		{"HTTPS://A.COM/X", []string{"HTTPS://A.COM/X"}},
-	} {
-		if got := linkedRuns(t, tc.line); !slices.Equal(got, tc.want) {
-			t.Errorf("%q links %q, want %q", tc.line, got, tc.want)
+	assertLinkedRuns(t, map[string][]string{
+		"https://example.com/a. 次へ":                      {"https://example.com/a"},
+		"https://example.com/aを見る":                       {"https://example.com/a"},
+		"https://example.com/a\u212a":                    {"https://example.com/a"},
+		"[PR](https://example.com/pull/1)":               {"https://example.com/pull/1"},
+		"[PR](https://example.com/pull/1).Next":          {"https://example.com/pull/1"},
+		"[https://a.com](https://a.com)":                 {"https://a.com", "https://a.com"},
+		"[![CI](https://x.com/b.svg)](https://x.com/ci)": {"https://x.com/b.svg", "https://x.com/ci"},
+		"[see https://a.com]":                            {"https://a.com"},
+		"(see https://example.com/a_(b))":                {"https://example.com/a_(b)"},
+		"**https://example.com/a**":                      {"https://example.com/a"},
+		"'https://example.com/a?q=1'":                    {"https://example.com/a?q=1"},
+	})
+}
+
+func assertLinkedRuns(t *testing.T, cases map[string][]string) {
+	t.Helper()
+	for line, want := range cases {
+		if got := linkedRuns(t, line); !slices.Equal(got, want) {
+			t.Errorf("%q links %q, want %q", line, got, want)
 		}
 	}
 }
@@ -734,15 +757,26 @@ func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.
 	assertLinks(t, tty.printedWithLinks(), map[string]string{"Z": "https://example.com/reportZ", "b": ""})
 }
 
-func TestTextTypedAfterTheScreenIsResizedOnAURLIsNotLinkedOnTheTerminal(t *testing.T) {
-	// The URL fills the last row, so redrawing the whole screen ends inside the link.
-	url := "https://example.com/" + strings.Repeat("a", 20)
-	s, tty := openTerminal(t, strings.Repeat("\n", 9)+url)
+// The URL fills the last row, so redrawing the whole screen ends inside the link.
+var urlFillingTheLastRow = "https://example.com/" + strings.Repeat("a", 20)
+
+func TestTextTypedAfterTheScreenIsResizedOnAURLFillingTheLastRowIsNotLinkedOnTheTerminal(t *testing.T) {
+	s, tty := openTerminal(t, strings.Repeat("\n", 9)+urlFillingTheLastRow)
 	s.draw()
 	s.handle(tcell.NewEventResize(40, 10))
 	typeInto(s, "b")
 	s.draw()
-	assertLinks(t, tty.printedWithLinks(), map[string]string{"/": url, "b": ""})
+	assertLinks(t, tty.printedWithLinks(), map[string]string{"/": urlFillingTheLastRow, "b": ""})
+}
+
+func TestTextTypedAfterTcellRedrawsByItselfOnAURLFillingTheLastRowIsNotLinkedOnTheTerminal(t *testing.T) {
+	s, tty := openTerminal(t, strings.Repeat("\n", 9)+urlFillingTheLastRow)
+	s.draw()
+	// What tcell does on its own when the terminal says its size changed, with no event to the memo.
+	s.screen.Sync()
+	typeInto(s, "b")
+	s.draw()
+	assertLinks(t, tty.printedWithLinks(), map[string]string{"/": urlFillingTheLastRow, "b": ""})
 }
 
 func TestAMemoWithoutAURLWritesNoLinkToTheTerminal(t *testing.T) {
@@ -757,19 +791,10 @@ func TestAMemoWithoutAURLWritesNoLinkToTheTerminal(t *testing.T) {
 	}
 }
 
-// openTerminal opens the memo on a terminal that keeps what is written to it.
 func openTerminal(t *testing.T, text string) (*Screen, *recordingTty) {
 	t.Helper()
 	store, k := savedMemo(t, text)
-	tty := &recordingTty{done: make(chan struct{})}
-	ti, err := terminfo.LookupTerminfo("xterm-256color")
-	if err != nil {
-		t.Fatal(err)
-	}
-	term, err := tcell.NewTerminfoScreenFromTtyTerminfo(tty, ti)
-	if err != nil {
-		t.Fatal(err)
-	}
+	term, tty := newTerminal(t)
 	s := &Screen{Placement: Popup, Key: k, Store: store}
 	if err := s.load(); err != nil {
 		t.Fatal(err)
@@ -802,14 +827,14 @@ func assertLinks(t *testing.T, chars []printed, want map[string]string) {
 	}
 }
 
-// recordingTty is a terminal that keeps what the screen writes to it, and gives the screen what is put on in
-// as its input.
+// recordingTty gives the screen what is put on in as its input.
 type recordingTty struct {
-	mu   sync.Mutex
-	out  bytes.Buffer
-	in   chan []byte
-	done chan struct{}
-	once sync.Once
+	mu     sync.Mutex
+	out    bytes.Buffer
+	in     chan []byte
+	unread []byte
+	done   chan struct{}
+	once   sync.Once
 }
 
 func (r *recordingTty) Start() error { return nil }
@@ -822,13 +847,19 @@ func (r *recordingTty) NotifyResize(func()) {}
 func (r *recordingTty) WindowSize() (tcell.WindowSize, error) {
 	return tcell.WindowSize{Width: 40, Height: 10}, nil
 }
+
+// tcell reads a little at a time, so what does not fit is kept for the next read.
 func (r *recordingTty) Read(b []byte) (int, error) {
-	select {
-	case input := <-r.in:
-		return copy(b, input), nil
-	case <-r.done:
-		return 0, io.EOF
+	if len(r.unread) == 0 {
+		select {
+		case r.unread = <-r.in:
+		case <-r.done:
+			return 0, io.EOF
+		}
 	}
+	n := copy(b, r.unread)
+	r.unread = r.unread[n:]
+	return n, nil
 }
 func (r *recordingTty) Write(b []byte) (int, error) {
 	r.mu.Lock()
@@ -839,7 +870,6 @@ func (r *recordingTty) Close() error { return r.Drain() }
 
 type printed struct{ text, url string }
 
-// printedWithLinks reads what was written as a terminal would.
 func (r *recordingTty) printedWithLinks() []printed {
 	r.mu.Lock()
 	out := r.out.String()
