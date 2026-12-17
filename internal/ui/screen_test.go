@@ -491,7 +491,6 @@ func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
 	}
 }
 
-// pasteFromTerminal hands the screen the events tcell makes of text pasted on a terminal.
 func pasteFromTerminal(t *testing.T, s *Screen, text string) {
 	t.Helper()
 	term, tty := newTerminal(t, "xterm-256color")
@@ -761,7 +760,6 @@ func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.
 	assertLinks(t, tty.printedWithLinks(), map[string]string{"Z": "https://example.com/reportZ", "b": ""})
 }
 
-// Redrawing the whole screen ends inside its link.
 var urlFillingTheLastRow = "https://example.com/" + strings.Repeat("a", 20)
 
 func TestTextTypedAfterTheScreenIsResizedOnAURLFillingTheLastRowIsNotLinkedOnTheTerminal(t *testing.T) {
@@ -861,9 +859,8 @@ type recordingTty struct {
 	resized func()
 }
 
-// sayResized tells the screen the terminal's size changed, and waits until tcell has drawn it again. After the
-// frame's cells, the link closed for them and then the end of synchronized output come in writes of their own,
-// so only the end of synchronized output says the frame is done: more output may be the rest of the one before.
+// After a frame's cells, the link closed for them and then the end of synchronized output come in writes of their
+// own, so only the end of synchronized output says the frame is done: more output may be the rest of the one before.
 func (r *recordingTty) sayResized(t *testing.T) {
 	t.Helper()
 	r.mu.Lock()
