@@ -104,7 +104,7 @@ func (s *Screen) Run() error {
 	if err != nil {
 		return err
 	}
-	screen, err := tcell.NewTerminfoScreenFromTty(linkClosingTty{tty})
+	screen, err := newLinkClosingScreen(tty, nil)
 	if err != nil {
 		return err
 	}

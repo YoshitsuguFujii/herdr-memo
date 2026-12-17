@@ -524,7 +524,7 @@ func newTerminal(t *testing.T) (tcell.Screen, *recordingTty) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	term, err := tcell.NewTerminfoScreenFromTtyTerminfo(linkClosingTty{tty}, ti)
+	term, err := newLinkClosingScreen(tty, ti)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -674,7 +674,7 @@ func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
 	}
 }
 
-func TestAURLStartsAtASchemeThatBeginsAWordAndIsFollowedByAHost(t *testing.T) {
+func TestAURLStartsAtASchemeNotRightAfterALetterOrDigitAndFollowedByOne(t *testing.T) {
 	assertLinkedRuns(t, map[string][]string{
 		"見るhttps://a.com":              {"https://a.com"},
 		"HTTPS://A.COM/X":              {"HTTPS://A.COM/X"},
@@ -843,17 +843,19 @@ type recordingTty struct {
 	resized func()
 }
 
-// sayResized tells the screen the terminal's size changed, and waits until tcell has drawn it again.
+// sayResized tells the screen the terminal's size changed, and waits until tcell has drawn it again. tcell
+// writes a frame in more than one write, so only the end of synchronized output, which comes last, says the
+// frame is done: more output may be the rest of the frame before.
 func (r *recordingTty) sayResized(t *testing.T) {
 	t.Helper()
 	r.mu.Lock()
-	before, resized := r.out.Len(), r.resized
+	before, resized := r.framesEnded(), r.resized
 	r.mu.Unlock()
 	resized()
 	deadline := time.Now().Add(time.Second)
 	for {
 		r.mu.Lock()
-		drawn := r.out.Len() > before
+		drawn := r.framesEnded() > before
 		r.mu.Unlock()
 		if drawn {
 			return
@@ -863,6 +865,10 @@ func (r *recordingTty) sayResized(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
+}
+
+func (r *recordingTty) framesEnded() int {
+	return bytes.Count(r.out.Bytes(), []byte("\x1b[?2026l"))
 }
 
 func (r *recordingTty) Start() error { return nil }

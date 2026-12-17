@@ -4,6 +4,7 @@ import (
 	"bytes"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v2/terminfo"
 )
 
 var closeLink = []byte("\x1b]8;;\x1b\\")
@@ -14,6 +15,11 @@ var closeLink = []byte("\x1b]8;;\x1b\\")
 // Once tcell closes the link at the end of its frame, this goes.
 type linkClosingTty struct {
 	tcell.Tty
+}
+
+// newLinkClosingScreen makes a screen that writes to tty through linkClosingTty. A nil ti takes the one TERM names.
+func newLinkClosingScreen(tty tcell.Tty, ti *terminfo.Terminfo) (tcell.Screen, error) {
+	return tcell.NewTerminfoScreenFromTtyTerminfo(linkClosingTty{tty}, ti)
 }
 
 func (t linkClosingTty) Write(b []byte) (int, error) {
