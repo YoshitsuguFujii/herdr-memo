@@ -471,27 +471,49 @@ func TestAPasteWhoseEndNeverArrivedIsSavedWhenTheScreenEnds(t *testing.T) {
 }
 
 func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
-	cases := map[string][]tcell.Key{
-		"CR LF": {tcell.KeyEnter, tcell.KeyLF},
-		"CR":    {tcell.KeyEnter},
-		"LF":    {tcell.KeyLF},
+	cases := map[string]string{
+		"CR LF": "\r\n",
+		"CR":    "\r",
+		"LF":    "\n",
 	}
 	for name, lineBreak := range cases {
 		t.Run(name, func(t *testing.T) {
 			store, k := savedMemo(t, "")
 			s, _ := openScreen(t, store, k, 40, 10)
-			s.handle(tcell.NewEventPaste(true))
-			typeInto(s, "a")
-			press(s, lineBreak...)
-			typeInto(s, "b")
-			press(s, lineBreak...)
-			press(s, lineBreak...)
-			s.handle(tcell.NewEventPaste(false))
+			pasteFromTerminal(t, s, "a"+lineBreak+"b"+lineBreak+lineBreak)
 			settle(s)
 			if got := onDisk(t, store, k); got != "a\nb\n\n" {
 				t.Fatalf("memo = %q", got)
 			}
 		})
+	}
+}
+
+// pasteFromTerminal sends text as a terminal sends a bracketed paste, and hands the screen the events tcell
+// makes of it.
+func pasteFromTerminal(t *testing.T, s *Screen, text string) {
+	t.Helper()
+	tty := &recordingTty{in: make(chan []byte, 1), done: make(chan struct{})}
+	ti, err := terminfo.LookupTerminfo("xterm-256color")
+	if err != nil {
+		t.Fatal(err)
+	}
+	term, err := tcell.NewTerminfoScreenFromTtyTerminfo(tty, ti)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := term.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer term.Fini()
+	term.EnablePaste()
+	tty.in <- []byte("\x1b[200~" + text + "\x1b[201~")
+	for {
+		ev := term.PollEvent()
+		s.handle(ev)
+		if paste, ok := ev.(*tcell.EventPaste); ok && paste.End() {
+			return
+		}
 	}
 }
 
@@ -695,10 +717,12 @@ func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.
 	}
 }
 
-// recordingTty is a terminal of 40 by 10 cells that keeps what the screen writes to it and sends no input.
+// recordingTty is a terminal of 40 by 10 cells that keeps what the screen writes to it, and gives the screen
+// what is put on in as its input.
 type recordingTty struct {
 	mu   sync.Mutex
 	out  bytes.Buffer
+	in   chan []byte
 	done chan struct{}
 	once sync.Once
 }
@@ -713,9 +737,13 @@ func (r *recordingTty) NotifyResize(func()) {}
 func (r *recordingTty) WindowSize() (tcell.WindowSize, error) {
 	return tcell.WindowSize{Width: 40, Height: 10}, nil
 }
-func (r *recordingTty) Read([]byte) (int, error) {
-	<-r.done
-	return 0, io.EOF
+func (r *recordingTty) Read(b []byte) (int, error) {
+	select {
+	case input := <-r.in:
+		return copy(b, input), nil
+	case <-r.done:
+		return 0, io.EOF
+	}
 }
 func (r *recordingTty) Write(b []byte) (int, error) {
 	r.mu.Lock()

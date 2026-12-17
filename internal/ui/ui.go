@@ -431,7 +431,8 @@ func (s *Screen) collect(ev *tcell.EventKey) {
 		s.pasted.WriteRune(ev.Rune())
 	case tcell.KeyEnter:
 		s.pasted.WriteByte('\r')
-	case tcell.KeyLF:
+	// tcell gives a line feed as Ctrl-J, not as KeyLF.
+	case tcell.KeyCtrlJ:
 		s.pasted.WriteByte('\n')
 	case tcell.KeyTab:
 		s.pasted.WriteByte('\t')
