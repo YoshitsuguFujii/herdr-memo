@@ -112,8 +112,9 @@ func (s *Screen) draw() {
 }
 
 // closeLink ends a link the last frame may have left open. tcell does not close it before the next frame's
-// unlinked cells, so the terminal would link those too. After a frame with no URL nothing is written, so a
-// memo without one sends the terminal no link at all.
+// unlinked cells, so the terminal would link those too. It cannot cover the frames tcell draws by itself
+// when the terminal says its size changed: one of those can still leave a link open. Once tcell closes the
+// link at the end of its frame, this goes.
 func (s *Screen) closeLink() {
 	if !s.linksDrawn {
 		return
@@ -279,8 +280,9 @@ func lineStyle(line []editor.Cluster) tcell.Style {
 }
 
 // Only the characters a URL may hold, so text written right after it, such as Japanese, is left out. Not
-// brackets either: a URL holds them only around an IPv6 address, and Markdown puts them around links.
-var urlPattern = regexp.MustCompile(`https?://[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]+`)
+// brackets either: a URL holds them only around an IPv6 address, and Markdown puts them around links. The
+// scheme starts a word and a host follows it, so neither a word ending in http nor a bare https:// links.
+var urlPattern = regexp.MustCompile(`(?i)\bhttps?://[A-Za-z0-9][A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]*`)
 
 // links gives, for each cluster of the line, the URL it is part of, or "" outside one. The terminal finds
 // URLs row by row, so a URL wrapped onto the next row would open cut at the wrap unless each cell carries it.
@@ -296,9 +298,6 @@ func links(line []editor.Cluster) []string {
 	i := 0
 	for _, m := range urlPattern.FindAllStringIndex(text, -1) {
 		url := trimURLEnd(text[m[0]:m[1]])
-		if strings.HasSuffix(url, "://") {
-			continue
-		}
 		if linked == nil {
 			linked = make([]string, len(line))
 		}

@@ -676,6 +676,10 @@ func TestAURLEndsBeforeTheTextAndPunctuationAroundIt(t *testing.T) {
 		{"**https://example.com/a**", []string{"https://example.com/a"}},
 		{"'https://example.com/a?q=1'", []string{"https://example.com/a?q=1"}},
 		{"see https://...", nil},
+		{"see https://#", nil},
+		{"xhttps://a.com", nil},
+		{"見るhttps://a.com", []string{"https://a.com"}},
+		{"HTTPS://A.COM/X", []string{"HTTPS://A.COM/X"}},
 	} {
 		if got := linkedRuns(t, tc.line); !slices.Equal(got, tc.want) {
 			t.Errorf("%q links %q, want %q", tc.line, got, tc.want)
@@ -753,7 +757,7 @@ func TestAMemoWithoutAURLWritesNoLinkToTheTerminal(t *testing.T) {
 	}
 }
 
-// openTerminal opens the memo on a terminal of 40 by 10 cells that keeps what is written to it.
+// openTerminal opens the memo on a terminal that keeps what is written to it.
 func openTerminal(t *testing.T, text string) (*Screen, *recordingTty) {
 	t.Helper()
 	store, k := savedMemo(t, text)
@@ -798,8 +802,8 @@ func assertLinks(t *testing.T, chars []printed, want map[string]string) {
 	}
 }
 
-// recordingTty is a terminal of 40 by 10 cells that keeps what the screen writes to it, and gives the screen
-// what is put on in as its input.
+// recordingTty is a terminal that keeps what the screen writes to it, and gives the screen what is put on in
+// as its input.
 type recordingTty struct {
 	mu   sync.Mutex
 	out  bytes.Buffer
