@@ -494,7 +494,7 @@ func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
 // pasteFromTerminal hands the screen the events tcell makes of text pasted on a terminal.
 func pasteFromTerminal(t *testing.T, s *Screen, text string) {
 	t.Helper()
-	term, tty := newTerminal(t)
+	term, tty := newTerminal(t, "xterm-256color")
 	if err := term.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -517,10 +517,10 @@ func pasteFromTerminal(t *testing.T, s *Screen, text string) {
 	}
 }
 
-func newTerminal(t *testing.T) (tcell.Screen, *recordingTty) {
+func newTerminal(t *testing.T, name string) (tcell.Screen, *recordingTty) {
 	t.Helper()
 	tty := &recordingTty{in: make(chan []byte, 1), done: make(chan struct{})}
-	ti, err := terminfo.LookupTerminfo("xterm-256color")
+	ti, err := terminfo.LookupTerminfo(name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -797,10 +797,27 @@ func TestAMemoWithoutAURLWritesNoLinkToTheTerminal(t *testing.T) {
 	}
 }
 
+func TestAURLWritesNoLinkToATerminalTcellWritesNoLinksTo(t *testing.T) {
+	s, tty := openTerminalOf(t, "linux", "see https://example.com/report")
+	s.draw()
+	typeInto(s, "b")
+	s.draw()
+	tty.mu.Lock()
+	defer tty.mu.Unlock()
+	if strings.Contains(tty.out.String(), "\x1b]8;") {
+		t.Errorf("output has a link: %q", tty.out.String())
+	}
+}
+
 func openTerminal(t *testing.T, text string) (*Screen, *recordingTty) {
 	t.Helper()
+	return openTerminalOf(t, "xterm-256color", text)
+}
+
+func openTerminalOf(t *testing.T, name, text string) (*Screen, *recordingTty) {
+	t.Helper()
 	store, k := savedMemo(t, text)
-	term, tty := newTerminal(t)
+	term, tty := newTerminal(t, name)
 	s := &Screen{Placement: Popup, Key: k, Store: store}
 	if err := s.load(); err != nil {
 		t.Fatal(err)
@@ -844,9 +861,9 @@ type recordingTty struct {
 	resized func()
 }
 
-// sayResized tells the screen the terminal's size changed, and waits until tcell has drawn it again. tcell
-// writes a frame in more than one write, so only the end of synchronized output, which comes last, says the
-// frame is done: more output may be the rest of the frame before.
+// sayResized tells the screen the terminal's size changed, and waits until tcell has drawn it again. After the
+// frame's cells, the link closed for them and then the end of synchronized output come in writes of their own,
+// so only the end of synchronized output says the frame is done: more output may be the rest of the one before.
 func (r *recordingTty) sayResized(t *testing.T) {
 	t.Helper()
 	r.mu.Lock()
