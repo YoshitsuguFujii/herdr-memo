@@ -660,7 +660,7 @@ func TestAURLEndsBeforeTheTextAndPunctuationAroundIt(t *testing.T) {
 	}
 }
 
-func TestTextTypedAfterAURLIsNotLinkedOnTheTerminal(t *testing.T) {
+func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.T) {
 	url := "https://example.com/report"
 	store, k := savedMemo(t, "x\n"+url)
 	tty := &recordingTty{done: make(chan struct{})}
@@ -688,7 +688,7 @@ func TestTextTypedAfterAURLIsNotLinkedOnTheTerminal(t *testing.T) {
 	press(s, tcell.KeyUp, tcell.KeyHome)
 	typeInto(s, "b")
 	s.draw()
-	for _, c := range tty.linkedText() {
+	for _, c := range tty.printedWithLinks() {
 		if c.text == "b" && c.url != "" {
 			t.Fatalf("the typed b is linked to %q", c.url)
 		}
@@ -726,9 +726,8 @@ func (r *recordingTty) Close() error { return r.Drain() }
 
 type printed struct{ text, url string }
 
-// linkedText reads what was written as a terminal would, and gives each printed character with the link
-// it was printed under.
-func (r *recordingTty) linkedText() []printed {
+// printedWithLinks reads what was written as a terminal would.
+func (r *recordingTty) printedWithLinks() []printed {
 	r.mu.Lock()
 	out := r.out.String()
 	r.mu.Unlock()
