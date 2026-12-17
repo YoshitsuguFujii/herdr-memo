@@ -44,7 +44,8 @@ func (s *Screen) draw() {
 	s.top = scrollTop(s.top, cursorRow, h)
 	sel, selecting := s.selection()
 	// The rows of one line follow each other, so its matches and URLs are looked for once.
-	matched, linked, matchedLine := []bool(nil), []string(nil), -1
+	matched, linked, lookedUpLine := []bool(nil), []string(nil), -1
+	drewLink := false
 	text := s.buf.String()
 	pinEnd := memo.PinEnd(strings.Split(text, "\n"))
 	// Once the memo is edited, the lines may have moved.
@@ -53,8 +54,8 @@ func (s *Screen) draw() {
 		r := rows[s.top+y]
 		line := s.buf.Line(r.Line)
 		style := lineStyle(line)
-		if r.Line != matchedLine {
-			matched, linked, matchedLine = s.matched(r.Line), links(line), r.Line
+		if r.Line != lookedUpLine {
+			matched, linked, lookedUpLine = s.matched(r.Line), links(line), r.Line
 		}
 		// The end line of the pinned area is drawn as a rule, so the area stands apart from the memo.
 		if r.Line == pinEnd {
@@ -77,6 +78,7 @@ func (s *Screen) draw() {
 			cell := cellStyle(style, selecting && sel.Has(r.Line, col), col < len(matched) && matched[col])
 			if col < len(linked) && linked[col] != "" {
 				cell = cell.Url(linked[col])
+				drewLink = true
 			}
 			s.screen.Put(x, y, text, cell)
 			x += c.Width
@@ -105,8 +107,17 @@ func (s *Screen) draw() {
 		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
 	s.screen.Show()
-	// tcell does not close a link left open at the end of a frame before the next frame's unlinked cells,
-	// so the terminal would link those too.
+	s.linksDrawn = drewLink
+	s.closeLink()
+}
+
+// closeLink ends a link the last frame may have left open. tcell does not close it before the next frame's
+// unlinked cells, so the terminal would link those too. After a frame with no URL nothing is written, so a
+// memo without one sends the terminal no link at all.
+func (s *Screen) closeLink() {
+	if !s.linksDrawn {
+		return
+	}
 	if tty, ok := s.screen.Tty(); ok {
 		_, _ = tty.Write([]byte("\x1b]8;;\x1b\\"))
 	}
@@ -267,8 +278,9 @@ func lineStyle(line []editor.Cluster) tcell.Style {
 	return plain
 }
 
-// Only the characters a URL may hold, so text written right after it, such as Japanese, is left out.
-var urlPattern = regexp.MustCompile(`https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+`)
+// Only the characters a URL may hold, so text written right after it, such as Japanese, is left out. Not
+// brackets either: a URL holds them only around an IPv6 address, and Markdown puts them around links.
+var urlPattern = regexp.MustCompile(`https?://[A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]+`)
 
 // links gives, for each cluster of the line, the URL it is part of, or "" outside one. The terminal finds
 // URLs row by row, so a URL wrapped onto the next row would open cut at the wrap unless each cell carries it.
@@ -284,6 +296,9 @@ func links(line []editor.Cluster) []string {
 	i := 0
 	for _, m := range urlPattern.FindAllStringIndex(text, -1) {
 		url := trimURLEnd(text[m[0]:m[1]])
+		if strings.HasSuffix(url, "://") {
+			continue
+		}
 		if linked == nil {
 			linked = make([]string, len(line))
 		}

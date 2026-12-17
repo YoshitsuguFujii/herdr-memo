@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -661,30 +662,101 @@ func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
 }
 
 func TestAURLEndsBeforeTheTextAndPunctuationAroundIt(t *testing.T) {
-	for _, tc := range []struct{ line, want string }{
-		{"https://example.com/a. 次へ", "https://example.com/a"},
-		{"https://example.com/aを見る", "https://example.com/a"},
-		{"[PR](https://example.com/pull/1)", "https://example.com/pull/1"},
-		{"(see https://example.com/a_(b))", "https://example.com/a_(b)"},
-		{"**https://example.com/a**", "https://example.com/a"},
-		{"'https://example.com/a?q=1'", "https://example.com/a?q=1"},
+	for _, tc := range []struct {
+		line string
+		want []string
+	}{
+		{"https://example.com/a. 次へ", []string{"https://example.com/a"}},
+		{"https://example.com/aを見る", []string{"https://example.com/a"}},
+		{"[PR](https://example.com/pull/1)", []string{"https://example.com/pull/1"}},
+		{"[https://a.com](https://a.com)", []string{"https://a.com", "https://a.com"}},
+		{"[![CI](https://x.com/b.svg)](https://x.com/ci)", []string{"https://x.com/b.svg", "https://x.com/ci"}},
+		{"[see https://a.com]", []string{"https://a.com"}},
+		{"(see https://example.com/a_(b))", []string{"https://example.com/a_(b)"}},
+		{"**https://example.com/a**", []string{"https://example.com/a"}},
+		{"'https://example.com/a?q=1'", []string{"https://example.com/a?q=1"}},
+		{"see https://...", nil},
 	} {
-		got := ""
-		for _, url := range links(editor.NewBuffer(tc.line).Line(0)) {
-			if url != "" {
-				got = url
-				break
-			}
-		}
-		if got != tc.want {
-			t.Errorf("%q links to %q, want %q", tc.line, got, tc.want)
+		if got := linkedRuns(t, tc.line); !slices.Equal(got, tc.want) {
+			t.Errorf("%q links %q, want %q", tc.line, got, tc.want)
 		}
 	}
 }
 
+// linkedRuns gives the URL of each run of linked characters in the line, after checking the run is the URL.
+func linkedRuns(t *testing.T, line string) []string {
+	t.Helper()
+	clusters := editor.NewBuffer(line).Line(0)
+	linked := links(clusters)
+	var urls []string
+	run, prev := "", ""
+	endRun := func() {
+		if run == "" {
+			return
+		}
+		if run != prev {
+			t.Errorf("%q links %q to %q", line, run, prev)
+		}
+		urls = append(urls, prev)
+		run = ""
+	}
+	for i, c := range clusters {
+		url := ""
+		if i < len(linked) {
+			url = linked[i]
+		}
+		if url != prev {
+			endRun()
+		}
+		if url != "" {
+			run += c.Text
+		}
+		prev = url
+	}
+	endRun()
+	return urls
+}
+
 func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.T) {
-	url := "https://example.com/report"
-	store, k := savedMemo(t, "x\n"+url)
+	s, tty := openTerminal(t, "x\nhttps://example.com/report")
+	s.draw()
+	// Typing at the end of the URL redraws only its cells, so the frame ends inside the link.
+	press(s, tcell.KeyDown, tcell.KeyEnd)
+	typeInto(s, "Z")
+	s.draw()
+	press(s, tcell.KeyUp, tcell.KeyHome)
+	typeInto(s, "b")
+	s.draw()
+	assertLinks(t, tty.printedWithLinks(), map[string]string{"Z": "https://example.com/reportZ", "b": ""})
+}
+
+func TestTextTypedAfterTheScreenIsResizedOnAURLIsNotLinkedOnTheTerminal(t *testing.T) {
+	// The URL fills the last row, so redrawing the whole screen ends inside the link.
+	url := "https://example.com/" + strings.Repeat("a", 20)
+	s, tty := openTerminal(t, strings.Repeat("\n", 9)+url)
+	s.draw()
+	s.handle(tcell.NewEventResize(40, 10))
+	typeInto(s, "b")
+	s.draw()
+	assertLinks(t, tty.printedWithLinks(), map[string]string{"/": url, "b": ""})
+}
+
+func TestAMemoWithoutAURLWritesNoLinkToTheTerminal(t *testing.T) {
+	s, tty := openTerminal(t, "no link here")
+	s.draw()
+	typeInto(s, "b")
+	s.draw()
+	tty.mu.Lock()
+	defer tty.mu.Unlock()
+	if strings.Contains(tty.out.String(), "\x1b]8;") {
+		t.Errorf("output has a link: %q", tty.out.String())
+	}
+}
+
+// openTerminal opens the memo on a terminal of 40 by 10 cells that keeps what is written to it.
+func openTerminal(t *testing.T, text string) (*Screen, *recordingTty) {
+	t.Helper()
+	store, k := savedMemo(t, text)
 	tty := &recordingTty{done: make(chan struct{})}
 	ti, err := terminfo.LookupTerminfo("xterm-256color")
 	if err != nil {
@@ -702,17 +774,26 @@ func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.
 		t.Fatal(err)
 	}
 	t.Cleanup(term.Fini)
-	s.draw()
-	// Typing at the end of the URL redraws only its cells, so the frame ends inside the link.
-	press(s, tcell.KeyDown, tcell.KeyEnd)
-	typeInto(s, "s")
-	s.draw()
-	press(s, tcell.KeyUp, tcell.KeyHome)
-	typeInto(s, "b")
-	s.draw()
-	for _, c := range tty.printedWithLinks() {
-		if c.text == "b" && c.url != "" {
-			t.Fatalf("the typed b is linked to %q", c.url)
+	return s, tty
+}
+
+// assertLinks checks that each character in want was printed, and every time under the link given for it.
+func assertLinks(t *testing.T, chars []printed, want map[string]string) {
+	t.Helper()
+	seen := map[string]bool{}
+	for _, c := range chars {
+		url, ok := want[c.text]
+		if !ok {
+			continue
+		}
+		seen[c.text] = true
+		if c.url != url {
+			t.Errorf("%q is printed under the link %q, want %q", c.text, c.url, url)
+		}
+	}
+	for text := range want {
+		if !seen[text] {
+			t.Errorf("%q is never printed", text)
 		}
 	}
 }
@@ -778,6 +859,8 @@ func (r *recordingTty) printedWithLinks() []printed {
 				return chars
 			}
 			out = out[2+end+1:]
+		case strings.HasPrefix(out, "\x1b("), strings.HasPrefix(out, "\x1b)"):
+			out = out[min(3, len(out)):]
 		case out[0] == '\x1b':
 			out = out[min(2, len(out)):]
 		default:
