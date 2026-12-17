@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"regexp"
 	"strings"
 	"time"
 
@@ -42,8 +43,8 @@ func (s *Screen) draw() {
 	cursorRow, cursorX := s.buf.Screen(w)
 	s.top = scrollTop(s.top, cursorRow, h)
 	sel, selecting := s.selection()
-	// The rows of one line follow each other, so its matches are looked for once.
-	matched, matchedLine := []bool(nil), -1
+	// The rows of one line follow each other, so its matches and URLs are looked for once.
+	matched, linked, matchedLine := []bool(nil), []string(nil), -1
 	text := s.buf.String()
 	pinEnd := memo.PinEnd(strings.Split(text, "\n"))
 	// Once the memo is edited, the lines may have moved.
@@ -53,7 +54,7 @@ func (s *Screen) draw() {
 		line := s.buf.Line(r.Line)
 		style := lineStyle(line)
 		if r.Line != matchedLine {
-			matched, matchedLine = s.matched(r.Line), r.Line
+			matched, linked, matchedLine = s.matched(r.Line), links(line), r.Line
 		}
 		// The end line of the pinned area is drawn as a rule, so the area stands apart from the memo.
 		if r.Line == pinEnd {
@@ -73,7 +74,11 @@ func (s *Screen) draw() {
 				text = " "
 			}
 			col := r.Start + i
-			s.screen.Put(x, y, text, cellStyle(style, selecting && sel.Has(r.Line, col), col < len(matched) && matched[col]))
+			cell := cellStyle(style, selecting && sel.Has(r.Line, col), col < len(matched) && matched[col])
+			if col < len(linked) && linked[col] != "" {
+				cell = cell.Url(linked[col])
+			}
+			s.screen.Put(x, y, text, cell)
 			x += c.Width
 		}
 		for ; changed && x < w; x++ {
@@ -255,4 +260,32 @@ func lineStyle(line []editor.Cluster) tcell.Style {
 		return done
 	}
 	return plain
+}
+
+// Only the characters a URL may hold, so text written right after it, such as Japanese, is left out.
+var urlPattern = regexp.MustCompile(`https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+`)
+
+// links gives, for each cluster of the line, the URL it is part of, or "" outside one. The terminal finds
+// URLs row by row, so a URL wrapped onto the next row would open cut at the wrap unless each cell carries it.
+func links(line []editor.Cluster) []string {
+	var sb strings.Builder
+	starts := make([]int, len(line))
+	for i, c := range line {
+		starts[i] = sb.Len()
+		sb.WriteString(c.Text)
+	}
+	text := sb.String()
+	var linked []string
+	for _, m := range urlPattern.FindAllStringIndex(text, -1) {
+		url := strings.TrimRight(text[m[0]:m[1]], ".,;:!?")
+		if linked == nil {
+			linked = make([]string, len(line))
+		}
+		for i, start := range starts {
+			if start >= m[0] && start < m[0]+len(url) {
+				linked[i] = url
+			}
+		}
+	}
+	return linked
 }

@@ -613,3 +613,21 @@ func TestALineChangedFromOutsideIsNoLongerDrawnApartOnceTheMemoIsEdited(t *testi
 		t.Fatal("still drawn apart after an edit")
 	}
 }
+
+func TestAURLWrappedOverRowsLinksEveryRowToTheWholeURL(t *testing.T) {
+	url := "https://github.com/shiki-lab/skg04/pull/10308"
+	store, k := savedMemo(t, "## PR\nsee "+url+". 次へ")
+	s, sim := openScreen(t, store, k, 20, 10)
+	s.draw()
+	cells, w, _ := sim.GetContents()
+	linked := tcell.StyleDefault.Url(url)
+	var got strings.Builder
+	for _, c := range cells[1*w : 5*w] {
+		if c.Style == linked {
+			got.WriteString(string(c.Runes))
+		}
+	}
+	if got.String() != url {
+		t.Errorf("linked text = %q, want %q", got.String(), url)
+	}
+}
