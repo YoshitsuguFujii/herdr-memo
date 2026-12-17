@@ -473,9 +473,10 @@ func TestAPasteWhoseEndNeverArrivedIsSavedWhenTheScreenEnds(t *testing.T) {
 
 func TestEachLineBreakOfAPasteBecomesOneLineBreakWhateverItsKind(t *testing.T) {
 	cases := map[string]string{
-		"CR LF": "\r\n",
-		"CR":    "\r",
-		"LF":    "\n",
+		"CR LF":            "\r\n",
+		"CR":               "\r",
+		"LF":               "\n",
+		"LF as a key code": "\x1b[10u",
 	}
 	for name, lineBreak := range cases {
 		t.Run(name, func(t *testing.T) {
