@@ -210,13 +210,6 @@ Dir: ~/source/app
 - When a checklist file of the task is edited, the hook replaces the `## Tasks` section with its checkbox
   lines.
 
-Earlier versions had the `task` and `task-hook` commands in place of `pin`. A Claude Code hook that still runs
-`herdr-memo task-hook` fails on every prompt, so remove it from your Claude Code settings. An old area keeps
-its `<!-- end of task -->` line as plain text; replace that line with `<!-- end of pin -->` to keep it as the
-area. Close the memo panes that were open before the update and open them again: when the area is written
-from outside while you type, an old memo pane puts what you typed into the area, and the next `pin` replaces
-it.
-
 ## Settings
 
 herdr-memo's settings go in `config.toml` in the folder `herdr plugin config-dir herdr-memo` prints.
