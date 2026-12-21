@@ -754,7 +754,7 @@ func linkedTexts(line string) (texts, urls []string) {
 	return texts, urls
 }
 
-func TestAPathToAFileOrADirectoryThatExistsLinksToItsFileURL(t *testing.T) {
+func TestAPathLinksToItsFileURLOnlyWhenItNamesAFileOrADirectoryThatExists(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	file := filepath.Join(home, "notes.md")
@@ -762,7 +762,7 @@ func TestAPathToAFileOrADirectoryThatExistsLinksToItsFileURL(t *testing.T) {
 	cases := map[string][2][]string{
 		"see " + file:                   {{file}, {"file://" + file}},
 		"Dir: ~/notes.md":               {{"~/notes.md"}, {"file://" + file}},
-		home + "/を開く":                   {{home + "/"}, {"file://" + home + "/"}},
+		file + "を開く":                    {{file}, {"file://" + file}},
 		"(" + file + "), " + home + ".": {{file, home}, {"file://" + file, "file://" + home}},
 		"`" + file + "`":                {{file}, {"file://" + file}},
 		home + "/missing":               {nil, nil},
@@ -772,6 +772,31 @@ func TestAPathToAFileOrADirectoryThatExistsLinksToItsFileURL(t *testing.T) {
 		"~notes.md":                     {nil, nil},
 	}
 	assertLinkedTexts(t, cases)
+}
+
+// These name the root or the home directory once cut, which exist, but are not written to open them.
+func TestAPathCutToTheRootOrTheHomeDirectoryIsNotLinked(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	assertLinkedTexts(t, map[string][2][]string{
+		"// TODO":           {nil, nil},
+		"see /. and /, too": {nil, nil},
+		"put it in ~/...":   {nil, nil},
+		"or in /...":        {nil, nil},
+		"~/.":               {nil, nil},
+	})
+}
+
+// The Japanese is part of the path, as in ~/docs/議事録.md, so the directory before it is not what was written.
+func TestAPathEndingInASlashRightBeforeJapaneseIsNotLinked(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.Mkdir(filepath.Join(home, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	assertLinkedTexts(t, map[string][2][]string{
+		"~/docs/議事録.md": {nil, nil},
+		home + "/を開く":   {nil, nil},
+	})
 }
 
 func assertLinkedTexts(t *testing.T, cases map[string][2][]string) {

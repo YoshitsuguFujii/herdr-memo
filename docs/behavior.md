@@ -17,7 +17,9 @@ Details the [README](../README.md) leaves out.
 - While a search is typed after `/`, clicks and the wheel do nothing, as the arrow keys do
 - A linked path is the part made of ASCII letters, digits and `._-+@%=,~/#`. It ends before Japanese,
   brackets or a space written after it, and leaves out a `.` or `,` at its end. Paths with spaces or
-  Japanese, and relative paths, are not linked. A path inside a URL stays part of the URL's link
+  Japanese, and relative paths, are not linked. A part ending in `/` right before Japanese, as in
+  `~/docs/議事録.md`, is taken for a path with Japanese and is not linked either, nor is what names only the
+  root or the home directory, such as `// TODO` or `~/...`. A path inside a URL stays part of the URL's link
 
 ## Vim keys
 

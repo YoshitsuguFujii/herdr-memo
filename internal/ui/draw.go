@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -324,15 +325,21 @@ func linkPaths(text string, starts []int, linked []string) []string {
 			continue
 		}
 		path := strings.TrimRight(text[start:m[1]], ".,")
-		target, ok := existingFileURL(path)
-		if !ok {
+		end := start + len(path)
+		// What is left of // TODO, /. or ~/... names the root or the home directory, which the writer did not
+		// mean to open. A directory right before Japanese is the start of a path that goes on in Japanese.
+		if strings.Trim(path, "~/.") == "" || strings.HasSuffix(path, "/") && end < len(text) && text[end] >= utf8.RuneSelf {
 			continue
 		}
-		from, to := clustersStartingIn(starts, start, start+len(path))
+		from, to := clustersStartingIn(starts, start, end)
 		if linked == nil {
 			linked = make([]string, len(starts))
 		}
 		if slices.ContainsFunc(linked[from:to], func(u string) bool { return u != "" }) {
+			continue
+		}
+		target, ok := existingFileURL(path)
+		if !ok {
 			continue
 		}
 		for i := from; i < to; i++ {
