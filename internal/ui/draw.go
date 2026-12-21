@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
@@ -316,7 +317,7 @@ func links(line []editor.Cluster) []string {
 // quotes or backticks, which Markdown and sentences put around a path, nor spaces, which end it in a sentence.
 var pathPattern = regexp.MustCompile(`~?/[A-Za-z0-9._\-+@%=,~/#]+`)
 
-// A path that does not exist is not linked: text such as a/b or an example path would open nothing.
+// A path that does not exist is not linked: an example path would open nothing.
 func linkPaths(text string, starts []int, linked []string) []string {
 	for _, m := range pathPattern.FindAllStringIndex(text, -1) {
 		start := m[0]
@@ -326,8 +327,9 @@ func linkPaths(text string, starts []int, linked []string) []string {
 		path := strings.TrimRight(text[start:m[1]], ".,")
 		end := start + len(path)
 		// What is left of // TODO, /. or ~/... names the root or the home directory, which the writer did not
-		// mean to open. A directory right before Japanese is the start of a path that goes on in Japanese.
-		if strings.Trim(path, "~/.") == "" || strings.HasSuffix(path, "/") && end < len(text) && text[end] >= utf8.RuneSelf {
+		// mean to open. A directory right before a word, such as one in Japanese, is the start of a path that
+		// goes on in it.
+		if strings.Trim(path, "~/.") == "" || strings.HasSuffix(path, "/") && end < len(text) && isWordRune(text[end:]) {
 			continue
 		}
 		from, to := clustersStartingIn(starts, start, end)
@@ -348,9 +350,19 @@ func linkPaths(text string, starts []int, linked []string) []string {
 	return linked
 }
 
-// A : before it is taken too, for the path in a URL whose scheme is not linked, as in file:///etc.
+// A word in any script before it is taken, as in ~/仕事/tmp, where /tmp goes on from 仕事. So is a :, for the
+// path in a URL whose scheme is not linked, as in file:///etc.
 func startsInsideWordOrPath(text string, start int) bool {
-	return start > 0 && (isASCIIAlnum(text[start-1]) || strings.IndexByte("._-+@%=,~/#:", text[start-1]) >= 0)
+	if start == 0 {
+		return false
+	}
+	r, _ := utf8.DecodeLastRuneInString(text[:start])
+	return isWordRune(string(r)) || strings.ContainsRune("._-+@%=,~/#:", r)
+}
+
+func isWordRune(text string) bool {
+	r, _ := utf8.DecodeRuneInString(text)
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r)
 }
 
 func clustersStartingIn(starts []int, startByte, endByte int) (from, to int) {

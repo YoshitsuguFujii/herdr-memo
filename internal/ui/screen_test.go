@@ -799,6 +799,25 @@ func TestAPathEndingInASlashRightBeforeJapaneseIsNotLinked(t *testing.T) {
 	})
 }
 
+func TestAPathStartsAfterJapanesePunctuationOrASpaceButNotRightAfterAWord(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	assertLinkedTexts(t, map[string][2][]string{
+		"~/仕事" + dir:                   {nil, nil},
+		"https://example.com/記事" + dir: {{"https://example.com/"}, {"https://example.com/"}},
+		"「" + dir + "」、" + dir + "。":   {{dir, dir}, {"file://" + dir, "file://" + dir}},
+		"見て　" + dir:                    {{dir}, {"file://" + dir}},
+	})
+}
+
+func TestAPathEndingInASlashRightBeforeJapanesePunctuationIsLinkedWithTheSlash(t *testing.T) {
+	dir := t.TempDir()
+	assertLinkedTexts(t, map[string][2][]string{
+		"「" + dir + "/」を見て": {{dir + "/"}, {"file://" + dir + "/"}},
+		dir + "/、と":         {{dir + "/"}, {"file://" + dir + "/"}},
+	})
+}
+
 func assertLinkedTexts(t *testing.T, cases map[string][2][]string) {
 	t.Helper()
 	for line, want := range cases {
