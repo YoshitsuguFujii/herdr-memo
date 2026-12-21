@@ -299,14 +299,14 @@ func links(line []editor.Cluster) []string {
 			from = start + 1
 			continue
 		}
-		url := trimURLEnd(text[start:end])
-		from = start + len(url)
+		link := trimURLEnd(text[start:end])
+		from = start + len(link)
 		if linked == nil {
 			linked = make([]string, len(line))
 		}
 		for ; i < len(starts) && starts[i] < from; i++ {
 			if starts[i] >= start {
-				linked[i] = url
+				linked[i] = link
 			}
 		}
 	}
@@ -327,21 +327,24 @@ func linkPaths(text string, starts []int, linked []string) []string {
 		path := strings.TrimRight(text[start:m[1]], ".,")
 		end := start + len(path)
 		// What is left of // TODO, /. or ~/... names the root or the home directory, which the writer did not
-		// mean to open. A directory right before a word, such as one in Japanese, is the start of a path that
-		// goes on in it.
-		if strings.Trim(path, "~/.") == "" || strings.HasSuffix(path, "/") && end < len(text) && isWordRune(text[end:]) {
+		// mean to open.
+		if strings.Trim(path, "~/.") == "" {
 			continue
 		}
-		from, to := clustersStartingIn(starts, start, end)
-		if linked == nil {
-			linked = make([]string, len(starts))
+		// A directory right before a word, such as one in Japanese, is the start of a path that goes on in it.
+		if strings.HasSuffix(path, "/") && startsWithWordRune(text[m[1]:]) {
+			continue
 		}
-		if slices.ContainsFunc(linked[from:to], func(u string) bool { return u != "" }) {
+		from, to, ok := clustersStartingIn(starts, start, end, len(text))
+		if !ok || linked != nil && slices.ContainsFunc(linked[from:to], func(u string) bool { return u != "" }) {
 			continue
 		}
 		target, ok := existingFileURL(path)
 		if !ok {
 			continue
+		}
+		if linked == nil {
+			linked = make([]string, len(starts))
 		}
 		for i := from; i < to; i++ {
 			linked[i] = target
@@ -350,25 +353,30 @@ func linkPaths(text string, starts []int, linked []string) []string {
 	return linked
 }
 
-// A word in any script before it is taken, as in ~/仕事/tmp, where /tmp goes on from 仕事. So is a :, for the
-// path in a URL whose scheme is not linked, as in file:///etc.
+// After a word in any script, a / goes on from the word, as /tmp in ~/仕事/tmp, and does not start a path.
+// After a :, it goes on from a URL whose scheme is not linked, as in file:///etc.
 func startsInsideWordOrPath(text string, start int) bool {
 	if start == 0 {
 		return false
 	}
 	r, _ := utf8.DecodeLastRuneInString(text[:start])
-	return isWordRune(string(r)) || strings.ContainsRune("._-+@%=,~/#:", r)
+	return isWordRune(r) || strings.ContainsRune("._-+@%=,~/#:", r)
 }
 
-func isWordRune(text string) bool {
+func startsWithWordRune(text string) bool {
 	r, _ := utf8.DecodeRuneInString(text)
+	return isWordRune(r)
+}
+
+func isWordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r)
 }
 
-func clustersStartingIn(starts []int, startByte, endByte int) (from, to int) {
-	from, _ = slices.BinarySearch(starts, startByte)
-	to, _ = slices.BinarySearch(starts, endByte)
-	return from, to
+// ok is false when a byte range starts or ends inside a cluster.
+func clustersStartingIn(starts []int, startByte, endByte, textLen int) (from, to int, ok bool) {
+	from, startFound := slices.BinarySearch(starts, startByte)
+	to, endFound := slices.BinarySearch(starts, endByte)
+	return from, to, startFound && (endFound || endByte == textLen)
 }
 
 func existingFileURL(path string) (string, bool) {
@@ -387,19 +395,19 @@ func existingFileURL(path string) (string, bool) {
 
 // trimURLEnd drops what more often ends the sentence around a URL than the URL. A URL cut at a closing
 // bracket keeps its end: Markdown closes a link's URL that way, and the URL ends where the writer said.
-func trimURLEnd(url string) string {
+func trimURLEnd(link string) string {
 	depth := 0
-	for i, c := range url {
+	for i, c := range link {
 		if c == '(' {
 			depth++
 		} else if c == ')' {
 			if depth == 0 {
-				return url[:i]
+				return link[:i]
 			}
 			depth--
 		}
 	}
-	return strings.TrimRight(url, ".,:;!?*_~'")
+	return strings.TrimRight(link, ".,:;!?*_~'")
 }
 
 func isASCIIAlnum(c byte) bool {

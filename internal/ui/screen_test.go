@@ -766,12 +766,33 @@ func TestAPathLinksToItsFileURLOnlyWhenItNamesAFileOrADirectoryThatExists(t *tes
 		"(" + file + "), " + home + ".": {{file, home}, {"file://" + file, "file://" + home}},
 		"`" + file + "`":                {{file}, {"file://" + file}},
 		home + "/missing":               {nil, nil},
-		"and" + file:                    {nil, nil},
-		"https://example.com" + file:    {{"https://example.com" + file}, {"https://example.com" + file}},
-		"https://a.com/x(" + file + ")": {{"https://a.com/x(" + file + ")"}, {"https://a.com/x(" + file + ")"}},
-		"~notes.md":                     {nil, nil},
 	}
 	assertLinkedTexts(t, cases)
+}
+
+func TestAPathGoingOnFromAWordADotOrAURLIsNotLinked(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	file := filepath.Join(home, "notes.md")
+	mustWrite(t, file)
+	assertLinkedTexts(t, map[string][2][]string{
+		"and" + file:                    {nil, nil},
+		"." + file:                      {nil, nil},
+		".." + file:                     {nil, nil},
+		"~notes.md":                     {nil, nil},
+		"file://" + file:                {nil, nil},
+		"https://example.com" + file:    {{"https://example.com" + file}, {"https://example.com" + file}},
+		"https://a.com/x(" + file + ")": {{"https://a.com/x(" + file + ")"}, {"https://a.com/x(" + file + ")"}},
+	})
+}
+
+// The path ends between e and its accent, so linking the e would open a file the line does not show.
+func TestAPathEndingInsideACharacterIsNotLinked(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "e")
+	mustWrite(t, file)
+	assertLinkedTexts(t, map[string][2][]string{
+		file + "\u0301": {nil, nil},
+	})
 }
 
 // These name the root or the home directory once cut, which exist, but are not written to open them.
@@ -795,6 +816,7 @@ func TestAPathEndingInASlashRightBeforeJapaneseIsNotLinked(t *testing.T) {
 	}
 	assertLinkedTexts(t, map[string][2][]string{
 		"~/docs/議事録.md": {nil, nil},
+		"~/docs/.議事録":   {nil, nil},
 		home + "/を開く":   {nil, nil},
 	})
 }
