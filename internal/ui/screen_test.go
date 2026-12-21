@@ -716,17 +716,25 @@ func assertLinkedRuns(t *testing.T, cases map[string][]string) {
 // linkedRuns gives the URL of each run of linked characters in the line, after checking the run is the URL.
 func linkedRuns(t *testing.T, line string) []string {
 	t.Helper()
+	texts, urls := linkedTexts(line)
+	for i, text := range texts {
+		if text != urls[i] {
+			t.Errorf("%q links %q to %q", line, text, urls[i])
+		}
+	}
+	return urls
+}
+
+// linkedTexts gives each run of linked characters in the line, and the link of each.
+func linkedTexts(line string) (texts, urls []string) {
 	clusters := editor.NewBuffer(line).Line(0)
 	linked := links(clusters)
-	var urls []string
 	run, prev := "", ""
 	endRun := func() {
 		if run == "" {
 			return
 		}
-		if run != prev {
-			t.Errorf("%q links %q to %q", line, run, prev)
-		}
+		texts = append(texts, run)
 		urls = append(urls, prev)
 		run = ""
 	}
@@ -744,7 +752,7 @@ func linkedRuns(t *testing.T, line string) []string {
 		prev = url
 	}
 	endRun()
-	return urls
+	return texts, urls
 }
 
 func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.T) {
