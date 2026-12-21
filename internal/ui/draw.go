@@ -320,8 +320,7 @@ var pathPattern = regexp.MustCompile(`~?/[A-Za-z0-9._\-+@%=,~/#]+`)
 func linkPaths(text string, starts []int, linked []string) []string {
 	for _, m := range pathPattern.FindAllStringIndex(text, -1) {
 		start := m[0]
-		// Not the middle of a word or of a longer path, such as and/or or a URL.
-		if start > 0 && (isASCIIAlnum(text[start-1]) || strings.IndexByte("._-+@%=,~/#:", text[start-1]) >= 0) {
+		if startsInsideWordOrPath(text, start) {
 			continue
 		}
 		path := strings.TrimRight(text[start:m[1]], ".,")
@@ -347,6 +346,11 @@ func linkPaths(text string, starts []int, linked []string) []string {
 		}
 	}
 	return linked
+}
+
+// A : before it is taken too, for the path in a URL whose scheme is not linked, as in file:///etc.
+func startsInsideWordOrPath(text string, start int) bool {
+	return start > 0 && (isASCIIAlnum(text[start-1]) || strings.IndexByte("._-+@%=,~/#:", text[start-1]) >= 0)
 }
 
 func clustersStartingIn(starts []int, startByte, endByte int) (from, to int) {
