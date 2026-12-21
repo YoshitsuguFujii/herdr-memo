@@ -46,7 +46,7 @@ func (s *Screen) draw() {
 	cursorRow, cursorX := s.buf.Screen(w)
 	s.top = scrollTop(s.top, cursorRow, h)
 	sel, selecting := s.selection()
-	// The rows of one line follow each other, so its matches and URLs are looked for once.
+	// The rows of one line follow each other, so its matches and links are looked for once.
 	matched, linked, cachedLine := []bool(nil), []string(nil), -1
 	text := s.buf.String()
 	pinEnd := memo.PinEnd(strings.Split(text, "\n"))
@@ -270,8 +270,9 @@ func lineStyle(line []editor.Cluster) tcell.Style {
 // scheme is matched letter by letter: (?i) would also take letters such as ſ for s.
 var urlPattern = regexp.MustCompile(`[Hh][Tt][Tt][Pp][Ss]?://[A-Za-z0-9][A-Za-z0-9\-._~:/?#@!$&'()*+,;=%]*`)
 
-// links gives, for each cluster of the line, the URL it is part of, or "" outside one. The terminal finds
-// URLs row by row, so a URL wrapped onto the next row would open cut at the wrap unless each cell carries it.
+// links gives, for each cluster of the line, the URL it links to, or "" outside a link: the URL it is part of,
+// or the file URL of the path it is part of. The terminal finds URLs row by row, so a URL wrapped onto the next
+// row would open cut at the wrap unless each cell carries it.
 func links(line []editor.Cluster) []string {
 	var sb strings.Builder
 	starts := make([]int, len(line))
@@ -314,8 +315,7 @@ func links(line []editor.Cluster) []string {
 // quotes or backticks, which Markdown and sentences put around a path, nor spaces, which end it in a sentence.
 var pathPattern = regexp.MustCompile(`~?/[A-Za-z0-9._\-+@%=,~/#]+`)
 
-// linkPaths links each path to a file or a directory that exists to its file URL, outside the URLs already
-// linked. A path that does not exist is not linked: text such as a/b or an example path would open nothing.
+// A path that does not exist is not linked: text such as a/b or an example path would open nothing.
 func linkPaths(text string, starts []int, linked []string) []string {
 	for _, m := range pathPattern.FindAllStringIndex(text, -1) {
 		start := m[0]
@@ -324,11 +324,11 @@ func linkPaths(text string, starts []int, linked []string) []string {
 			continue
 		}
 		path := strings.TrimRight(text[start:m[1]], ".,")
-		target, ok := existingPath(path)
+		target, ok := existingFileURL(path)
 		if !ok {
 			continue
 		}
-		from, to := clusterRange(starts, start, start+len(path))
+		from, to := clustersStartingIn(starts, start, start+len(path))
 		if linked == nil {
 			linked = make([]string, len(starts))
 		}
@@ -342,15 +342,13 @@ func linkPaths(text string, starts []int, linked []string) []string {
 	return linked
 }
 
-// clusterRange gives the clusters whose text starts in the bytes from start to end.
-func clusterRange(starts []int, start, end int) (from, to int) {
-	from, _ = slices.BinarySearch(starts, start)
-	to, _ = slices.BinarySearch(starts, end)
+func clustersStartingIn(starts []int, startByte, endByte int) (from, to int) {
+	from, _ = slices.BinarySearch(starts, startByte)
+	to, _ = slices.BinarySearch(starts, endByte)
 	return from, to
 }
 
-// existingPath gives the file URL of the path when it names a file or a directory, with ~ for the home directory.
-func existingPath(path string) (string, bool) {
+func existingFileURL(path string) (string, bool) {
 	if rest, ok := strings.CutPrefix(path, "~/"); ok {
 		home, err := os.UserHomeDir()
 		if err != nil {

@@ -725,7 +725,6 @@ func linkedRuns(t *testing.T, line string) []string {
 	return urls
 }
 
-// linkedTexts gives each run of linked characters in the line, and the link of each.
 func linkedTexts(line string) (texts, urls []string) {
 	clusters := editor.NewBuffer(line).Line(0)
 	linked := links(clusters)
@@ -772,6 +771,11 @@ func TestAPathToAFileOrADirectoryThatExistsLinksToItsFileURL(t *testing.T) {
 		"https://a.com/x(" + file + ")": {{"https://a.com/x(" + file + ")"}, {"https://a.com/x(" + file + ")"}},
 		"~notes.md":                     {nil, nil},
 	}
+	assertLinkedTexts(t, cases)
+}
+
+func assertLinkedTexts(t *testing.T, cases map[string][2][]string) {
+	t.Helper()
 	for line, want := range cases {
 		texts, urls := linkedTexts(line)
 		if !slices.Equal(texts, want[0]) || !slices.Equal(urls, want[1]) {
