@@ -15,8 +15,9 @@ Details the [README](../README.md) leaves out.
 - With vim keys, a click past the end of a line in normal mode puts the cursor on its last character. A
   click in visual mode goes back to normal mode; in insert mode the cursor moves and insert mode stays
 - While a search is typed after `/`, clicks and the wheel do nothing, as the arrow keys do
-- Paths with spaces or Japanese, relative paths, and what names only the root or the home directory, such
-  as `// TODO` or `~/...`, are not linked. A path inside a URL stays part of the URL's link
+- A path ends before a space or Japanese. Relative paths, a path ending in `/` right before Japanese, and
+  what names only the root or the home directory, such as `// TODO` or `~/...`, are not linked. A path
+  inside a URL stays part of the URL's link
 
 ## Vim keys
 
