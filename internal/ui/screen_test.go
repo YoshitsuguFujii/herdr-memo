@@ -755,6 +755,48 @@ func linkedTexts(line string) (texts, urls []string) {
 	return texts, urls
 }
 
+func TestAPathToAFileOrADirectoryThatExistsLinksToItsFileURL(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	file := filepath.Join(home, "notes.md")
+	mustWrite(t, file)
+	cases := map[string][2][]string{
+		"see " + file:                   {{file}, {"file://" + file}},
+		"Dir: ~/notes.md":               {{"~/notes.md"}, {"file://" + file}},
+		home + "/を開く":                   {{home + "/"}, {"file://" + home + "/"}},
+		"(" + file + "), " + home + ".": {{file, home}, {"file://" + file, "file://" + home}},
+		"`" + file + "`":                {{file}, {"file://" + file}},
+		home + "/missing":               {nil, nil},
+		"and" + file:                    {nil, nil},
+		"https://example.com" + file:    {{"https://example.com" + file}, {"https://example.com" + file}},
+		"https://a.com/x(" + file + ")": {{"https://a.com/x(" + file + ")"}, {"https://a.com/x(" + file + ")"}},
+		"~notes.md":                     {nil, nil},
+	}
+	for line, want := range cases {
+		texts, urls := linkedTexts(line)
+		if !slices.Equal(texts, want[0]) || !slices.Equal(urls, want[1]) {
+			t.Errorf("%q links %q to %q, want %q to %q", line, texts, urls, want[0], want[1])
+		}
+	}
+}
+
+func TestAPathWithCharactersAURLEscapesLinksToTheEscapedFileURL(t *testing.T) {
+	home := t.TempDir()
+	file := filepath.Join(home, "a#b%c.md")
+	mustWrite(t, file)
+	_, urls := linkedTexts(file)
+	if want := []string{"file://" + home + "/a%23b%25c.md"}; !slices.Equal(urls, want) {
+		t.Errorf("links to %q, want %q", urls, want)
+	}
+}
+
+func mustWrite(t *testing.T, file string) {
+	t.Helper()
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTextTypedElsewhereAfterTypingInAURLIsNotLinkedOnTheTerminal(t *testing.T) {
 	s, tty := openTerminal(t, "x\nhttps://example.com/report")
 	s.draw()

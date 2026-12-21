@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"net/url"
+	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -304,7 +307,61 @@ func links(line []editor.Cluster) []string {
 			}
 		}
 	}
+	return linkPaths(text, starts, linked)
+}
+
+// Only ASCII, as in a URL, so text written right after a path, such as Japanese, is left out. Not brackets,
+// quotes or backticks, which Markdown and sentences put around a path, nor spaces, which end it in a sentence.
+var pathPattern = regexp.MustCompile(`~?/[A-Za-z0-9._\-+@%=,~/#]+`)
+
+// linkPaths links each path to a file or a directory that exists to its file URL, outside the URLs already
+// linked. A path that does not exist is not linked: text such as a/b or an example path would open nothing.
+func linkPaths(text string, starts []int, linked []string) []string {
+	for _, m := range pathPattern.FindAllStringIndex(text, -1) {
+		start := m[0]
+		// Not the middle of a word or of a longer path, such as and/or or a URL.
+		if start > 0 && (isASCIIAlnum(text[start-1]) || strings.IndexByte("._-+@%=,~/#:", text[start-1]) >= 0) {
+			continue
+		}
+		path := strings.TrimRight(text[start:m[1]], ".,")
+		target, ok := existingPath(path)
+		if !ok {
+			continue
+		}
+		from, to := clusterRange(starts, start, start+len(path))
+		if linked == nil {
+			linked = make([]string, len(starts))
+		}
+		if slices.ContainsFunc(linked[from:to], func(u string) bool { return u != "" }) {
+			continue
+		}
+		for i := from; i < to; i++ {
+			linked[i] = target
+		}
+	}
 	return linked
+}
+
+// clusterRange gives the clusters whose text starts in the bytes from start to end.
+func clusterRange(starts []int, start, end int) (from, to int) {
+	from, _ = slices.BinarySearch(starts, start)
+	to, _ = slices.BinarySearch(starts, end)
+	return from, to
+}
+
+// existingPath gives the file URL of the path when it names a file or a directory, with ~ for the home directory.
+func existingPath(path string) (string, bool) {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", false
+		}
+		path = home + "/" + rest
+	}
+	if _, err := os.Stat(path); err != nil {
+		return "", false
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String(), true
 }
 
 // trimURLEnd drops what more often ends the sentence around a URL than the URL. A URL cut at a closing

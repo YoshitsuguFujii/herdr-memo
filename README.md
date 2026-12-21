@@ -114,6 +114,9 @@ A popup also closes on the keys bound to `toggle`, `popup`, `hide` or `edit` (`p
 - Click to move the cursor, and scroll with the wheel. To select text with a drag, or to paste with a
   middle click in a Linux terminal, hold the key your terminal uses to get past mouse reporting, such as
   Shift (Option in iTerm2)
+- `http://` and `https://` URLs, and paths starting with `/` or `~/` to a file or directory that exists, are
+  drawn as links. In Herdr, Ctrl-click opens them: a URL in the browser, and a path, which links to its
+  `file://` URL, through a Herdr plugin that handles `file://` links (`[[link_handlers]]`)
 - Input methods (IME) work
 
 When the memo changes from outside while you type, or a save fails, nothing you typed is lost. The
