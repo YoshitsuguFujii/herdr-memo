@@ -766,6 +766,7 @@ func TestAPathLinksToItsFileURLOnlyWhenItNamesAFileOrADirectoryThatExists(t *tes
 		"(" + file + "), " + home + ".": {{file, home}, {"file://" + file, "file://" + home}},
 		"`" + file + "`":                {{file}, {"file://" + file}},
 		home + "/missing":               {nil, nil},
+		"https://a.com " + file:         {{"https://a.com", file}, {"https://a.com", "file://" + file}},
 	}
 	assertLinkedTexts(t, cases)
 }
