@@ -15,11 +15,12 @@ Details the [README](../README.md) leaves out.
 - With vim keys, a click past the end of a line in normal mode puts the cursor on its last character. A
   click in visual mode goes back to normal mode; in insert mode the cursor moves and insert mode stays
 - While a search is typed after `/`, clicks and the wheel do nothing, as the arrow keys do
-- A path is made of ASCII letters, digits and `._-+@%=,~/#`, so it ends before a space, a bracket, a quote or
-  any text that is not ASCII, such as Japanese. It is not linked when it goes on from what is written right
-  before it: a word in any language, as `/tmp` in `~/仕事/tmp`, a mark such as `.` in a relative path or `=` in
-  `KEY=/etc/hosts`, or a URL. Nor is a path ending in `/` right before a word (not punctuation such as `、`
-  or `」`), or what names only the root or the home directory, such as `// TODO` or `~/...`
+- A path linked to its file is made of ASCII letters, digits and `._-+@%=,~/#`, so it ends before a space, a
+  bracket, a quote or any text that is not ASCII, such as Japanese. It is not linked when it goes on from what
+  is written right before it: a word in any language, as `/tmp` in `~/仕事/tmp`, a mark such as `.` in a
+  relative path or `=` in `KEY=/etc/hosts`, a closing bracket, as in `$(pwd)/tmp`, or a URL. Nor is a path
+  ending in `/` right before a word (not punctuation such as `、` or `」`), or what names only the root or the
+  home directory, such as `// TODO` or `~/...`
 
 ## Vim keys
 
