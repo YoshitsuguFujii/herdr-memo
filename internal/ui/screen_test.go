@@ -770,7 +770,7 @@ func TestAPathLinksToItsFileURLOnlyWhenItNamesAFileOrADirectoryThatExists(t *tes
 	assertLinkedTexts(t, cases)
 }
 
-func TestAPathGoingOnFromAWordADotOrAURLIsNotLinked(t *testing.T) {
+func TestAPathGoingOnFromWhatIsRightBeforeItIsNotLinkedAsAPath(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	file := filepath.Join(home, "notes.md")
