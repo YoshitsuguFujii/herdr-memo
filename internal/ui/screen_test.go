@@ -799,7 +799,7 @@ func TestAPathEndingInsideACharacterIsNotLinked(t *testing.T) {
 	})
 }
 
-// These name the root or the home directory once cut, which exist, but are not written to open them.
+// These name only the root or the home directory, which exist, but are not written to open them.
 func TestAPathCutToTheRootOrTheHomeDirectoryIsNotLinked(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	assertLinkedTexts(t, map[string][2][]string{

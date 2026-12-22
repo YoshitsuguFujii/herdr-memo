@@ -354,7 +354,7 @@ func linkPaths(text string, starts []int, linked []string) []string {
 }
 
 // A / goes on from what is right before it, and does not start a path, after a word in any script, as /tmp in
-// ~/仕事/tmp, after a mark, as in KEY=/etc, after a closing bracket, as in $(pwd)/tmp, or after a :, as in a URL
+// ~/仕事/tmp, after punctuation, as in KEY=/etc, after a closing bracket, as in $(pwd)/tmp, or after a :, as in a URL
 // whose scheme is not linked, such as file:///etc. Not after a quote: an opening one looks the same.
 func startsInsideWordOrPath(text string, start int) bool {
 	if start == 0 {
