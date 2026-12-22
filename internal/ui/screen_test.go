@@ -812,7 +812,7 @@ func TestAPathCutToTheRootOrTheHomeDirectoryIsNotLinked(t *testing.T) {
 }
 
 // The Japanese is part of the path, as in ~/docs/議事録.md, so the directory before it is not what was written.
-func TestAPathEndingInASlashRightBeforeJapaneseIsNotLinked(t *testing.T) {
+func TestAPathCutToADirectoryRightBeforeJapaneseIsNotLinked(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	if err := os.Mkdir(filepath.Join(home, "docs"), 0o755); err != nil {

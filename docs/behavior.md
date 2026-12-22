@@ -16,8 +16,9 @@ Details the [README](../README.md) leaves out.
   click in visual mode goes back to normal mode; in insert mode the cursor moves and insert mode stays
 - While a search is typed after `/`, clicks and the wheel do nothing, as the arrow keys do
 - A path ends before a space, a bracket, a quote or text that is not ASCII, such as Japanese. It is not
-  linked when it goes on from what is right before it, as `/tmp` in `~/仕事/tmp` or `$(pwd)/tmp`, or when it
-  names only the root or the home directory, as `// TODO` does
+  linked when it goes on from what is right before it, as `/tmp` in `~/仕事/tmp` or `$(pwd)/tmp`, when it
+  names only the root or the home directory, as `// TODO` does, or when it stops at a directory right before a
+  word in Japanese, as `~/docs/` in `~/docs/議事録.md`
 
 ## Vim keys
 
