@@ -55,6 +55,9 @@ type Buffer struct {
 	// otherwise.
 	goalX      int
 	goalByLine bool
+	// ClipEnd gives, from the lines' text, the index of the line before which a checklist line is kept to
+	// one row; nil or -1 clips none.
+	ClipEnd func(lines []string) int
 }
 
 func NewBuffer(text string) *Buffer {
@@ -108,12 +111,20 @@ type Row struct {
 
 // A cluster wider than the row still gets a row of its own. A cursor at the end of a line whose last
 // row is full gets an empty row after it, so it never sits past the screen's right edge.
+//
+// A checklist line before ClipEnd gets one row however long it is, and the drawing cuts it at the edge.
+// The line the cursor is on wraps, so editing it shows all of it.
 func (b *Buffer) Rows(width int) []Row {
 	if width < 2 {
 		width = 2
 	}
+	clipEnd := b.clipEnd()
 	var rows []Row
 	for li, line := range b.lines {
+		if li < clipEnd && li != b.cur.Line && isChecklistLine(line) {
+			rows = append(rows, Row{Line: li, Start: 0, End: len(line)})
+			continue
+		}
 		start, used := 0, 0
 		for ci, c := range line {
 			if used+c.Width > width && ci > start {
@@ -128,6 +139,22 @@ func (b *Buffer) Rows(width int) []Row {
 		}
 	}
 	return rows
+}
+
+func (b *Buffer) clipEnd() int {
+	if b.ClipEnd == nil {
+		return -1
+	}
+	texts := make([]string, len(b.lines))
+	for i, line := range b.lines {
+		texts[i] = lineText(line)
+	}
+	return b.ClipEnd(texts)
+}
+
+func isChecklistLine(line []Cluster) bool {
+	text := strings.TrimLeft(lineText(line), " ")
+	return len(text) >= 5 && text[:3] == "- [" && strings.ContainsRune(" xX", rune(text[3])) && text[4] == ']'
 }
 
 // MoveTo puts the cursor on the cluster drawn at column x of row, an index into Rows(width).

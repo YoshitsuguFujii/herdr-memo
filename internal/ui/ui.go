@@ -142,6 +142,7 @@ func (s *Screen) load() error {
 		return err
 	}
 	s.buf = editor.NewBuffer(body)
+	s.buf.ClipEnd = memo.PinEnd
 	s.saver = newSaver(s.Store, s.Key, body)
 	return nil
 }

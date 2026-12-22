@@ -73,7 +73,13 @@ func (s *Screen) draw() {
 		if changed {
 			style = style.Background(tcell.ColorGreen).Foreground(tcell.ColorBlack)
 		}
+		clipAt := clipColumn(line[r.Start:r.End], w)
 		for i, c := range line[r.Start:r.End] {
+			if x+c.Width > clipAt {
+				s.screen.Put(x, y, "…", cellStyle(style, selecting && sel.Has(r.Line, r.Start+i), false))
+				x = w
+				break
+			}
 			text := editor.Printable(c.Text)
 			if c.Text == "\t" {
 				text = " "
@@ -110,6 +116,19 @@ func (s *Screen) draw() {
 		s.screen.ShowCursor(cursorX, cursorRow-s.top)
 	}
 	s.screen.Show()
+}
+
+// clipColumn is the column a row's cluster may not pass, or its width when the row fits. A row is wider than the
+// screen only when it is a checklist line kept to one row: the last cell is left for the mark of the cut.
+func clipColumn(row []editor.Cluster, w int) int {
+	width := 0
+	for _, c := range row {
+		width += c.Width
+	}
+	if width <= w {
+		return width
+	}
+	return w - 1
 }
 
 func (s *Screen) drawRule(w, y int, selected bool) {

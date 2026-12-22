@@ -172,7 +172,9 @@ Herdr also notifies you, if its `[ui.toast] delivery` setting lets it (off by de
 
 `pin` keeps an area at the top of the memo that an agent or a script writes, such as what the tab is working
 on, so with several agent sessions open you can tell them apart. Opening the memo shows it first, and its
-end line is drawn as a rule across the pane.
+end line is drawn as a rule across the pane. A checklist line (`- [ ]`, `- [x]`) in the area takes one row and is
+cut with `…` at the pane's width, so widening the pane shows more of it. The line the cursor is on wraps, so
+editing it shows all of it.
 
 ```
 ## Task

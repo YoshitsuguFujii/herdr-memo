@@ -549,6 +549,51 @@ func TestTheEndOfThePinnedAreaIsDrawnAsARuleAcrossTheWholeWidthAndTheMemoIsKeptA
 	}
 }
 
+func TestAChecklistLineInThePinnedAreaIsCutWithAnEllipsisAtTheWidthAndShowsMoreWhenTheScreenIsWider(t *testing.T) {
+	text := "## Task\n- [ ] 2-2 Herdr reads it and the user tries Ctrl+click\n<!-- end of pin -->\nnote"
+	store, k := savedMemo(t, text)
+	s, sim := openScreen(t, store, k, 20, 10)
+	s.draw()
+	if got := row(sim, 1); got != "- [ ] 2-2 Herdr rea…" {
+		t.Errorf("narrow row = %q", got)
+	}
+	if got := row(sim, 2); got != strings.Repeat("─", 20) {
+		t.Errorf("the cut line took more than one row: %q", got)
+	}
+	sim.SetSize(80, 10)
+	s.draw()
+	if got := row(sim, 1); got != "- [ ] 2-2 Herdr reads it and the user tries Ctrl+click" {
+		t.Errorf("wide row = %q", got)
+	}
+}
+
+func TestTheChecklistLineTheCursorIsOnWrapsSoEditingShowsAllOfIt(t *testing.T) {
+	text := "## Task\n- [ ] 2-2 Herdr reads it and the user tries Ctrl+click\n<!-- end of pin -->\nnote"
+	store, k := savedMemo(t, text)
+	s, sim := openScreen(t, store, k, 20, 10)
+	press(s, tcell.KeyDown)
+	s.draw()
+	if got := row(sim, 1); got != "- [ ] 2-2 Herdr read" {
+		t.Errorf("first row = %q", got)
+	}
+	if got := row(sim, 2); got != "s it and the user tr" {
+		t.Errorf("second row = %q", got)
+	}
+}
+
+func TestAChecklistLineBelowThePinnedAreaStillWraps(t *testing.T) {
+	text := "<!-- end of pin -->\n- [ ] 2-2 Herdr reads it and the user tries Ctrl+click\nnote"
+	store, k := savedMemo(t, text)
+	s, sim := openScreen(t, store, k, 20, 10)
+	s.draw()
+	if got := row(sim, 1); got != "- [ ] 2-2 Herdr read" {
+		t.Errorf("first row = %q", got)
+	}
+	if got := row(sim, 2); got != "s it and the user tr" {
+		t.Errorf("second row = %q", got)
+	}
+}
+
 // The pinned area goes above the memo, and the cursor stays on the line it was on, so what is typed next
 // is not put in the area and lost when the area is replaced.
 func TestTextTypedAfterThePinnedAreaIsPutAboveTheMemoLandsWhereTheCursorWas(t *testing.T) {
