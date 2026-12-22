@@ -118,8 +118,8 @@ func (s *Screen) draw() {
 	s.screen.Show()
 }
 
-// clipColumn is the column a row's cluster may not pass, or its width when the row fits. A row is wider than the
-// screen only when it is a checklist line kept to one row: the last cell is left for the mark of the cut.
+// clipColumn is the column a row's cluster may not pass, or its width when the row fits. A checklist line kept to
+// one row can be wider than the screen: the last cell is left for the mark of the cut.
 func clipColumn(row []editor.Cluster, w int) int {
 	width := 0
 	for _, c := range row {
